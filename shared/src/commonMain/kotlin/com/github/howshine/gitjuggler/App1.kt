@@ -13,22 +13,17 @@ import com.github.howshine.gitjuggler.util.DotGitJugglerDirectoryUtils
 @Composable
 @Preview
 fun App1() {
-    MaterialTheme {
-        val settings = DotGitJugglerDirectoryUtils.loadSettings()
-        MainScreen(settings)
-
-
 // Parameters for customization
-        val drawerWidth = 240f
-        val drawerTitle = "Permanent Drawer"
-        val contentTitle = "Content Area"
-        val numItems = 5
+    val drawerWidth = 240f
+    val drawerTitle = "Permanent Drawer"
+    val contentTitle = "Content Area"
+    val numItems = 5
 
 // State management
-        var selectedItem by remember { mutableStateOf(0) }
+    var selectedItem by remember { mutableStateOf(0) }
 
 // Create items and icons lists
-        val items = listOf("Inbox", "Sent", "Drafts", "Favorites", "Trash").take(numItems)
+    val items = listOf("Inbox", "Sent", "Drafts", "Favorites", "Trash").take(numItems)
 //        val icons = listOf(
 //            Icons.Default.Home,
 //            Icons.Default.Email,
@@ -37,39 +32,39 @@ fun App1() {
 //            Icons.Default.Settings
 //        ).take(numItems)
 
-        PermanentNavigationDrawer(
-            drawerContent = {
-                PermanentDrawerSheet(Modifier.width(drawerWidth.dp)) {
-                    Spacer(Modifier.height(24.dp))
-                    Text(
-                        drawerTitle,
-                        modifier = Modifier.padding(16.dp),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    items.forEachIndexed { index, item ->
-                        NavigationDrawerItem(
+    PermanentNavigationDrawer(
+        drawerContent = {
+            PermanentDrawerSheet(Modifier.width(drawerWidth.dp)) {
+                Spacer(Modifier.height(24.dp))
+                Text(
+                    drawerTitle,
+                    modifier = Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Spacer(Modifier.height(16.dp))
+                items.forEachIndexed { index, item ->
+                    NavigationDrawerItem(
 //                            icon = { Icon(icons[index], contentDescription = null) },
-                            label = { Text(item) },
-                            selected = index == selectedItem,
-                            onClick = {
-                                selectedItem = index
-                            },
-                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
-                        )
-                    }
+                        label = { Text(item) },
+                        selected = index == selectedItem,
+                        onClick = {
+                            selectedItem = index
+                        },
+                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                    )
                 }
-            },
-            content = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp)
-                        // Add a fixed height constraint to prevent "Size out of range" error
-                        .height(600.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
+            }
+        },
+        content = {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp)
+                    // Add a fixed height constraint to prevent "Size out of range" error
+                    .height(600.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
 //                    Text(
 //                        contentTitle,
 //                        style = MaterialTheme.typography.headlineMedium,
@@ -79,10 +74,9 @@ fun App1() {
 //                    Text("Selected: ${items[selectedItem]}", color = MaterialTheme.colorScheme.primary)
 //                    Text(GitConfigUtils.getUserConfig())
 
-                }
             }
-        )
-    }
+        }
+    )
 }
 
 @Composable

@@ -4,7 +4,7 @@ import com.github.howshine.gitjuggler.model.Settings
 
 
 expect object DotGitJugglerDirectoryUtils {
-    fun loadSettings(): Settings
-    fun saveSettings(settings: Settings)
+    suspend fun loadSettings(): Settings
+    suspend fun saveSettings(settings: Settings)
     fun getSettingsPath(): String   // 返回 ~/.git-juggler/settings.json
 }

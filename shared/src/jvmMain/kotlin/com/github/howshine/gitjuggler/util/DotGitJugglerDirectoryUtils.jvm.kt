@@ -1,6 +1,8 @@
 package com.github.howshine.gitjuggler.util
 
 import com.github.howshine.gitjuggler.model.Settings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import java.nio.file.Path
@@ -14,16 +16,20 @@ actual object DotGitJugglerDirectoryUtils {
         if (Files.notExists(dotGitJugglerPath)) Files.createDirectories(dotGitJugglerPath)
         if (Files.notExists(settingsJsonPath)) {
             Files.createFile(settingsJsonPath)
-            saveSettings(Settings())
+            Files.writeString(settingsJsonPath, Json.encodeToString(Settings()))
         }
     }
 
-    actual fun loadSettings(): Settings {
-        return json.decodeFromString(Files.readString(settingsJsonPath, Charsets.UTF_8))
+    actual suspend fun loadSettings(): Settings {
+        return withContext(Dispatchers.IO) {
+            json.decodeFromString(Files.readString(settingsJsonPath))
+        }
     }
 
-    actual fun saveSettings(settings: Settings) {
-        Files.writeString(settingsJsonPath, Json.encodeToString(settings))
+    actual suspend fun saveSettings(settings: Settings) {
+        withContext(Dispatchers.IO) {
+            Files.writeString(settingsJsonPath, Json.encodeToString(settings))
+        }
     }
 
     actual fun getSettingsPath(): String {

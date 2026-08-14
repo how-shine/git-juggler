@@ -7,6 +7,7 @@ import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,14 +22,13 @@ import com.github.howshine.gitjuggler.util.DotGitJugglerDirectoryUtils
  * 主界面屏幕 — Material 3 版本
  *
  * 布局：永久侧边导航（Navigation Drawer）+ 主内容区域
- * M3 推荐使用 `NavigationDrawer` 或 `PermanentNavigationDrawer`，
- * 此处使用 `Row` 模拟永久导航（更可控且适配桌面）。
  */
 @Composable
-fun MainScreen(
-    settings: Settings,
-    onSaveSettings: (Settings) -> Unit
-) {
+fun MainScreen() {
+    val settingsContext = LocalSettings.current
+    val settings = settingsContext.settings
+    val reloadSettings = settingsContext.reloadSettings   // 取出 reload 回调
+
     var selectedItem by remember { mutableStateOf(NavigationItem.Dashboard) }
 
     Row(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -41,13 +41,21 @@ fun MainScreen(
                 )
             }
         ) {
+            // ⭐ 在导航栏和内容之间插入一条分割线
+            VerticalDivider(
+                modifier = Modifier
+                    .width(1.dp)
+                    .fillMaxHeight(),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            )
+
             // ---------- 主内容区域 ----------
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.background
             ) {
                 when (selectedItem) {
-                    NavigationItem.Dashboard -> DashboardContent(settings)
+                    NavigationItem.Dashboard -> DashboardContent(settings, reloadSettings) // 传入 reload
                     NavigationItem.Identities -> IdentitiesPlaceholder()
                     NavigationItem.RemoteAccounts -> RemoteAccountsPlaceholder()
                     NavigationItem.Rules -> RulesPlaceholder()
@@ -60,8 +68,6 @@ fun MainScreen(
 
 /**
  * 永久导航抽屉的内容
- *
- * 使用 M3 的 `NavigationDrawerItem` 组件，自动适配选中状态和波纹效果。
  */
 @Composable
 fun NavigationDrawerContent(
@@ -134,17 +140,25 @@ fun NavigationDrawerContent(
  * 仪表盘页面
  */
 @Composable
-fun DashboardContent(settings: Settings) {
+fun DashboardContent(settings: Settings, reloadSettings: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(
-            text = "📊 配置概览",
-            style = MaterialTheme.typography.headlineMedium
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "📊 配置概览",
+                style = MaterialTheme.typography.headlineMedium
+            )
+            IconButton(onClick = reloadSettings) {
+                Icon(Icons.Default.Refresh, contentDescription = "重新加载配置")
+            }
+        }
         HorizontalDivider(Modifier, DividerDefaults.Thickness, DividerDefaults.color)
 
         Card(
