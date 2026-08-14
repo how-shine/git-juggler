@@ -48,7 +48,7 @@ fun MainScreen() {
         ) {
             when (selectedItem) {
                 NavigationItem.Dashboard -> DashboardContent(settings, reloadSettings)
-                NavigationItem.Identities -> IdentitiesPlaceholder()
+                NavigationItem.Identities -> IdentitiesScreen()
                 NavigationItem.RemoteAccounts -> RemoteAccountsPlaceholder()
                 NavigationItem.Rules -> RulesPlaceholder()
                 NavigationItem.Settings -> SettingsPlaceholder()
