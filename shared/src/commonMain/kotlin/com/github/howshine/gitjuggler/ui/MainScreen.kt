@@ -50,7 +50,7 @@ fun MainScreen() {
                 NavigationItem.Dashboard -> DashboardContent(settings, reloadSettings)
                 NavigationItem.Identities -> IdentitiesScreen()
                 NavigationItem.RemoteAccounts -> RemoteAccountsScreen()
-                NavigationItem.Rules -> RulesPlaceholder()
+                NavigationItem.Rules -> RulesScreen()
                 NavigationItem.Settings -> SettingsPlaceholder()
             }
         }
