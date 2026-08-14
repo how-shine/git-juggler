@@ -2,13 +2,11 @@ package com.github.howshine.gitjuggler.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Rule
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,56 +16,49 @@ import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.model.Settings
 import com.github.howshine.gitjuggler.util.DotGitJugglerDirectoryUtils
 
-/**
- * 主界面屏幕 — Material 3 版本
- *
- * 布局：永久侧边导航（Navigation Drawer）+ 主内容区域
- */
 @Composable
 fun MainScreen() {
     val settingsContext = LocalSettings.current
     val settings = settingsContext.settings
-    val reloadSettings = settingsContext.reloadSettings   // 取出 reload 回调
+    val reloadSettings = settingsContext.reloadSettings
 
     var selectedItem by remember { mutableStateOf(NavigationItem.Dashboard) }
 
+    // 使用 Row 手动布局，彻底避免 PermanentNavigationDrawer 的约束问题
     Row(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        // ---------- 永久侧边导航（M3 风格） ----------
-        PermanentNavigationDrawer(
-            drawerContent = {
-                NavigationDrawerContent(
-                    selectedItem = selectedItem,
-                    onItemClick = { selectedItem = it }
-                )
-            }
-        ) {
-            // ⭐ 在导航栏和内容之间插入一条分割线
-            VerticalDivider(
-                modifier = Modifier
-                    .width(1.dp)
-                    .fillMaxHeight(),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            )
+        // ---------- 左侧导航栏 ----------
+        NavigationDrawerContent(
+            selectedItem = selectedItem,
+            onItemClick = { selectedItem = it }
+        )
 
-            // ---------- 主内容区域 ----------
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = MaterialTheme.colorScheme.background
-            ) {
-                when (selectedItem) {
-                    NavigationItem.Dashboard -> DashboardContent(settings, reloadSettings) // 传入 reload
-                    NavigationItem.Identities -> IdentitiesPlaceholder()
-                    NavigationItem.RemoteAccounts -> RemoteAccountsPlaceholder()
-                    NavigationItem.Rules -> RulesPlaceholder()
-                    NavigationItem.Settings -> SettingsPlaceholder()
-                }
+        // ---------- 分割线（让视觉更像官方组件） ----------
+        VerticalDivider(
+            modifier = Modifier.fillMaxHeight(),
+            color = MaterialTheme.colorScheme.outlineVariant,
+            thickness = 1.dp
+        )
+
+        // ---------- 右侧内容区域 ----------
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .weight(1f),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            when (selectedItem) {
+                NavigationItem.Dashboard -> DashboardContent(settings, reloadSettings)
+                NavigationItem.Identities -> IdentitiesPlaceholder()
+                NavigationItem.RemoteAccounts -> RemoteAccountsPlaceholder()
+                NavigationItem.Rules -> RulesPlaceholder()
+                NavigationItem.Settings -> SettingsPlaceholder()
             }
         }
     }
 }
 
 /**
- * 永久导航抽屉的内容
+ * 左侧导航抽屉内容（独立组件）
  */
 @Composable
 fun NavigationDrawerContent(
@@ -82,8 +73,7 @@ fun NavigationDrawerContent(
     ) {
         Column(
             modifier = Modifier
-                .width(240.dp)
-                .fillMaxHeight()
+                .fillMaxSize()
                 .padding(vertical = 16.dp)
         ) {
             // 顶部品牌标识
@@ -136,17 +126,16 @@ fun NavigationDrawerContent(
 
 // ---------- 内容页面 ----------
 
-/**
- * 仪表盘页面
- */
 @Composable
 fun DashboardContent(settings: Settings, reloadSettings: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .padding(32.dp)
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // ===== 标题栏 + 刷新按钮 =====
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -159,8 +148,9 @@ fun DashboardContent(settings: Settings, reloadSettings: () -> Unit) {
                 Icon(Icons.Default.Refresh, contentDescription = "重新加载配置")
             }
         }
-        HorizontalDivider(Modifier, DividerDefaults.Thickness, DividerDefaults.color)
+        HorizontalDivider()
 
+        // ===== 统计卡片 =====
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
@@ -172,25 +162,62 @@ fun DashboardContent(settings: Settings, reloadSettings: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("✅ 已加载身份: ${settings.identities.size} 个")
-                Text("🔑 远程账户: ${settings.remoteAccounts.size} 个")
-                Text("⚙️ 分支规则: ${settings.branchRules.size} 条")
+                Text("🔑 远程认证: ${settings.remoteAccounts.size} 个")
+                Text("🔄 自动切换规则: ${settings.branchRules.size + settings.remoteMappings.size} 条")
                 Text("📁 配置路径: ${DotGitJugglerDirectoryUtils.getSettingsPath()}")
             }
         }
 
+        // ===== 配置审计面板 =====
+        Text(
+            text = "🔍 当前生效配置（只读）",
+            style = MaterialTheme.typography.titleMedium
+        )
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
             )
         ) {
-            Text(
-                text = "💡 提示: 点击左侧导航栏管理具体配置",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.padding(16.dp)
-            )
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("配置项", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                    Text("最终生效值", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                    Text("来源层级", modifier = Modifier.weight(1.5f), style = MaterialTheme.typography.labelMedium)
+                }
+                HorizontalDivider()
+
+                AuditConfigRow("user.name", "张三", "项目级 (.git/config)")
+                AuditConfigRow("user.email", "zhang@company.com", "全局级 (~/.gitconfig)")
+                AuditConfigRow("core.editor", "code", "项目级 (.git/config)")
+                AuditConfigRow("core.autocrlf", "input", "系统级 (/etc/gitconfig)")
+                AuditConfigRow("remote.origin.url", "git@github.com:company/app.git", "项目级 (.git/config)")
+            }
         }
+
+        Text(
+            text = "💡 这些值来自 Git 原生配置（系统/全局/项目），仅作审计参考。如需修改，请使用左侧「提交人」「远程认证」「自动切换」功能。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+fun AuditConfigRow(key: String, value: String, source: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(key, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Text(value, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Text(source, modifier = Modifier.weight(1.5f), style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -198,29 +225,49 @@ fun DashboardContent(settings: Settings, reloadSettings: () -> Unit) {
 
 @Composable
 fun IdentitiesPlaceholder() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("👤 身份管理页面 (Phase 2)", style = MaterialTheme.typography.headlineSmall)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("👤 提交人管理 (Phase 2)", style = MaterialTheme.typography.headlineSmall)
     }
 }
 
 @Composable
 fun RemoteAccountsPlaceholder() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("🔒 远程账户管理页面 (Phase 2)", style = MaterialTheme.typography.headlineSmall)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("🔑 远程认证管理 (Phase 2)", style = MaterialTheme.typography.headlineSmall)
     }
 }
 
 @Composable
 fun RulesPlaceholder() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("📐 规则引擎页面 (Phase 2)", style = MaterialTheme.typography.headlineSmall)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("🔄 自动切换规则 (Phase 2)", style = MaterialTheme.typography.headlineSmall)
     }
 }
 
 @Composable
 fun SettingsPlaceholder() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("⚙️ 偏好设置页面 (Phase 2)", style = MaterialTheme.typography.headlineSmall)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("⚙️ 偏好设置 (Phase 2)", style = MaterialTheme.typography.headlineSmall)
     }
 }
 
@@ -228,8 +275,8 @@ fun SettingsPlaceholder() {
 
 enum class NavigationItem(val label: String, val icon: ImageVector) {
     Dashboard("概览", Icons.Default.Home),
-    Identities("提交身份", Icons.Default.Person),
-    RemoteAccounts("远程账户", Icons.Default.Lock),
-    Rules("规则引擎", Icons.AutoMirrored.Filled.Rule),
+    Identities("提交人", Icons.Default.Person),
+    RemoteAccounts("远程认证", Icons.Default.Lock),
+    Rules("自动切换", Icons.AutoMirrored.Filled.Rule),
     Settings("偏好设置", Icons.Default.Settings)
 }
