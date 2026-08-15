@@ -230,10 +230,10 @@ fun IdentityListItem(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                if (identity.isDefault) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                } else {
-                    androidx.compose.ui.graphics.Color.Transparent
+                when {
+                    !identity.enable -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f)
+                    identity.isDefault -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                    else -> androidx.compose.ui.graphics.Color.Transparent
                 }
             )
             .padding(8.dp),
