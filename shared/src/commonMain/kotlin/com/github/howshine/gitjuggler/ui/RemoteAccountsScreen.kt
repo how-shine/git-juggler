@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.model.AuthType
 import com.github.howshine.gitjuggler.model.RemoteAccount
+import com.github.howshine.gitjuggler.util.LocalSettings
 import com.github.howshine.gitjuggler.util.generateId
 import kotlinx.coroutines.launch
 

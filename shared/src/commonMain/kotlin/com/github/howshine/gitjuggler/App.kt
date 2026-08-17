@@ -18,9 +18,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.github.howshine.gitjuggler.model.Settings
-import com.github.howshine.gitjuggler.ui.LocalSettings
+import com.github.howshine.gitjuggler.util.LocalSettings
 import com.github.howshine.gitjuggler.ui.MainScreen
-import com.github.howshine.gitjuggler.ui.SettingsContext
+import com.github.howshine.gitjuggler.util.SettingsContext
 import com.github.howshine.gitjuggler.util.DotGitJugglerDirectoryUtils
 import kotlinx.coroutines.launch
 

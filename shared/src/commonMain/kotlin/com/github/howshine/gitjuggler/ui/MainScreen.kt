@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.model.Settings
 import com.github.howshine.gitjuggler.util.DotGitJugglerDirectoryUtils
+import com.github.howshine.gitjuggler.util.GitConfigUtils
+import com.github.howshine.gitjuggler.util.LocalSettings
 
 @Composable
 fun MainScreen() {
@@ -128,6 +130,16 @@ fun NavigationDrawerContent(
 
 @Composable
 fun DashboardContent(settings: Settings, reloadSettings: () -> Unit) {
+    // 审计数据状态
+    var auditItems by remember { mutableStateOf<List<Triple<String, String, String>>>(emptyList()) }
+    var refreshTrigger by remember { mutableStateOf(0) }
+
+    // 加载审计数据
+    LaunchedEffect(refreshTrigger) {
+        val items = GitConfigUtils.getKeyConfigs()
+        auditItems = items
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -144,7 +156,10 @@ fun DashboardContent(settings: Settings, reloadSettings: () -> Unit) {
                 text = "📊 配置概览",
                 style = MaterialTheme.typography.headlineMedium
             )
-            IconButton(onClick = reloadSettings) {
+            IconButton(onClick = {
+                reloadSettings()          // 重新加载 settings.json
+                refreshTrigger++          // 重新加载审计数据
+            }) {
                 Icon(Icons.Default.Refresh, contentDescription = "重新加载配置")
             }
         }
@@ -183,6 +198,7 @@ fun DashboardContent(settings: Settings, reloadSettings: () -> Unit) {
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // 表头
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -193,14 +209,18 @@ fun DashboardContent(settings: Settings, reloadSettings: () -> Unit) {
                 }
                 HorizontalDivider()
 
-                AuditConfigRow("user.name", "张三", "项目级 (.git/config)")
-                AuditConfigRow("user.email", "zhang@company.com", "全局级 (~/.gitconfig)")
-                AuditConfigRow("core.editor", "code", "项目级 (.git/config)")
-                AuditConfigRow("core.autocrlf", "input", "系统级 (/etc/gitconfig)")
-                AuditConfigRow("remote.origin.url", "git@github.com:company/app.git", "项目级 (.git/config)")
+                // 动态行
+                if (auditItems.isEmpty()) {
+                    Text("暂无配置数据", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    auditItems.forEach { (key, value, source) ->
+                        AuditConfigRow(key, value, source)
+                    }
+                }
             }
         }
 
+        // 提示文字
         Text(
             text = "💡 这些值来自 Git 原生配置（系统/全局/项目），仅作审计参考。如需修改，请使用左侧「提交人」「远程认证」「自动切换」功能。",
             style = MaterialTheme.typography.bodySmall,

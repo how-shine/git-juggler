@@ -1,4 +1,4 @@
-package com.github.howshine.gitjuggler.ui
+package com.github.howshine.gitjuggler.util
 
 import androidx.compose.runtime.compositionLocalOf
 import com.github.howshine.gitjuggler.model.Settings

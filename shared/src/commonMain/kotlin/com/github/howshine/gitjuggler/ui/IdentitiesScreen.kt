@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.model.Identity
+import com.github.howshine.gitjuggler.util.LocalSettings
 import com.github.howshine.gitjuggler.util.generateId
 import kotlinx.coroutines.launch
 

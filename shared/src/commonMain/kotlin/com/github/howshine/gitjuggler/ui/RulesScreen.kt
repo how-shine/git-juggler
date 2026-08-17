@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.model.BranchRule
 import com.github.howshine.gitjuggler.model.RemoteMapping
 import com.github.howshine.gitjuggler.model.Settings
+import com.github.howshine.gitjuggler.util.LocalSettings
 import com.github.howshine.gitjuggler.util.generateId
 import kotlinx.coroutines.launch
 
