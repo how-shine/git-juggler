@@ -53,7 +53,7 @@ fun MainScreen() {
                 NavigationItem.Identities -> IdentitiesScreen()
                 NavigationItem.RemoteAccounts -> RemoteAccountsScreen()
                 NavigationItem.Rules -> RulesScreen()
-                NavigationItem.Settings -> SettingsPlaceholder()
+                NavigationItem.Settings -> SettingsScreen()
             }
         }
     }
@@ -238,56 +238,6 @@ fun AuditConfigRow(key: String, value: String, source: String) {
         Text(key, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
         Text(value, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
         Text(source, modifier = Modifier.weight(1.5f), style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-// ---------- 占位页面 ----------
-
-@Composable
-fun IdentitiesPlaceholder() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        contentAlignment = Alignment.Center
-    ) {
-        Text("👤 提交人管理 (Phase 2)", style = MaterialTheme.typography.headlineSmall)
-    }
-}
-
-@Composable
-fun RemoteAccountsPlaceholder() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        contentAlignment = Alignment.Center
-    ) {
-        Text("🔑 远程认证管理 (Phase 2)", style = MaterialTheme.typography.headlineSmall)
-    }
-}
-
-@Composable
-fun RulesPlaceholder() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        contentAlignment = Alignment.Center
-    ) {
-        Text("🔄 自动切换规则 (Phase 2)", style = MaterialTheme.typography.headlineSmall)
-    }
-}
-
-@Composable
-fun SettingsPlaceholder() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        contentAlignment = Alignment.Center
-    ) {
-        Text("⚙️ 偏好设置 (Phase 2)", style = MaterialTheme.typography.headlineSmall)
     }
 }
 

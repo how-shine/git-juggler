@@ -10,8 +10,6 @@ fun main() = application {
         onCloseRequest = ::exitApplication,
         title = "Git Juggler",
     ) {
-        GitJugglerTheme {
-            App()
-        }
+        App()
     }
 }

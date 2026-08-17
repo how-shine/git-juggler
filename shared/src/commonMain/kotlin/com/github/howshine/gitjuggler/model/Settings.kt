@@ -9,4 +9,5 @@ data class Settings(
     val branchRules: List<BranchRule> = emptyList(),
     val remoteMappings: List<RemoteMapping> = emptyList(),
     val projectBindings: List<ProjectBinding> = emptyList(),
+    val preferences: Preferences = Preferences(),
 )
