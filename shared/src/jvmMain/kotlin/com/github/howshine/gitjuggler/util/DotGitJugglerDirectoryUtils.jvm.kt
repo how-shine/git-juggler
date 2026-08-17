@@ -8,8 +8,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 actual object DotGitJugglerDirectoryUtils {
-    private val userHomePath: Path = Path.of(System.getProperty("user.home"))
-    private val dotGitJugglerPath: Path = userHomePath.resolve(".git-juggler")
+    private val dotGitJugglerPath: Path = Path.of(System.getProperty("user.home"), ".git-juggler")
     private val settingsJsonPath: Path = dotGitJugglerPath.resolve("settings.json")
 
     // 配置 JSON 序列化器：启用美化打印（方便用户手动查看/编辑），忽略未知键（提高向前兼容性）

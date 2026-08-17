@@ -17,6 +17,7 @@ import com.github.howshine.gitjuggler.model.RemoteMapping
 import com.github.howshine.gitjuggler.model.Settings
 import com.github.howshine.gitjuggler.util.GitHookUtils
 import com.github.howshine.gitjuggler.util.LocalSettings
+import com.github.howshine.gitjuggler.util.SshConfigUtils
 import com.github.howshine.gitjuggler.util.generateId
 import kotlinx.coroutines.launch
 
@@ -40,6 +41,9 @@ fun RulesScreen() {
 
         // 钩子安装卡片
         HookInstallCard(settings = settings)
+
+        // SSH Config 卡片
+        SshConfigCard(settings = settings)
 
         // Tab 切换
         PrimaryTabRow(selectedTabIndex = selectedTab) {
@@ -789,6 +793,110 @@ fun HookInstallCard(settings: Settings) {
                     Text("⚠️ 该仓库没有关联的分支规则，钩子将不会切换身份", style = MaterialTheme.typography.bodySmall)
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun SshConfigCard(settings: Settings) {
+    val scope = rememberCoroutineScope()
+    var applyStatus by remember { mutableStateOf<String?>(null) }
+
+    // ✅ 使用 mutableStateOf 并初始为 false，通过 LaunchedEffect 异步加载真实状态
+    var isApplied by remember { mutableStateOf(false) }
+
+    // 加载初始状态（仅在首次组合时执行）
+    LaunchedEffect(Unit) {
+        isApplied = SshConfigUtils.isSshConfigApplied()
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("🔑 SSH Config 管家", style = MaterialTheme.typography.titleMedium)
+
+            Text(
+                text = "根据远程映射规则自动生成 ~/.ssh/config 并配置 Git URL 重写，实现按 URL 自动切换密钥。",
+                style = MaterialTheme.typography.bodySmall
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = {
+                        scope.launch {
+                            try {
+                                SshConfigUtils.applyMappings(settings)
+                                // ✅ 应用成功后重新检查状态
+                                isApplied = SshConfigUtils.isSshConfigApplied()
+                                applyStatus = "✅ SSH Config 已应用！"
+                            } catch (e: Exception) {
+                                applyStatus = "❌ 应用失败: ${e.message}"
+                                isApplied = false
+                            }
+                        }
+                    }
+                ) {
+                    Text("应用所有映射")
+                }
+
+                if (isApplied) {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                SshConfigUtils.clearAllGitRewrites()
+                                // ✅ 清除后重新检查状态
+                                isApplied = SshConfigUtils.isSshConfigApplied()
+                                applyStatus = "已清除 Git 重写规则"
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Text("清除 Git 重写")
+                    }
+                }
+            }
+
+            // 状态提示
+            if (applyStatus != null) {
+                Text(
+                    text = applyStatus!!,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (applyStatus!!.contains("成功") || applyStatus!!.contains("已清除"))
+                        MaterialTheme.colorScheme.primary
+                    else
+                        MaterialTheme.colorScheme.error
+                )
+            }
+
+            if (settings.remoteMappings.isEmpty()) {
+                Text(
+                    text = "⚠️ 暂无远程映射规则，请先添加",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            } else {
+                Text(
+                    text = "当前有 ${settings.remoteMappings.size} 条映射规则",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            // ✅ 显示当前 SSH Config 状态
+            Text(
+                text = if (isApplied) "✅ SSH Config 已应用" else "❌ SSH Config 未应用",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isApplied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+            )
         }
     }
 }
