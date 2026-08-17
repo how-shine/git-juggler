@@ -52,6 +52,7 @@ fun MainScreen() {
                 NavigationItem.Dashboard -> DashboardContent(settings, reloadSettings)
                 NavigationItem.Identities -> IdentitiesScreen()
                 NavigationItem.RemoteAccounts -> RemoteAccountsScreen()
+                NavigationItem.Bindings -> BindingsScreen()
                 NavigationItem.Rules -> RulesScreen()
                 NavigationItem.Settings -> SettingsScreen()
             }
@@ -247,6 +248,7 @@ enum class NavigationItem(val label: String, val icon: ImageVector) {
     Dashboard("概览", Icons.Default.Home),
     Identities("提交人", Icons.Default.Person),
     RemoteAccounts("远程认证", Icons.Default.Lock),
+    Bindings("项目绑定", Icons.Default.Folder),
     Rules("自动切换", Icons.AutoMirrored.Filled.Rule),
     Settings("偏好设置", Icons.Default.Settings)
 }
