@@ -81,7 +81,7 @@ actual object GitConfigUtils {
                 "http.proxy",
                 "https.proxy"
             )
-            keys.map { key ->
+            return@withContext keys.map { key ->
                 val value = global[key] ?: "未设置"
                 Triple(key, value, "全局级")
             }
