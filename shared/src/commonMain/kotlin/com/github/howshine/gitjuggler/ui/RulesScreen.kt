@@ -725,7 +725,7 @@ fun HookInstallCard(settings: Settings) {
                 OutlinedTextField(
                     value = repoPathInput,
                     onValueChange = { repoPathInput = it },
-                    label = { Text("仓库路径") },
+                    label = { Text("仓库路径 *") },
                     placeholder = { Text("如: /path/to/your/repo") },
                     modifier = Modifier.weight(1f),
                     singleLine = true
