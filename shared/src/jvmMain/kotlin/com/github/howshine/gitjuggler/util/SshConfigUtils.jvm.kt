@@ -9,83 +9,54 @@ actual object SshConfigUtils {
     private val sshConfigPath = Path.of(System.getProperty("user.home"), ".ssh", "config").toFile()
 
     /**
-     * 应用所有远程映射规则到系统
+     * 应用所有远程认证规则到系统
      * 1. 生成 ~/.ssh/config 的 Host 别名
      * 2. 执行 git config --global url."...".insteadOf
      */
     actual suspend fun applyMappings(settings: Settings) = withContext(Dispatchers.IO) {
-        if (settings.remoteMappings.isEmpty()) {
-            println("[SSH Config] 没有远程映射规则，跳过")
+        // 收集所有需要应用的远程账户
+        val accountsToApply = settings.remoteAccounts.filter { it.enable }.distinctBy { it.id }
+
+        if (accountsToApply.isEmpty()) {
+            println("[SSH Config] 没有可用的远程账户，跳过")
+            return@withContext
         }
 
         // 确保 .ssh 目录存在
         sshConfigPath.parentFile.mkdirs()
 
         // 生成所有 Host 别名配置
-        val hostConfigs = buildHostConfigs(settings)
+        val hostConfigs = buildHostConfigs(accountsToApply, settings.identities)
 
         // 写入 ~/.ssh/config（追加或更新）
         updateSshConfig(hostConfigs)
 
-        // 配置 Git URL 重写
-        configureGitUrlRewrites(settings)
+        println("[SSH Config] 已应用 ${hostConfigs.size} 个 SSH 配置")
     }
 
     /**
-     * 根据远程映射和远程账户构建 Host 配置列表
+     * 根据远程账户构建 Host 配置列表
      */
-    private fun buildHostConfigs(settings: Settings): List<String> {
-        return settings.remoteMappings.mapNotNull { mapping ->
-            val account = settings.remoteAccounts.find { it.id == mapping.remoteAccountId }
-            if (account == null || !account.enable) {
-                println("[SSH Config] 跳过无效映射: ${mapping.urlPattern} (账户不存在或已禁用)")
+    private fun buildHostConfigs(accounts: List<com.github.howshine.gitjuggler.model.RemoteAccount>, identities: List<com.github.howshine.gitjuggler.model.Identity>): List<String> {
+        return accounts.mapNotNull { account ->
+            if (account.type != com.github.howshine.gitjuggler.model.AuthType.SSH) {
+                println("[SSH Config] 跳过非SSH账户: ${account.name}")
                 return@mapNotNull null
             }
 
-            // 提取 Host 别名：从 URL 中提取域名并添加 -work 后缀
-            val hostAlias = extractHostAlias(mapping.urlPattern)
             val identityFile = account.sshKeyPath?.replace("~", System.getProperty("user.home"))
                 ?: return@mapNotNull null
 
+            // 使用账户名称作为 Host 标识
+            val hostAlias = account.name.replace(" ", "-").lowercase()
+
             """
                 Host $hostAlias
-                    HostName ${extractHostName(mapping.urlPattern)}
+                    HostName github.com
                     User git
                     IdentityFile $identityFile
                     IdentitiesOnly yes
             """.trimIndent()
-        }
-    }
-
-    /**
-     * 从 URL 模式中提取 Host 别名（如 git@github.com:company/ * -> github.com-work）
-     */
-    private fun extractHostAlias(urlPattern: String): String {
-        val host = extractHostName(urlPattern)
-        return "$host-work"
-    }
-
-    /**
-     * 从 URL 模式中提取 HostName（如 git@github.com:company/ * -> github.com）
-     */
-    private fun extractHostName(urlPattern: String): String {
-        val pattern = urlPattern.replace("*", "").trimEnd('/')
-        return when {
-            pattern.startsWith("git@") -> {
-// git@github.com:company/... -> github.com
-                pattern.substringAfter("@").substringBefore(":")
-            }
-
-            pattern.startsWith("https://") -> {
-// https://github.com/... -> github.com
-                pattern.substringAfter("https://").substringBefore("/")
-            }
-
-            pattern.startsWith("http://") -> {
-                pattern.substringAfter("http://").substringBefore("/")
-            }
-
-            else -> pattern // 简单回退
         }
     }
 
@@ -96,20 +67,20 @@ actual object SshConfigUtils {
     private fun updateSshConfig(newConfigs: List<String>) {
         if (newConfigs.isEmpty()) return
 
-// 读取现有文件内容
+        // 读取现有文件内容
         val existingContent = if (sshConfigPath.exists()) {
             sshConfigPath.readText()
         } else {
             ""
         }
 
-// 移除旧的 Git Juggler 管理块（以 # Git Juggler 开始，到 # End Git Juggler 结束）
+        // 移除旧的 Git Juggler 管理块（以 # Git Juggler 开始，到 # End Git Juggler 结束）
         val cleanedContent = existingContent.replace(
             Regex("""# Git Juggler - Start.*?# Git Juggler - End\n?""", RegexOption.DOT_MATCHES_ALL),
             ""
         ).trimEnd()
 
-// 构建新的管理块
+        // 构建新的管理块
         val newBlock = buildString {
             appendLine("\n# Git Juggler - Start")
             appendLine("# 以下配置由 Git Juggler 自动生成，请勿手动修改")
@@ -117,25 +88,9 @@ actual object SshConfigUtils {
             appendLine("# Git Juggler - End")
         }
 
-// 写入文件
+        // 写入文件
         sshConfigPath.writeText(cleanedContent + newBlock)
         println("[SSH Config] 已更新 ~/.ssh/config")
-    }
-
-    /**
-     * 配置 Git 全局 URL 重写规则
-     * 为每个映射添加 url."git@<host>-work:".insteadOf <原始URL模式>
-     */
-    private fun configureGitUrlRewrites(settings: Settings) {
-        settings.remoteMappings.forEach { mapping ->
-            val hostAlias = extractHostAlias(mapping.urlPattern)
-// 将原始 URL 模式转换为代替前缀
-            val originalPrefix = mapping.urlPattern.replace("*", "").trimEnd('/')
-            val newPrefix = "git@$hostAlias:"
-// 构建 git config 命令
-            runGitConfig("url.$newPrefix.insteadOf", originalPrefix)
-        }
-        println("[SSH Config] Git URL 重写规则已应用")
     }
 
     /**

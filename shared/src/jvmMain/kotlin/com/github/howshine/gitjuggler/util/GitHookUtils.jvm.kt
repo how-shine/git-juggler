@@ -2,6 +2,7 @@ package com.github.howshine.gitjuggler.util
 
 import com.github.howshine.gitjuggler.model.BranchRule
 import com.github.howshine.gitjuggler.model.Identity
+import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -33,9 +34,8 @@ actual object GitHookUtils {
         }
 
         // 获取该仓库适用的分支规则
-        val applicableRules = settings.branchRules.filter { rule ->
-            rule.repoPath == null || rule.repoPath == resolvedPath
-        }
+        val projectBinding = settings.projectBindings.find { it.repoPath == resolvedPath }
+        val applicableRules = projectBinding?.branches ?: emptyList()
 
         // 生成 pre-commit 和 post-checkout 钩子
         val preCommitScript = generatePreCommitScript(applicableRules, settings.identities)
@@ -73,12 +73,12 @@ actual object GitHookUtils {
         val ruleLines = rules.mapIndexed { index, rule ->
             val identity = identities.find { it.id == rule.identityId }
             if (identity == null || !identity.enable) return@mapIndexed null
-            val regex = patternToRegex(rule.branchPattern)
+            val regex = branchNameToRegex(rule.branchName)
             val userName = identity.userName
             val userEmail = identity.userEmail
             """
-# Rule ${index + 1}: ${rule.branchPattern} -> $userName <$userEmail>
-if echo "${'$'}branch" | grep -E "$regex" > /dev/null 2>&1; then
+# Rule ${index + 1}: ${rule.branchName} -> $userName <$userEmail>
+if [ "${'$'}branch" = "${rule.branchName}" ]; then
     git config --local user.name "$userName"
     git config --local user.email "$userEmail"
     echo "Git Juggler: 切换到身份 '$userName' <$userEmail>'"
@@ -103,7 +103,7 @@ echo "Git Juggler: 未配置分支规则，使用默认身份"
 # 生成时间: ${LocalDateTime.now()}
 
 # 获取当前分支名
-branch=${'$'}(git symbolic-ref --short HEAD 2>/dev/null)
+branch=$(git symbolic-ref --short HEAD 2>/dev/null)
 if [ -z "${'$'}branch" ]; then
     echo "Git Juggler: 当前不在分支上，跳过身份切换"
     exit 0
@@ -128,12 +128,11 @@ exit 0
         val ruleLines = rules.mapIndexed { index, rule ->
             val identity = identities.find { it.id == rule.identityId }
             if (identity == null || !identity.enable) return@mapIndexed null
-            val regex = patternToRegex(rule.branchPattern)
             val userName = identity.userName
             val userEmail = identity.userEmail
             """
-# Rule ${index + 1}: ${rule.branchPattern} -> $userName <$userEmail>
-if echo "${'$'}new_branch" | grep -E "$regex" > /dev/null 2>&1; then
+# Rule ${index + 1}: ${rule.branchName} -> $userName <$userEmail>
+if [ "${'$'}new_branch" = "${rule.branchName}" ]; then
     git config --local user.name "$userName"
     git config --local user.email "$userEmail"
     echo "Git Juggler: 切换到身份 '$userName' <$userEmail>'"
@@ -158,7 +157,7 @@ echo "Git Juggler: 未配置分支规则，使用默认身份"
 # 生成时间: ${LocalDateTime.now()}
 
 # 获取新切换到的分支名
-new_branch=${'$'}(git symbolic-ref --short HEAD 2>/dev/null)
+new_branch=$(git symbolic-ref --short HEAD 2>/dev/null)
 if [ -z "${'$'}new_branch" ]; then
     echo "Git Juggler: 当前不在分支上，跳过身份切换"
     exit 0
@@ -176,16 +175,8 @@ exit 0
 """.trimIndent()
     }
 
-    private fun patternToRegex(pattern: String): String {
-        val parts = pattern.split("|").map { it.trim() }
-        val regexParts = parts.map { part ->
-            "^" + part.replace("*", ".*") + "$"
-        }
-        return if (regexParts.size == 1) {
-            regexParts.first()
-        } else {
-            "(" + regexParts.joinToString("|") + ")"
-        }
+    private fun branchNameToRegex(branchName: String): String {
+        return "^" + branchName.replace("*", ".*") + "$"
     }
 
     actual suspend fun isHookInstalled(repoPath: String): Boolean = withContext(Dispatchers.IO) {

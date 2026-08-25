@@ -281,9 +281,9 @@ fun RemoteAccountListItem(
             .fillMaxWidth()
             .background(
                 if (!account.enable) {
-                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f)
+                    MaterialTheme.colorScheme.errorContainer
                 } else {
-                    Color.Transparent
+                    MaterialTheme.colorScheme.surface
                 }
             )
             .padding(8.dp),

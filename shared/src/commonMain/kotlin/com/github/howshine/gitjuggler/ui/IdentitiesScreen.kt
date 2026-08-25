@@ -232,9 +232,9 @@ fun IdentityListItem(
             .fillMaxWidth()
             .background(
                 when {
-                    !identity.enable -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f)
-                    identity.isDefault -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                    else -> androidx.compose.ui.graphics.Color.Transparent
+                    !identity.enable -> MaterialTheme.colorScheme.errorContainer
+                    identity.isDefault -> MaterialTheme.colorScheme.primaryContainer
+                    else -> MaterialTheme.colorScheme.surface
                 }
             )
             .padding(8.dp),
