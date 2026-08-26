@@ -18,6 +18,7 @@ import com.github.howshine.gitjuggler.model.Identity
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.RemoteAccount
 import com.github.howshine.gitjuggler.util.LocalSettings
+import com.github.howshine.gitjuggler.util.GitHookUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -111,6 +112,7 @@ fun ProjectListScreen() {
             saveProjectRules(projectPath, updatedRules)
         }
         editingRule = null
+        scope.launch { GitHookUtils.installHook(projectPath, settings) }
     }
 
     fun updateRule(projectPath: String, oldBranchName: String, newRule: BranchRule) {
@@ -122,6 +124,7 @@ fun ProjectListScreen() {
             saveProjectRules(projectPath, updatedRules)
         }
         editingRule = null
+        scope.launch { GitHookUtils.installHook(projectPath, settings) }
     }
 
     fun deleteRule(projectPath: String, branchName: String) {
@@ -131,6 +134,7 @@ fun ProjectListScreen() {
             saveProjectRules(projectPath, updatedRules)
         }
         deleteBranch = null
+        scope.launch { GitHookUtils.installHook(projectPath, settings) }
     }
 
     fun deleteProject(projectPath: String) {
@@ -318,7 +322,8 @@ fun ProjectListScreen() {
             },
             dismissButton = {
                 TextButton(onClick = { deleteBranch = null }) { Text("取消") }
-            }
+                scope.launch { GitHookUtils.installHook(projectPath, settings) }
+    }
         )
     }
 
