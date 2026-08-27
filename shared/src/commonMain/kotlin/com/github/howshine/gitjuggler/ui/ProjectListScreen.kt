@@ -51,7 +51,6 @@ fun ProjectListScreen() {
     var projects by remember { mutableStateOf<List<ProjectInfo>>(emptyList()) }
     var showAddProjectDialog by remember { mutableStateOf(false) }
     var editingRule by remember { mutableStateOf<Triple<String, String, BranchRule>?>(null) }
-    var deleteBranch by remember { mutableStateOf<Pair<String, String>?>(null) }
     var deleteProject by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -116,16 +115,6 @@ fun ProjectListScreen() {
             saveProjectRules(projectPath, updatedRules)
         }
         editingRule = null
-        scope.launch { GitHookUtils.installHook(projectPath, settings) }
-    }
-
-    fun deleteRule(projectPath: String, branchName: String) {
-        val binding = settings.projectBindings.find { it.repoPath == projectPath }
-        if (binding != null) {
-            val updatedRules = binding.branches.filter { it.branchName != branchName }
-            saveProjectRules(projectPath, updatedRules)
-        }
-        deleteBranch = null
         scope.launch { GitHookUtils.installHook(projectPath, settings) }
     }
 
@@ -238,7 +227,7 @@ fun ProjectListScreen() {
                                 val rule = rules[branch]
                                 editingRule = Triple(project.path, branch, rule ?: BranchRule(id = "", branchName = branch))
                             },
-                            onDeleteRule = { branch -> deleteBranch = project.path to branch },
+                            
                             onDeleteProject = { deleteProject = project.path }
                         )
                     }
@@ -289,23 +278,6 @@ fun ProjectListScreen() {
         )
     }
 
-    deleteBranch?.let { (projectPath, branchName) ->
-        AlertDialog(
-            onDismissRequest = { deleteBranch = null },
-            title = { Text("确认删除") },
-            text = { Text("确定要删除分支 $branchName 的规则吗？") },
-            confirmButton = {
-                Button(onClick = { deleteRule(projectPath, branchName); deleteBranch = null }) {
-                    Text("删除")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteBranch = null }) { Text("取消") }
-                scope.launch { GitHookUtils.installHook(projectPath, settings) }
-    }
-        )
-    }
-
     deleteProject?.let { projectPath ->
         AlertDialog(
             onDismissRequest = { deleteProject = null },
@@ -332,7 +304,7 @@ fun ProjectCard(
     remoteAccounts: List<RemoteAccount>,
     onRefresh: () -> Unit,
     onEditRule: (String) -> Unit,
-    onDeleteRule: (String) -> Unit,
+
     onDeleteProject: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -432,7 +404,7 @@ fun ProjectCard(
                                 remoteAccounts = remoteAccounts,
                                 isCurrentBranch = branch == currentBranch,
                                 onEdit = { onEditRule(branch) },
-                                onDelete = { onDeleteRule(branch) }
+
                             )
                         }
                     }
@@ -470,8 +442,7 @@ fun BranchRow(
     identities: List<Identity>,
     remoteAccounts: List<RemoteAccount>,
     isCurrentBranch: Boolean,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onEdit: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -513,9 +484,6 @@ fun BranchRow(
             Spacer(modifier = Modifier.width(8.dp))
             IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
                 Icon(Icons.Default.Edit, contentDescription = "编辑", modifier = Modifier.size(14.dp))
-            }
-            IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Default.Delete, contentDescription = "删除", modifier = Modifier.size(14.dp))
             }
         }
     }
