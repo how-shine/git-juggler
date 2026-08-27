@@ -24,6 +24,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/**
+ * 项目信息数据类
+ * 用于在UI中展示项目状态
+ */
 data class ProjectInfo(
     val path: String,
     val branches: List<String> = emptyList(),
@@ -33,6 +37,10 @@ data class ProjectInfo(
     val errorMessage: String? = null
 )
 
+/**
+ * 项目列表页面
+ * 展示所有项目及其分支规则配置
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProjectListScreen() {
@@ -44,7 +52,6 @@ fun ProjectListScreen() {
     var showAddProjectDialog by remember { mutableStateOf(false) }
     var editingRule by remember { mutableStateOf<Triple<String, String, BranchRule>?>(null) }
     var deleteBranch by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var creatingBranch by remember { mutableStateOf<Pair<String, String>?>(null) }
     var deleteProject by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -86,21 +93,6 @@ fun ProjectListScreen() {
                         set(index, updatedProject.copy(isError = true, errorMessage = e.message, isLoading = false))
                     }
                 }
-            }
-        }
-    }
-
-    fun createBranch(projectPath: String, baseBranch: String, newBranchName: String) {
-        scope.launch {
-            try {
-                val process = ProcessBuilder("git", "checkout", "-b", newBranchName, baseBranch)
-                    .directory(File(projectPath))
-                    .redirectErrorStream(true)
-                    .start()
-                process.waitFor()
-                refreshProject(projectPath)
-            } catch (e: Exception) {
-                println("创建分支失败: ${e.message}")
             }
         }
     }
@@ -242,7 +234,6 @@ fun ProjectListScreen() {
                             identities = settings.identities,
                             remoteAccounts = settings.remoteAccounts,
                             onRefresh = { refreshProject(project.path) },
-                            onCreateBranch = { baseBranch -> creatingBranch = project.path to baseBranch },
                             onEditRule = { branch ->
                                 val rule = rules[branch]
                                 editingRule = Triple(project.path, branch, rule ?: BranchRule(id = "", branchName = branch))
@@ -268,18 +259,6 @@ fun ProjectListScreen() {
                 // 异步加载新项目的分支列表
                 scope.launch { refreshProject(projectPath) }
                 showAddProjectDialog = false
-            }
-        )
-    }
-
-    if (creatingBranch != null) {
-        CreateBranchDialog(
-            projectPath = creatingBranch!!.first,
-            baseBranch = creatingBranch!!.second,
-            onDismiss = { creatingBranch = null },
-            onCreate = { newBranchName ->
-                createBranch(creatingBranch!!.first, creatingBranch!!.second, newBranchName)
-                creatingBranch = null
             }
         )
     }
@@ -352,7 +331,6 @@ fun ProjectCard(
     identities: List<Identity>,
     remoteAccounts: List<RemoteAccount>,
     onRefresh: () -> Unit,
-    onCreateBranch: (String) -> Unit,
     onEditRule: (String) -> Unit,
     onDeleteRule: (String) -> Unit,
     onDeleteProject: () -> Unit
@@ -431,14 +409,6 @@ fun ProjectCard(
                             Icon(Icons.Default.ExpandMore, contentDescription = "展开",
                                 modifier = Modifier.size(16.dp))
                         }
-                        // 新建分支按钮（始终显示）
-                        IconButton(onClick = {
-                            val baseBranch = project.branches.firstOrNull() ?: "main"
-                            onCreateBranch(baseBranch)
-                        }, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Default.Add, contentDescription = "新建分支",
-                                modifier = Modifier.size(16.dp))
-                        }
                         IconButton(onClick = { onDeleteProject() }, modifier = Modifier.size(32.dp)) {
                             Icon(Icons.Default.Delete, contentDescription = "删除项目",
                                 modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
@@ -481,14 +451,6 @@ fun ProjectCard(
                     }
                     IconButton(onClick = { expanded = false }, modifier = Modifier.size(32.dp)) {
                         Icon(Icons.Default.ExpandLess, contentDescription = "收起",
-                            modifier = Modifier.size(16.dp))
-                    }
-                    // 新建分支按钮（始终显示）
-                    IconButton(onClick = {
-                        val baseBranch = project.branches.firstOrNull() ?: "main"
-                        onCreateBranch(baseBranch)
-                    }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Add, contentDescription = "新建分支",
                             modifier = Modifier.size(16.dp))
                     }
                     IconButton(onClick = { onDeleteProject() }, modifier = Modifier.size(32.dp)) {
@@ -724,51 +686,6 @@ fun EditRuleDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("取消") }
         }
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun CreateBranchDialog(
-    projectPath: String,
-    baseBranch: String,
-    onDismiss: () -> Unit,
-    onCreate: (String) -> Unit
-) {
-    var newBranchName by remember { mutableStateOf("") }
-    var isError by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("新建分支") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("基于分支: $baseBranch", style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(
-                    value = newBranchName,
-                    onValueChange = { newBranchName = it; isError = false },
-                    label = { Text("新分支名称 *") },
-                    placeholder = { Text("如: feature/login") },
-                    isError = isError,
-                    supportingText = { if (isError) Text("分支名不能为空") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (newBranchName.isBlank()) {
-                        isError = true
-                        return@Button
-                    }
-                    onCreate(newBranchName)
-                },
-                enabled = newBranchName.isNotBlank()
-            ) { Text("创建") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
     )
 }
 
