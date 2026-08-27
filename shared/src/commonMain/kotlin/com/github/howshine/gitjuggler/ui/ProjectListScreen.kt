@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -12,13 +13,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.github.howshine.gitjuggler.model.BranchRule
 import com.github.howshine.gitjuggler.model.Identity
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.RemoteAccount
-import com.github.howshine.gitjuggler.util.LocalSettings
 import com.github.howshine.gitjuggler.util.GitHookUtils
+import com.github.howshine.gitjuggler.util.LocalSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -85,7 +85,10 @@ fun ProjectListScreen() {
                 try {
                     val (branches, currentBranch) = withContext(Dispatchers.IO) { getBranches(projectPath) }
                     projects = projects.toMutableList().apply {
-                        set(index, updatedProject.copy(branches = branches, currentBranch = currentBranch, isLoading = false))
+                        set(
+                            index,
+                            updatedProject.copy(branches = branches, currentBranch = currentBranch, isLoading = false)
+                        )
                     }
                 } catch (e: Exception) {
                     projects = projects.toMutableList().apply {
@@ -225,9 +228,10 @@ fun ProjectListScreen() {
                             onRefresh = { refreshProject(project.path) },
                             onEditRule = { branch ->
                                 val rule = rules[branch]
-                                editingRule = Triple(project.path, branch, rule ?: BranchRule(id = "", branchName = branch))
+                                editingRule =
+                                    Triple(project.path, branch, rule ?: BranchRule(id = "", branchName = branch))
                             },
-                            
+
                             onDeleteProject = { deleteProject = project.path }
                         )
                     }
@@ -322,11 +326,18 @@ fun ProjectCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Folder, contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                    Text(project.path.substringAfterLast(File.separator),
-                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Folder, contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        project.path.substringAfterLast(File.separator),
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium
+                    )
                 }
                 // 显示当前分支
                 if (project.currentBranch != null) {
@@ -334,22 +345,30 @@ fun ProjectCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(Icons.Default.Star, contentDescription = null,
+                        Icon(
+                            Icons.Default.Star, contentDescription = null,
                             modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.primary)
-                        Text(project.currentBranch!!,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            project.currentBranch!!,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Medium)
-                        Text("当前",
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            "当前",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 } else if (project.branches.isEmpty() && !project.isLoading) {
                     // 空仓库提示
-                    Text("空仓库",
+                    Text(
+                        "空仓库",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
@@ -360,8 +379,10 @@ fun ProjectCard(
                     CircularProgressIndicator(modifier = Modifier.size(24.dp))
                 }
             } else if (project.isError) {
-                Text("加载失败: ${project.errorMessage}",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                Text(
+                    "加载失败: ${project.errorMessage}",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error
+                )
             } else if (!expanded) {
                 // 收起状态
                 Row(
@@ -369,29 +390,39 @@ fun ProjectCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("${project.branches.size} 个分支",
+                    Text(
+                        "${project.branches.size} 个分支",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         IconButton(onClick = { onRefresh() }, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Default.Refresh, contentDescription = "刷新",
-                                modifier = Modifier.size(16.dp))
+                            Icon(
+                                Icons.Default.Refresh, contentDescription = "刷新",
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
                         IconButton(onClick = { expanded = true }, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Default.ExpandMore, contentDescription = "展开",
-                                modifier = Modifier.size(16.dp))
+                            Icon(
+                                Icons.Default.ExpandMore, contentDescription = "展开",
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
                         IconButton(onClick = { onDeleteProject() }, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Default.Delete, contentDescription = "删除项目",
-                                modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+                            Icon(
+                                Icons.Default.Delete, contentDescription = "删除项目",
+                                modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error
+                            )
                         }
                     }
                 }
             } else {
                 // 展开状态
                 if (project.branches.isEmpty()) {
-                    Text("暂无分支", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "暂无分支", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         val currentBranch = project.currentBranch
@@ -405,7 +436,7 @@ fun ProjectCard(
                                 isCurrentBranch = branch == currentBranch,
                                 onEdit = { onEditRule(branch) },
 
-                            )
+                                )
                         }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
@@ -418,16 +449,22 @@ fun ProjectCard(
                 ) {
                     Spacer(modifier = Modifier.weight(1f))
                     IconButton(onClick = { onRefresh() }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新",
-                            modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.Default.Refresh, contentDescription = "刷新",
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                     IconButton(onClick = { expanded = false }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.ExpandLess, contentDescription = "收起",
-                            modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.Default.ExpandLess, contentDescription = "收起",
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                     IconButton(onClick = { onDeleteProject() }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Delete, contentDescription = "删除项目",
-                            modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+                        Icon(
+                            Icons.Default.Delete, contentDescription = "删除项目",
+                            modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             }
@@ -459,12 +496,16 @@ fun BranchRow(
                 modifier = Modifier.size(16.dp),
                 tint = if (isCurrentBranch) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Text(branchName, style = MaterialTheme.typography.bodyMedium,
+            Text(
+                branchName, style = MaterialTheme.typography.bodyMedium,
                 color = if (isCurrentBranch) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = if (isCurrentBranch || rule != null) FontWeight.Medium else FontWeight.Normal)
+                fontWeight = if (isCurrentBranch || rule != null) FontWeight.Medium else FontWeight.Normal
+            )
             if (isCurrentBranch) {
-                Text("当前", style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary)
+                Text(
+                    "当前", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -478,8 +519,10 @@ fun BranchRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                Text("未配置", style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error)
+                Text(
+                    "未配置", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
             Spacer(modifier = Modifier.width(8.dp))
             IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
@@ -519,6 +562,7 @@ fun AddProjectDialog(
                             isError -> Text(errorMessage ?: "", color = MaterialTheme.colorScheme.error)
                             projectPath.isNotBlank() && existingPaths.contains(projectPath) ->
                                 Text("项目已存在", color = MaterialTheme.colorScheme.error)
+
                             else -> null
                         }
                     },
@@ -600,7 +644,9 @@ fun EditRuleDialog(
                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                     )
                     ExposedDropdownMenu(expanded = identityExpanded, onDismissRequest = { identityExpanded = false }) {
-                        DropdownMenuItem(text = { Text("不设置") }, onClick = { selectedIdentityId = null; identityExpanded = false })
+                        DropdownMenuItem(
+                            text = { Text("不设置") },
+                            onClick = { selectedIdentityId = null; identityExpanded = false })
                         identities.filter { it.enable }.forEach { identity ->
                             DropdownMenuItem(
                                 text = { Text("${identity.name} (${identity.userEmail})") },
@@ -626,7 +672,9 @@ fun EditRuleDialog(
                             .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                     )
                     ExposedDropdownMenu(expanded = remoteExpanded, onDismissRequest = { remoteExpanded = false }) {
-                        DropdownMenuItem(text = { Text("不设置") }, onClick = { selectedRemoteAccountId = null; remoteExpanded = false })
+                        DropdownMenuItem(
+                            text = { Text("不设置") },
+                            onClick = { selectedRemoteAccountId = null; remoteExpanded = false })
                         remoteAccounts.filter { it.enable }.forEach { account ->
                             DropdownMenuItem(
                                 text = { Text("${account.name} (${account.type})") },
@@ -657,41 +705,46 @@ fun EditRuleDialog(
     )
 }
 
+/**
+ * 获取项目的所有分支列表和当前分支名
+ *
+ * @param projectPath 项目路径
+ * @return Pair<分支列表, 当前分支名>，失败时返回空列表和null
+ */
 fun getBranches(projectPath: String): Pair<List<String>, String?> {
     return try {
         val gitDir = File(projectPath, ".git")
         if (!gitDir.exists()) return Pair(emptyList(), null)
 
-        val currentBranchProcess = ProcessBuilder("git", "rev-parse", "--abbrev-ref", "HEAD")
+        // 获取当前分支（使用 --show-current 最为可靠）
+        val currentBranch = runCatching {
+            ProcessBuilder("git", "branch", "--show-current")
+                .directory(File(projectPath))
+                .start()
+                .inputStream.bufferedReader().readText().trim()
+                .takeIf { it.isNotBlank() }
+        }.getOrNull()
+
+        // 获取所有分支名
+        val process = ProcessBuilder("git", "branch", "--format=%(refname:lstrip=2)")
             .directory(File(projectPath))
             .redirectErrorStream(true)
             .start()
-        val currentBranchOutput = currentBranchProcess.inputStream.bufferedReader().readText().trim()
-        val currentBranch = if (currentBranchOutput.startsWith("fatal") || currentBranchOutput.startsWith("error")) null else currentBranchOutput
-        
-        val process = ProcessBuilder("git", "branch", "--format=%(refname:short)")
-            .directory(File(projectPath))
-            .redirectErrorStream(true)
-            .start()
+
+        // 先读取输出，再等待退出，避免缓冲区死锁
         val output = process.inputStream.bufferedReader().readText()
         val exitCode = process.waitFor()
 
-        val branches = mutableListOf<String>()
-        var currentDetectedBranch: String? = null
-
-        if (exitCode == 0) {
-            for (line in output.trim().split("\n")) {
-                val branch = line.trim()
-                if (branch.startsWith("* ")) {
-                    currentDetectedBranch = branch.substring(2).trim()
-                    branches.add(branch)
-                } else if (branch.isNotBlank() && branch != "*") {
-                    branches.add(branch)
-                }
-            }
+        val branches = if (exitCode == 0) {
+            output.lines()
+                .filter { it.isNotBlank() }
+                .map { it.trim() }
+                .toMutableList()
+        } else {
+            mutableListOf()
         }
 
-        Pair(branches, currentBranch ?: currentDetectedBranch)
+        Pair(branches, currentBranch)
     } catch (e: Exception) {
         Pair(emptyList(), null)
     }
