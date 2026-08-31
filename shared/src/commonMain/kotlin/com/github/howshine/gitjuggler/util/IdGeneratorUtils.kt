@@ -1,3 +1,5 @@
 package com.github.howshine.gitjuggler.util
 
-expect fun generateId(): String
+expect object IdGeneratorUtils {
+    fun generateId(): String
+}

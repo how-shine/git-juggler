@@ -16,7 +16,6 @@ import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.model.BranchRule
 import com.github.howshine.gitjuggler.model.Identity
 import com.github.howshine.gitjuggler.model.ProjectBinding
-import com.github.howshine.gitjuggler.model.RemoteAccount
 import com.github.howshine.gitjuggler.util.GitHookUtils
 import com.github.howshine.gitjuggler.util.LocalSettings
 import kotlinx.coroutines.Dispatchers
@@ -224,7 +223,6 @@ fun ProjectListScreen() {
                             project = project,
                             rules = rules,
                             identities = settings.identities,
-                            remoteAccounts = settings.remoteAccounts,
                             onRefresh = { refreshProject(project.path) },
                             onEditRule = { branch ->
                                 val rule = rules[branch]
@@ -260,18 +258,15 @@ fun ProjectListScreen() {
         EditRuleDialog(
             branchName = branchName,
             currentIdentityId = currentRule.identityId,
-            currentRemoteAccountId = currentRule.remoteAccountId,
             currentRemoteBranchName = currentRule.remoteBranchName,
             identities = settings.identities,
-            remoteAccounts = settings.remoteAccounts,
             onDismiss = { editingRule = null },
-            onSave = { identityId, remoteAccountId, remoteBranchName ->
+            onSave = { identityId, remoteBranchName ->
                 val newRule = BranchRule(
                     id = currentRule.id.takeIf { it.isNotEmpty() } ?: java.util.UUID.randomUUID().toString(),
                     branchName = branchName,
                     remoteBranchName = remoteBranchName,
-                    identityId = identityId,
-                    remoteAccountId = remoteAccountId
+                    identityId = identityId
                 )
                 if (currentRule.id.isEmpty()) {
                     addRule(projectPath, newRule)
@@ -305,7 +300,6 @@ fun ProjectCard(
     project: ProjectInfo,
     rules: Map<String, BranchRule>,
     identities: List<Identity>,
-    remoteAccounts: List<RemoteAccount>,
     onRefresh: () -> Unit,
     onEditRule: (String) -> Unit,
 
@@ -432,7 +426,6 @@ fun ProjectCard(
                                 branchName = branch,
                                 rule = rule,
                                 identities = identities,
-                                remoteAccounts = remoteAccounts,
                                 isCurrentBranch = branch == currentBranch,
                                 onEdit = { onEditRule(branch) },
 
@@ -477,7 +470,6 @@ fun BranchRow(
     branchName: String,
     rule: BranchRule?,
     identities: List<Identity>,
-    remoteAccounts: List<RemoteAccount>,
     isCurrentBranch: Boolean,
     onEdit: () -> Unit
 ) {
@@ -511,10 +503,9 @@ fun BranchRow(
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (rule != null) {
                 val identity = identities.find { it.id == rule.identityId }
-                val account = remoteAccounts.find { it.id == rule.remoteAccountId }
                 val remoteBranch = rule.remoteBranchName?.let { " → $it" } ?: ""
                 Text(
-                    "${identity?.name ?: "?"} · ${account?.name ?: "?"}$remoteBranch",
+                    "${identity?.name ?: "?"}$remoteBranch",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -604,15 +595,12 @@ fun AddProjectDialog(
 fun EditRuleDialog(
     branchName: String,
     currentIdentityId: String?,
-    currentRemoteAccountId: String?,
     currentRemoteBranchName: String?,
     identities: List<Identity>,
-    remoteAccounts: List<RemoteAccount>,
     onDismiss: () -> Unit,
-    onSave: (String?, String?, String?) -> Unit
+    onSave: (String?, String?) -> Unit
 ) {
     var selectedIdentityId by remember { mutableStateOf(currentIdentityId) }
-    var selectedRemoteAccountId by remember { mutableStateOf(currentRemoteAccountId) }
     var selectedRemoteBranchName by remember { mutableStateOf(currentRemoteBranchName) }
 
     AlertDialog(
@@ -656,34 +644,6 @@ fun EditRuleDialog(
                     }
                 }
 
-                var remoteExpanded by remember { mutableStateOf(false) }
-                ExposedDropdownMenuBox(
-                    expanded = remoteExpanded,
-                    onExpandedChange = { remoteExpanded = it }
-                ) {
-                    OutlinedTextField(
-                        value = remoteAccounts.find { it.id == selectedRemoteAccountId }?.name ?: "选择认证方式",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("认证方式") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = remoteExpanded) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                    )
-                    ExposedDropdownMenu(expanded = remoteExpanded, onDismissRequest = { remoteExpanded = false }) {
-                        DropdownMenuItem(
-                            text = { Text("不设置") },
-                            onClick = { selectedRemoteAccountId = null; remoteExpanded = false })
-                        remoteAccounts.filter { it.enable }.forEach { account ->
-                            DropdownMenuItem(
-                                text = { Text("${account.name} (${account.type})") },
-                                onClick = { selectedRemoteAccountId = account.id; remoteExpanded = false }
-                            )
-                        }
-                    }
-                }
-
                 OutlinedTextField(
                     value = selectedRemoteBranchName ?: "",
                     onValueChange = { selectedRemoteBranchName = if (it.isBlank()) null else it },
@@ -695,7 +655,7 @@ fun EditRuleDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(selectedIdentityId, selectedRemoteAccountId, selectedRemoteBranchName) }) {
+            Button(onClick = { onSave(selectedIdentityId, selectedRemoteBranchName) }) {
                 Text("保存")
             }
         },

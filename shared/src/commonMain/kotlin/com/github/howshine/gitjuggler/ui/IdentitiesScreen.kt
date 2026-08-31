@@ -12,8 +12,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.model.Identity
+import com.github.howshine.gitjuggler.util.IdGeneratorUtils
 import com.github.howshine.gitjuggler.util.LocalSettings
-import com.github.howshine.gitjuggler.util.generateId
 import kotlinx.coroutines.launch
 
 @Composable
@@ -436,7 +436,7 @@ fun IdentityDialog(
                     }
 
                     val newIdentity = Identity(
-                        id = identity?.id ?: generateId(),
+                        id = identity?.id ?: IdGeneratorUtils.generateId(),
                         name = name.trim(),
                         userName = userName.trim(),
                         userEmail = userEmail.trim(),

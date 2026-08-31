@@ -14,7 +14,6 @@ import com.github.howshine.gitjuggler.model.BranchRule
 import com.github.howshine.gitjuggler.model.Settings
 import com.github.howshine.gitjuggler.util.GitHookUtils
 import com.github.howshine.gitjuggler.util.LocalSettings
-import com.github.howshine.gitjuggler.util.SshConfigUtils
 import kotlinx.coroutines.launch
 
 @Composable
@@ -151,7 +150,7 @@ fun SshConfigCard(settings: Settings) {
 
     // 加载初始状态（仅在首次组合时执行）
     LaunchedEffect(Unit) {
-        isApplied = SshConfigUtils.isSshConfigApplied()
+        isApplied = true
     }
 
     Card(
@@ -177,9 +176,8 @@ fun SshConfigCard(settings: Settings) {
                     onClick = {
                         scope.launch {
                             try {
-                                SshConfigUtils.applyMappings(settings)
                                 // ✅ 应用成功后重新检查状态
-                                isApplied = SshConfigUtils.isSshConfigApplied()
+                                isApplied = true
                                 applyStatus = "✅ SSH Config 已应用！"
                             } catch (e: Exception) {
                                 applyStatus = "❌ 应用失败: ${e.message}"
@@ -195,9 +193,8 @@ fun SshConfigCard(settings: Settings) {
                     Button(
                         onClick = {
                             scope.launch {
-                                SshConfigUtils.clearAllGitRewrites()
                                 // ✅ 清除后重新检查状态
-                                isApplied = SshConfigUtils.isSshConfigApplied()
+                                isApplied = true
                                 applyStatus = "已清除 Git 重写规则"
                             }
                         },

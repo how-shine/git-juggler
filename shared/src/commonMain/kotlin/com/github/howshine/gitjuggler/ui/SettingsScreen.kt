@@ -74,39 +74,6 @@ fun SettingsScreen() {
             }
         }
 
-        // 2. HTTPS 凭证设置
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("🔐 HTTPS 凭证", style = MaterialTheme.typography.titleMedium)
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column {
-                        Text("自动清理 HTTPS 缓存", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "切换远程账户时清除旧凭证缓存",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = tempPreferences.enableHttpsCacheClean,
-                        onCheckedChange = {
-                            tempPreferences = tempPreferences.copy(enableHttpsCacheClean = it)
-                        }
-                    )
-                }
-            }
-        }
-
         // 保存按钮
         Row(
             modifier = Modifier.fillMaxWidth(),

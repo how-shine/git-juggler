@@ -10,12 +10,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.util.LocalSettings
 
+/**
+ * 导航目标枚举
+ * 
+ * 定义应用中的所有可导航页面
+ */
 sealed class Screen {
-    object ProjectList : Screen()
-    object Identities : Screen()
-    object RemoteAccounts : Screen()
-    object Rules : Screen()
-    object Settings : Screen()
+    object ProjectList : Screen()  // 项目列表（首页）
+    object Identities : Screen()   // 提交人管理
+    object Settings : Screen()     // 偏好设置
 }
 
 @Composable
@@ -30,14 +33,15 @@ fun MainScreen() {
                     Text("Git Juggler")
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        // 返回按钮
                         IconButton(onClick = { currentScreen = Screen.ProjectList }) {
                             Icon(Icons.Default.ArrowBack, contentDescription = "返回")
                         }
                         Spacer(modifier = Modifier.width(8.dp))
+                        
+                        // 页面标题
                         when (currentScreen) {
                             is Screen.Identities -> Text("提交人管理")
-                            is Screen.RemoteAccounts -> Text("远程认证管理")
-                            is Screen.Rules -> Text("匹配规则")
                             is Screen.Settings -> Text("偏好设置")
                             else -> Text("")
                         }
@@ -45,12 +49,10 @@ fun MainScreen() {
                 }
             },
             actions = {
+                // 首页快捷入口
                 if (currentScreen is Screen.ProjectList) {
                     IconButton(onClick = { currentScreen = Screen.Identities }) {
                         Icon(Icons.Default.Person, contentDescription = "提交人")
-                    }
-                    IconButton(onClick = { currentScreen = Screen.RemoteAccounts }) {
-                        Icon(Icons.Default.Lock, contentDescription = "远程认证")
                     }
                     IconButton(onClick = { currentScreen = Screen.Settings }) {
                         Icon(Icons.Default.Settings, contentDescription = "设置")
@@ -64,12 +66,10 @@ fun MainScreen() {
             )
         )
 
-        // 内容
+        // 内容区域
         when (currentScreen) {
             is Screen.ProjectList -> ProjectListScreen()
             is Screen.Identities -> IdentitiesScreen()
-            is Screen.RemoteAccounts -> RemoteAccountsScreen()
-            is Screen.Rules -> RulesScreen()
             is Screen.Settings -> SettingsScreen()
             else -> ProjectListScreen()
         }
