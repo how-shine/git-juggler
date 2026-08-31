@@ -1,5 +1,6 @@
 package com.github.howshine.gitjuggler.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -25,7 +26,9 @@ sealed class Screen {
 fun MainScreen() {
     var currentScreen by remember { mutableStateOf<Screen>(Screen.ProjectList) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier
+        .fillMaxSize()
+        .background(MaterialTheme.colorScheme.background)) {
         // 顶部栏
         TopAppBar(
             title = {
