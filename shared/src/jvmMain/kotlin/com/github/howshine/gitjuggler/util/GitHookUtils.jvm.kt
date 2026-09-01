@@ -81,7 +81,7 @@ actual object GitHookUtils {
 if [ "${'$'}branch" = "${rule.branchName}" ]; then
     git config --local user.name "$userName"
     git config --local user.email "$userEmail"
-    echo "Git Juggler: 切换到身份 '$userName' <$userEmail>'"
+    echo "Git Juggler: 切换到身份 '$userName <$userEmail>'"
     exit 0
 fi
 """.trimIndent()
@@ -135,7 +135,7 @@ exit 0
 if [ "${'$'}new_branch" = "${rule.branchName}" ]; then
     git config --local user.name "$userName"
     git config --local user.email "$userEmail"
-    echo "Git Juggler: 切换到身份 '$userName' <$userEmail>'"
+    echo "Git Juggler: 切换到身份 '$userName <$userEmail>'"
     exit 0
 fi
 """.trimIndent()
