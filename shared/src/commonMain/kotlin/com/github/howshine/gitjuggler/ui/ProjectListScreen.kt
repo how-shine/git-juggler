@@ -41,7 +41,6 @@ data class ProjectInfo(
  * 项目列表页面
  * 展示所有项目及其分支规则配置
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProjectListScreen() {
     val settingsContext = LocalSettings.current
@@ -259,14 +258,12 @@ fun ProjectListScreen() {
         EditRuleDialog(
             branchName = branchName,
             currentIdentityId = currentRule.identityId,
-            currentRemoteBranchName = currentRule.remoteBranchName,
             identities = settings.identities,
             onDismiss = { editingRule = null },
-            onSave = { identityId, remoteBranchName ->
+            onSave = { identityId ->
                 val newRule = BranchRule(
                     id = currentRule.id.takeIf { it.isNotEmpty() } ?: java.util.UUID.randomUUID().toString(),
                     branchName = branchName,
-                    remoteBranchName = remoteBranchName,
                     identityId = identityId
                 )
                 if (currentRule.id.isEmpty()) {
@@ -349,7 +346,7 @@ fun ProjectCard(
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            project.currentBranch!!,
+                            project.currentBranch,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Medium
@@ -507,9 +504,8 @@ fun BranchRow(
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (rule != null) {
                 val identity = identities.find { it.id == rule.identityId }
-                val remoteBranch = rule.remoteBranchName?.let { " → $it" } ?: ""
                 Text(
-                    "${identity?.name ?: "?"}$remoteBranch",
+                    identity?.name ?: "?",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -557,8 +553,6 @@ fun AddProjectDialog(
                             isError -> Text(errorMessage ?: "", color = MaterialTheme.colorScheme.error)
                             projectPath.isNotBlank() && existingPaths.contains(projectPath) ->
                                 Text("项目已存在", color = MaterialTheme.colorScheme.error)
-
-                            else -> null
                         }
                     },
                     singleLine = true,
@@ -599,13 +593,11 @@ fun AddProjectDialog(
 fun EditRuleDialog(
     branchName: String,
     currentIdentityId: String?,
-    currentRemoteBranchName: String?,
     identities: List<Identity>,
     onDismiss: () -> Unit,
-    onSave: (String?, String?) -> Unit
+    onSave: (String?) -> Unit
 ) {
     var selectedIdentityId by remember { mutableStateOf(currentIdentityId) }
-    var selectedRemoteBranchName by remember { mutableStateOf(currentRemoteBranchName) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -648,18 +640,10 @@ fun EditRuleDialog(
                     }
                 }
 
-                OutlinedTextField(
-                    value = selectedRemoteBranchName ?: "",
-                    onValueChange = { selectedRemoteBranchName = if (it.isBlank()) null else it },
-                    label = { Text("远程分支（可选）") },
-                    placeholder = { Text("如: production, release/v1") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(selectedIdentityId, selectedRemoteBranchName) }) {
+            Button(onClick = { onSave(selectedIdentityId) }) {
                 Text("保存")
             }
         },
@@ -709,7 +693,7 @@ fun getBranches(projectPath: String): Pair<List<String>, String?> {
         }
 
         Pair(branches, currentBranch)
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         Pair(emptyList(), null)
     }
 }

@@ -56,19 +56,16 @@ fun SettingsScreen() {
                 ) {
                     ThemeRadioButton(
                         label = "跟随系统",
-                        value = "system",
                         selected = tempPreferences.theme == "system",
                         onClick = { tempPreferences = tempPreferences.copy(theme = "system") }
                     )
                     ThemeRadioButton(
                         label = "亮色",
-                        value = "light",
                         selected = tempPreferences.theme == "light",
                         onClick = { tempPreferences = tempPreferences.copy(theme = "light") }
                     )
                     ThemeRadioButton(
                         label = "暗色",
-                        value = "dark",
                         selected = tempPreferences.theme == "dark",
                         onClick = { tempPreferences = tempPreferences.copy(theme = "dark") }
                     )
@@ -112,7 +109,6 @@ fun SettingsScreen() {
 @Composable
 fun ThemeRadioButton(
     label: String,
-    value: String,
     selected: Boolean,
     onClick: () -> Unit
 ) {

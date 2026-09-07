@@ -3,13 +3,14 @@ package com.github.howshine.gitjuggler.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.github.howshine.gitjuggler.util.LocalSettings
 
 /**
  * 导航目标枚举
@@ -26,9 +27,11 @@ sealed class Screen {
 fun MainScreen() {
     var currentScreen by remember { mutableStateOf<Screen>(Screen.ProjectList) }
 
-    Column(modifier = Modifier
-        .fillMaxSize()
-        .background(MaterialTheme.colorScheme.background)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
         // 顶部栏
         TopAppBar(
             title = {
@@ -38,10 +41,10 @@ fun MainScreen() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // 返回按钮
                         IconButton(onClick = { currentScreen = Screen.ProjectList }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "返回")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        
+
                         // 页面标题
                         when (currentScreen) {
                             is Screen.Identities -> Text("提交人管理")
@@ -74,7 +77,6 @@ fun MainScreen() {
             is Screen.ProjectList -> ProjectListScreen()
             is Screen.Identities -> IdentitiesScreen()
             is Screen.Settings -> SettingsScreen()
-            else -> ProjectListScreen()
         }
     }
 }

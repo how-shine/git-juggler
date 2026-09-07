@@ -12,22 +12,7 @@ actual object GitConfigUtils {
         // 获取用户级配置
         val userConfig: StoredConfig = SystemReader.getInstance().getUserConfig()
         userConfig.load()
-
-
-        println(userConfig.toText())
-        println(userConfig.sections)
-        println(userConfig.toString())
-
         return userConfig.toText()
-
-//        // 读取配置
-//        val editor = systemConfig.getString("core", null, "editor")
-//        println("System core.editor: $editor")
-//
-//
-//        // 修改配置并保存
-//        systemConfig.setString("core", null, "editor", "vim")
-//        systemConfig.save()
     }
 
     /**
@@ -90,6 +75,6 @@ actual object GitConfigUtils {
     }
 }
 
-fun main(args: Array<String>) {
+fun main() {
     GitConfigUtils.getUserConfig()
 }
