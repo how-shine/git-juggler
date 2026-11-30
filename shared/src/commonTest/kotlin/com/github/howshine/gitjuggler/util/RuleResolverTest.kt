@@ -5,9 +5,7 @@ import com.github.howshine.gitjuggler.model.Identity
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class RuleResolverTest {
 
@@ -15,38 +13,33 @@ class RuleResolverTest {
     private val personal = Identity(id = "personal", name = "个人", userName = "Personal", userEmail = "personal@test")
 
     @Test
-    fun wildcardMatching() {
-        assertTrue(RuleResolver.matches("feature/*", "feature/login"))
-        assertTrue(RuleResolver.matches("feature/*", "feature/a/b"))
-        assertFalse(RuleResolver.matches("feature/*", "feature"))
-        assertTrue(RuleResolver.matches("release-?", "release-1"))
-        assertFalse(RuleResolver.matches("release-?", "release-10"))
-        assertTrue(RuleResolver.matches("master", "master"))
-        assertFalse(RuleResolver.matches("master", "main"))
+    fun exactBranchReturnsBoundIdentity() {
+        val binding = ProjectBinding(
+            repoPath = "/repo",
+            branches = listOf(BranchRule(id = "r1", branchName = "master", identityId = work.id))
+        )
+
+        assertEquals(work, RuleResolver.resolve(binding, listOf(work, personal), "master"))
     }
 
     @Test
-    fun exactBranchWinsOverWildcard() {
+    fun otherBranchHasNoRule() {
         val binding = ProjectBinding(
             repoPath = "/repo",
-            branches = listOf(
-                BranchRule(id = "pattern", branchName = "feature/*", identityId = personal.id),
-                BranchRule(id = "exact", branchName = "feature/login", identityId = work.id),
-            )
+            branches = listOf(BranchRule(id = "r1", branchName = "master", identityId = work.id))
         )
 
-        assertEquals(work, RuleResolver.resolve(binding, listOf(work, personal), "feature/login"))
+        assertNull(RuleResolver.resolve(binding, listOf(work, personal), "develop"))
     }
 
     @Test
-    fun wildcardIsUsedWhenNoExactRule() {
+    fun branchNamesAreNotTreatedAsPatterns() {
         val binding = ProjectBinding(
             repoPath = "/repo",
-            branches = listOf(BranchRule(id = "pattern", branchName = "feature/*", identityId = personal.id))
+            branches = listOf(BranchRule(id = "r1", branchName = "feature/*", identityId = work.id))
         )
 
-        assertEquals(personal, RuleResolver.resolve(binding, listOf(work, personal), "feature/login"))
-        assertNull(RuleResolver.resolve(binding, listOf(work, personal), "bugfix/login"))
+        assertNull(RuleResolver.resolve(binding, listOf(work), "feature/login"))
     }
 
     @Test

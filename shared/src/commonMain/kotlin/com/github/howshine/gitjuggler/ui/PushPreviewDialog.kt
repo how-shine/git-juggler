@@ -18,6 +18,7 @@ import com.github.howshine.gitjuggler.util.PushGuard
 import com.github.howshine.gitjuggler.util.PushPreview
 import com.github.howshine.gitjuggler.util.RuleResolver
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -56,6 +57,8 @@ internal fun PushPreviewDialog(
             loading = false
             return@LaunchedEffect
         }
+        // 输入目标分支时防抖，避免每敲一个字符就跑一次 git
+        delay(350)
         loading = true
         preview = withContext(Dispatchers.IO) { GitRepositoryUtils.previewPush(repoPath, name) }
         loading = false

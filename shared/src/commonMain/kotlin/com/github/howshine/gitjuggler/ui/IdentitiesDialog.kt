@@ -14,17 +14,32 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.model.Identity
+import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.util.IdGeneratorUtils
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun IdentitiesDialog(
     identities: List<Identity>,
-    onUpdate: (List<Identity>) -> Unit,
+    bindings: List<ProjectBinding>,
+    /** 返回 null 表示成功；返回字符串表示失败原因。 */
+    onUpdate: suspend (List<Identity>) -> String?,
     onDismiss: () -> Unit,
 ) {
     var adding by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Identity?>(null) }
     var deleting by remember { mutableStateOf<Identity?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    fun apply(updated: List<Identity>) {
+        scope.launch {
+            saving = true
+            error = onUpdate(updated)
+            saving = false
+        }
+    }
 
     val showForm = adding || editing != null
 
@@ -41,7 +56,7 @@ internal fun IdentitiesDialog(
                 } else {
                     identities.map { if (it.id == identity.id) identity else it }
                 }
-                onUpdate(updated)
+                apply(updated)
                 adding = false
                 editing = null
             }
@@ -58,6 +73,13 @@ internal fun IdentitiesDialog(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    error?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                     if (identities.isEmpty()) {
                         Text(
                             "还没有身份。创建一个「工作」或「个人」身份，再给分支绑定。",
@@ -66,6 +88,9 @@ internal fun IdentitiesDialog(
                         )
                     } else {
                         identities.forEach { identity ->
+                            val usage = bindings.sumOf { binding ->
+                                binding.branches.count { it.identityId == identity.id }
+                            }
                             Row(
                                 Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -93,11 +118,17 @@ internal fun IdentitiesDialog(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                    Text(
+                                        if (usage == 0) "未使用" else "被 $usage 条规则使用",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                                 Switch(
                                     checked = identity.enable,
+                                    enabled = !saving,
                                     onCheckedChange = { enabled ->
-                                        onUpdate(
+                                        apply(
                                             identities.map {
                                                 if (it.id == identity.id) it.copy(enable = enabled) else it
                                             }
@@ -106,6 +137,7 @@ internal fun IdentitiesDialog(
                                 )
                                 IconButton(
                                     onClick = { editing = identity },
+                                    enabled = !saving,
                                     modifier = Modifier.size(32.dp)
                                 ) {
                                     Icon(
@@ -116,6 +148,7 @@ internal fun IdentitiesDialog(
                                 }
                                 IconButton(
                                     onClick = { deleting = identity },
+                                    enabled = !saving,
                                     modifier = Modifier.size(32.dp)
                                 ) {
                                     Icon(
@@ -141,14 +174,25 @@ internal fun IdentitiesDialog(
     }
 
     deleting?.let { target ->
+        val usage = bindings.sumOf { binding ->
+            binding.branches.count { it.identityId == target.id }
+        }
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("删除身份") },
-            text = { Text("确定删除「${target.name}」吗？引用它的分支规则会显示「身份已失效」。") },
+            text = {
+                Text(
+                    if (usage == 0) {
+                        "确定删除「${target.name}」吗？"
+                    } else {
+                        "确定删除「${target.name}」吗？它正被 $usage 条规则使用，删除后这些规则会显示「身份已失效」。"
+                    }
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = {
-                        onUpdate(identities.filterNot { it.id == target.id })
+                        apply(identities.filterNot { it.id == target.id })
                         deleting = null
                     },
                     colors = ButtonDefaults.buttonColors(

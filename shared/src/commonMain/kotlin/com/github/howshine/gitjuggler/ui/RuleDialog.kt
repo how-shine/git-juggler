@@ -25,22 +25,22 @@ internal fun RuleDialog(
     onSave: (branchName: String, identityId: String) -> Unit,
     onDelete: (() -> Unit)?,
 ) {
-    var branch by remember { mutableStateOf(existingRule?.branchName ?: "") }
-    var identityId by remember { mutableStateOf(existingRule?.identityId) }
+    var branch by remember(existingRule) { mutableStateOf(existingRule?.branchName ?: "") }
+    var identityId by remember(existingRule) { mutableStateOf(existingRule?.identityId) }
     var branches by remember { mutableStateOf<List<String>>(emptyList()) }
-    var loading by remember { mutableStateOf(existingRule == null) }
+    var loading by remember { mutableStateOf(true) }
     var branchMenu by remember { mutableStateOf(false) }
     var identityMenu by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember(existingRule) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(repoPath, existingRule) {
-        if (existingRule == null) {
-            val (allBranches, _) = withContext(Dispatchers.IO) {
-                GitRepositoryUtils.getBranches(repoPath)
-            }
-            branches = allBranches.filterNot { usedBranches.contains(it) }
-            loading = false
+        val (allBranches, _) = withContext(Dispatchers.IO) {
+            GitRepositoryUtils.getBranches(repoPath)
         }
+        branches = allBranches.filter { candidate ->
+            candidate == existingRule?.branchName || !usedBranches.contains(candidate)
+        }
+        loading = false
     }
 
     val selectableIdentities = identities.filter { it.enable || it.id == identityId }
@@ -48,70 +48,41 @@ internal fun RuleDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(if (existingRule == null) "添加分支规则" else "编辑规则：${existingRule.branchName}")
-        },
+        title = { Text(if (existingRule == null) "添加分支规则" else "编辑规则") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (existingRule == null) {
-                    OutlinedTextField(
-                        value = branch,
-                        onValueChange = {
-                            branch = it
-                            error = null
-                        },
-                        label = { Text("分支或通配符") },
-                        placeholder = { Text("master、feature/*、release-?") },
-                        supportingText = { Text("支持 * 和 ?；精确分支名优先匹配。") },
-                        isError = error != null,
-                        singleLine = true,
-                        trailingIcon = {
-                            Box {
-                                IconButton(
-                                    onClick = { branchMenu = true },
-                                    enabled = branches.isNotEmpty()
-                                ) {
-                                    Icon(Icons.Default.ArrowDropDown, contentDescription = "选择本地分支")
-                                }
-                                DropdownMenu(
-                                    expanded = branchMenu,
-                                    onDismissRequest = { branchMenu = false }
-                                ) {
-                                    branches.forEach { candidate ->
-                                        DropdownMenuItem(
-                                            text = { Text(candidate) },
-                                            onClick = {
-                                                branch = candidate
-                                                branchMenu = false
-                                                error = null
-                                            }
-                                        )
-                                    }
-                                }
+                DropdownField(
+                    label = "分支",
+                    value = branch.ifBlank { if (loading) "加载中…" else "选择分支" },
+                    enabled = !loading && branches.isNotEmpty(),
+                    expanded = branchMenu,
+                    onExpandedChange = { branchMenu = it }
+                ) {
+                    branches.forEach { candidate ->
+                        DropdownMenuItem(
+                            text = { Text(candidate) },
+                            onClick = {
+                                branch = candidate
+                                branchMenu = false
+                                error = null
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (error != null) {
-                        Text(
-                            error!!,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    } else if (!loading && branches.isEmpty()) {
-                        Text(
-                            "没有可配置的本地分支；也可以直接输入通配符。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                } else {
-                    OutlinedTextField(
-                        value = existingRule.branchName,
-                        onValueChange = {},
-                        label = { Text("分支") },
-                        enabled = false,
-                        modifier = Modifier.fillMaxWidth()
+                }
+
+                if (!loading && branches.isEmpty()) {
+                    Text(
+                        "没有可配置的本地分支。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                if (existingRule != null) {
+                    Text(
+                        "修改分支后，旧分支的规则会在保存时一并更新。",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -133,6 +104,7 @@ internal fun RuleDialog(
                             onClick = {
                                 identityId = identity.id
                                 identityMenu = false
+                                error = null
                             }
                         )
                     }
@@ -144,11 +116,13 @@ internal fun RuleDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
-                } else if (identityId == null) {
+                }
+
+                error?.let {
                     Text(
-                        "必须选择一个身份；规则不会保存为空。",
+                        it,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
             }
@@ -157,16 +131,15 @@ internal fun RuleDialog(
             val selected = identityId
             Button(
                 onClick = {
-                    val name = branch.ifBlank { existingRule?.branchName.orEmpty() }.trim()
+                    val name = branch.trim()
                     when {
-                        name.isEmpty() -> error = "分支不能为空"
-                        name.any { it.isWhitespace() } -> error = "分支名不能包含空格"
-                        existingRule == null && usedBranches.any { it == name } -> error = "该分支已有规则"
+                        name.isEmpty() -> error = "请选择分支"
                         selected == null -> error = "请选择一个身份"
+                        existingRule == null && usedBranches.contains(name) -> error = "该分支已有规则"
                         else -> onSave(name, selected)
                     }
                 },
-                enabled = (existingRule != null || branch.isNotBlank()) && selected != null
+                enabled = branch.isNotBlank() && selected != null
             ) {
                 Text("保存")
             }

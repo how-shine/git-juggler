@@ -88,7 +88,7 @@ internal fun ProjectSidebar(
                     contentPadding = PaddingValues(horizontal = 8.dp)
                 ) {
                     Text(
-                        if (sortByName) "按名称" else "按添加",
+                        if (sortByName) "排序：名称" else "排序：添加",
                         style = MaterialTheme.typography.labelSmall
                     )
                 }

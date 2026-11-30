@@ -29,7 +29,7 @@ compose.desktop {
             packageVersion = "1.0.0"
 
             // 4. 应用程序描述
-            description = "A powerful Git client built with Compose Multiplatform"
+            description = "Git identity and push guard manager"
 
             // 5. 供应商/作者名称
             vendor = "How Shine"

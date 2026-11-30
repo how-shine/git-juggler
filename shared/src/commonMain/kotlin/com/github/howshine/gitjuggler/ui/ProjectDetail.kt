@@ -28,6 +28,7 @@ import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.model.RepoStatus
 import com.github.howshine.gitjuggler.util.HookScripts
+import kotlin.time.TimeMark
 
 @Composable
 internal fun ProjectDetail(
@@ -35,6 +36,7 @@ internal fun ProjectDetail(
     status: RepoStatus?,
     identities: List<Identity>,
     refreshing: Boolean,
+    lastRefresh: TimeMark? = null,
     onRefresh: () -> Unit,
     onRepair: () -> Unit,
     onDiagnostics: () -> Unit,
@@ -44,6 +46,7 @@ internal fun ProjectDetail(
     onDeleteRule: (BranchRule) -> Unit,
     onGuardModeChange: (GuardMode) -> Unit,
     onOpenFolder: () -> Unit,
+    onEditPath: () -> Unit,
     onUninstallHooks: () -> Unit,
     onRemoveProject: () -> Unit,
     modifier: Modifier = Modifier,
@@ -59,8 +62,10 @@ internal fun ProjectDetail(
             binding = binding,
             status = status,
             refreshing = refreshing,
+            lastRefresh = lastRefresh,
             onRefresh = onRefresh,
             onOpenFolder = onOpenFolder,
+            onEditPath = onEditPath,
             onUninstallHooks = onUninstallHooks,
             onRemoveProject = onRemoveProject
         )
@@ -99,8 +104,10 @@ private fun DetailHeader(
     binding: ProjectBinding,
     status: RepoStatus?,
     refreshing: Boolean,
+    lastRefresh: TimeMark?,
     onRefresh: () -> Unit,
     onOpenFolder: () -> Unit,
+    onEditPath: () -> Unit,
     onUninstallHooks: () -> Unit,
     onRemoveProject: () -> Unit,
 ) {
@@ -138,6 +145,10 @@ private fun DetailHeader(
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     DropdownMenuItem(
+                        text = { Text("修改路径") },
+                        onClick = { menuExpanded = false; onEditPath() }
+                    )
+                    DropdownMenuItem(
                         text = { Text("打开目录") },
                         onClick = { menuExpanded = false; onOpenFolder() }
                     )
@@ -166,6 +177,23 @@ private fun DetailHeader(
                 fontWeight = FontWeight.Medium
             )
         }
+        lastRefresh?.let {
+            Text(
+                "更新于 ${formatElapsed(it)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private fun formatElapsed(mark: TimeMark): String {
+    val seconds = mark.elapsedNow().inWholeSeconds
+    return when {
+        seconds < 5 -> "刚刚"
+        seconds < 60 -> "${seconds} 秒前"
+        seconds < 3600 -> "${seconds / 60} 分钟前"
+        else -> "${seconds / 3600} 小时前"
     }
 }
 
@@ -222,18 +250,14 @@ private fun StatusCard(
                     color = statusColor
                 )
             } else {
-                if (status.hasDrift) {
-                    InfoLine("期望", expectedText)
-                    InfoLine("实际", actualText)
-                } else {
-                    InfoLine("身份", expectedText)
-                    if (status.nameMismatch) {
-                        Text(
-                            "姓名与规则不一致（仅提醒，推送守卫以邮箱为准）",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                InfoLine("期望", expectedText)
+                InfoLine("实际", actualText)
+                if (status.nameMismatch) {
+                    Text(
+                        "姓名与规则不一致（仅提醒，推送守卫以邮箱为准）",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
                 IdentitySourceRow(status)
@@ -266,18 +290,13 @@ private fun StatusCard(
                 }
                 InfoLine("当前分支", status.currentBranch ?: "分离 HEAD")
                 InfoLine("远端", status.remoteHost ?: "无")
-                InfoLine(
-                    "post-checkout",
-                    if (status.postCheckoutInstalled) "已安装" else "未安装"
-                )
-                InfoLine(
-                    "pre-push",
-                    when {
-                        status.guardMode == GuardMode.OFF -> "已关闭"
-                        status.prePushInstalled -> "已安装"
-                        else -> "未安装"
-                    }
-                )
+                val postCheckout = if (status.postCheckoutInstalled) "✓" else "✗"
+                val prePush = when {
+                    status.guardMode == GuardMode.OFF -> "关闭"
+                    status.prePushInstalled -> "✓"
+                    else -> "✗"
+                }
+                InfoLine("钩子", "post-checkout $postCheckout · pre-push $prePush")
                 if (status.hookVersion != null && status.hookVersion != HookScripts.VERSION) {
                     Text(
                         "钩子版本 ${status.hookVersion}，当前版本 ${HookScripts.VERSION}",

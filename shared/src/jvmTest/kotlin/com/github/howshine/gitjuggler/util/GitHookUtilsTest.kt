@@ -261,37 +261,6 @@ class GitHookUtilsTest {
     }
 
     @Test
-    fun wildcardRuleAppliesOnCheckout() = runBlocking {
-        val repo = createRepo()
-        try {
-            val work = Identity(id = "work", name = "工作", userName = "Work User", userEmail = "work@test")
-            val settings = Settings(
-                identities = listOf(work),
-                projectBindings = listOf(
-                    ProjectBinding(
-                        repoPath = repo.absolutePath,
-                        branches = listOf(BranchRule(id = "r1", branchName = "feature/*", identityId = work.id))
-                    )
-                )
-            )
-
-            // 当前分支 master 不匹配通配符，安装后应保持原身份
-            assertTrue(GitHookUtils.installHook(repo.absolutePath, settings).success)
-            assertEquals("Repo User", git(repo, "config", "--local", "--get", "user.name").trim())
-
-            // 切到 feature/login 后，post-checkout 应按通配符应用身份
-            File(repo, "init.txt").writeText("init")
-            git(repo, "add", "init.txt")
-            git(repo, "commit", "-q", "-m", "init")
-            git(repo, "checkout", "-q", "-b", "feature/login")
-
-            assertEquals("Work User", git(repo, "config", "--local", "--get", "user.name").trim())
-        } finally {
-            repo.deleteRecursively()
-        }
-    }
-
-    @Test
     fun multiWorktreeUsesSeparateIdentityConfig() = runBlocking {
         val repo = createRepo()
         val worktree = Files.createTempDirectory("gj-hook-wt").toFile()
@@ -312,6 +281,36 @@ class GitHookUtilsTest {
             git(worktree, "checkout", "-q", "-b", "other")
             assertEquals("Repo User", git(worktree, "config", "--get", "user.name").trim())
             assertEquals("Work User", git(repo, "config", "--get", "user.name").trim())
+        } finally {
+            repo.deleteRecursively()
+            worktree.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun uninstallClearsWorktreeOverrides() = runBlocking {
+        val repo = createRepo()
+        val worktree = Files.createTempDirectory("gj-hook-wt-uninstall").toFile()
+        try {
+            File(repo, "a.txt").writeText("a")
+            git(repo, "add", "a.txt")
+            git(repo, "commit", "-q", "-m", "init")
+
+            worktree.deleteRecursively()
+            git(repo, "worktree", "add", "-q", "-b", "worktree-branch", worktree.absolutePath)
+
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo)).success)
+            assertEquals("true", git(repo, "config", "--local", "--get", "extensions.worktreeConfig").trim())
+            assertEquals("Work User", git(repo, "config", "--worktree", "--get", "user.name").trim())
+
+            assertTrue(GitHookUtils.uninstallHook(repo.absolutePath).success)
+
+            // worktree 级覆盖应被清理，回落到安装前的仓库身份
+            assertTrue(
+                gitResult(repo, "config", "--worktree", "--get", "user.name").first != 0,
+                "worktree 级 user.name 应被清除"
+            )
+            assertEquals("Repo User", git(repo, "config", "--get", "user.name").trim())
         } finally {
             repo.deleteRecursively()
             worktree.deleteRecursively()

@@ -7,6 +7,9 @@ import java.net.URI
 
 actual object GitRepositoryUtils {
 
+    /** git --version 在进程内不会变，缓存一次即可。 */
+    private val cachedGitVersion: String? by lazy { readGitVersion() }
+
     actual fun getBranches(projectPath: String): Pair<List<String>, String?> {
         val repoPath = RepoPathUtils.normalize(projectPath)
         if (!RepoPathUtils.isValidGitRepo(repoPath)) return Pair(emptyList(), null)
@@ -48,7 +51,7 @@ actual object GitRepositoryUtils {
             actualEmail = getConfig(repoPath, "user.email"),
             remoteHost = readRemoteHost(repoPath),
             hooksDir = readHooksDir(repoPath),
-            gitVersion = readGitVersion(),
+            gitVersion = cachedGitVersion,
             identityLayers = readIdentityLayers(repoPath),
             managedByJuggler = getConfig(repoPath, "git-juggler.managed") == "true",
         )
@@ -123,12 +126,23 @@ actual object GitRepositoryUtils {
             ?: firstRemote(repoPath)
             ?: "origin"
 
+        val upstream = if (targetBranch == currentBranch) {
+            runGit(repoPath, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
+                .let { (code, output) -> output.takeIf { code == 0 && it.isNotBlank() } }
+        } else {
+            null
+        }
+
         val remoteRef = "refs/remotes/$remote/$targetBranch"
-        val (refCode, _) = runGit(repoPath, "rev-parse", "--verify", "--quiet", remoteRef)
-        val usedRemoteRef = refCode == 0
+        val baseRef = upstream ?: remoteRef
+        val usedRemoteRef = if (upstream != null) {
+            true
+        } else {
+            runGit(repoPath, "rev-parse", "--verify", "--quiet", remoteRef).first == 0
+        }
 
         val range = if (usedRemoteRef) {
-            arrayOf("HEAD", "--not", remoteRef)
+            arrayOf("HEAD", "--not", baseRef)
         } else {
             arrayOf("HEAD", "--not", "--remotes")
         }

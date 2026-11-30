@@ -83,7 +83,7 @@ internal object HookScripts {
             appendLine("    case \"\$branch\" in")
 
             effectiveRules.forEach { (rule, identity) ->
-                appendLine("        ${shellCasePattern(rule.branchName)})")
+                appendLine("        ${shellSingleQuote(rule.branchName)})")
                 appendLine("            if __gj_set ${shellSingleQuote(identity.userName)} ${shellSingleQuote(identity.userEmail)}; then")
                 appendLine("                echo \"Git Juggler: 已按分支规则设置提交身份\"")
                 appendLine("            else")
@@ -174,7 +174,7 @@ internal object HookScripts {
             appendLine("gj_expected_for_branch() {")
             appendLine("    case \"\$1\" in")
             effectiveRules.forEach { (rule, identity) ->
-                appendLine("        ${shellCasePattern(rule.branchName)})")
+                appendLine("        ${shellSingleQuote(rule.branchName)})")
                 appendLine("            GJ_EXPECT_NAME=${shellSingleQuote(identity.userName)}")
                 appendLine("            GJ_EXPECT_EMAIL=${shellSingleQuote(identity.userEmail)}")
                 appendLine("            return 0")
@@ -292,21 +292,5 @@ internal object HookScripts {
     internal fun shellSingleQuote(value: String): String {
         val sanitized = value.filterNot { it == '\n' || it == '\r' || it == '\u0000' }
         return "'" + sanitized.replace("'", "'\\''") + "'"
-    }
-
-    /**
-     * 把分支规则转成 sh `case` 模式。
-     *
-     * `*` / `?` 保留为通配符（Git 分支名本身不允许这两个字符，因此不会歧义）；
-     * 其他字符转义，避免 `$`、反引号、引号等在 case 模式里被 shell 展开。
-     */
-    internal fun shellCasePattern(value: String): String = buildString {
-        value.filterNot { it == '\n' || it == '\r' || it == '\u0000' }.forEach { char ->
-            when {
-                char == '*' || char == '?' -> append(char)
-                char.isLetterOrDigit() || char == '_' || char == '-' || char == '.' || char == '/' -> append(char)
-                else -> append('\\').append(char)
-            }
-        }
     }
 }

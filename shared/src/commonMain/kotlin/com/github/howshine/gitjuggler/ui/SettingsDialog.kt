@@ -7,20 +7,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.model.Preferences
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun SettingsDialog(
     preferences: Preferences,
     settingsPath: String,
-    onSyncAll: () -> Unit,
-    onSave: (Preferences) -> Unit,
+    /** 返回给用户看的结果文本。 */
+    onSyncAll: suspend () -> String,
+    /** 返回 null 表示保存成功；返回字符串表示失败原因。 */
+    onSave: suspend (Preferences) -> String?,
     onDismiss: () -> Unit,
 ) {
-    var theme by remember { mutableStateOf(preferences.theme) }
-    var syncOnLaunch by remember { mutableStateOf(preferences.syncOnLaunch) }
+    var theme by remember(preferences) { mutableStateOf(preferences.theme) }
+    var syncOnLaunch by remember(preferences) { mutableStateOf(preferences.syncOnLaunch) }
+    var saving by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
+    var syncing by remember { mutableStateOf(false) }
+    var syncMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving && !syncing) onDismiss() },
         title = { Text("设置") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -34,7 +42,8 @@ internal fun SettingsDialog(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(
                                 selected = theme == value,
-                                onClick = { theme = value }
+                                onClick = { theme = value },
+                                enabled = !saving
                             )
                             Text(label)
                         }
@@ -44,7 +53,8 @@ internal fun SettingsDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(
                         checked = syncOnLaunch,
-                        onCheckedChange = { syncOnLaunch = it }
+                        onCheckedChange = { syncOnLaunch = it },
+                        enabled = !saving
                     )
                     Spacer(Modifier.width(8.dp))
                     Column {
@@ -66,27 +76,66 @@ internal fun SettingsDialog(
 
                 HorizontalDivider()
                 Text("维护", style = MaterialTheme.typography.labelMedium)
-                TextButton(onClick = onSyncAll) {
-                    Text("立即同步所有项目")
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            syncing = true
+                            syncMessage = null
+                            syncMessage = onSyncAll()
+                            syncing = false
+                        }
+                    },
+                    enabled = !syncing && !saving
+                ) {
+                    if (syncing) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(if (syncing) "同步中…" else "立即同步所有项目")
                 }
-                Text(
-                    "重新安装钩子并应用当前分支身份。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                syncMessage?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                saveError?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    onSave(preferences.copy(theme = theme, syncOnLaunch = syncOnLaunch))
-                }
+                    scope.launch {
+                        saving = true
+                        saveError = null
+                        val failure = onSave(preferences.copy(theme = theme, syncOnLaunch = syncOnLaunch))
+                        saving = false
+                        if (failure == null) {
+                            onDismiss()
+                        } else {
+                            saveError = failure
+                        }
+                    }
+                },
+                enabled = !saving && !syncing
             ) {
+                if (saving) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
                 Text("保存")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss, enabled = !saving && !syncing) { Text("取消") }
         }
     )
 }

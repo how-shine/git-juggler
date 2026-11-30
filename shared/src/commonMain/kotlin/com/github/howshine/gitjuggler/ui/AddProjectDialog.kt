@@ -14,11 +14,16 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun AddProjectDialog(
     existingPaths: List<String>,
+    initialPath: String = "",
+    title: String = "添加项目",
+    confirmLabel: String = "添加",
     onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit,
+    /** 返回 null 表示成功；返回字符串表示失败原因。 */
+    onConfirm: suspend (String) -> String?,
 ) {
-    var path by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
+    var path by remember(initialPath) { mutableStateOf(initialPath) }
+    var error by remember(initialPath) { mutableStateOf<String?>(null) }
+    var saving by remember(initialPath) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     fun submit() {
@@ -27,13 +32,22 @@ internal fun AddProjectDialog(
             normalized.isBlank() -> error = "路径不能为空"
             !RepoPathUtils.isValidGitRepo(normalized) -> error = "该目录不是有效的 Git 仓库"
             existingPaths.any { RepoPathUtils.matches(it, normalized) } -> error = "项目已存在"
-            else -> onConfirm(normalized)
+            else -> scope.launch {
+                saving = true
+                val failure = onConfirm(normalized)
+                saving = false
+                if (failure == null) {
+                    onDismiss()
+                } else {
+                    error = failure
+                }
+            }
         }
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("添加项目") },
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -49,6 +63,7 @@ internal fun AddProjectDialog(
                         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     },
                     singleLine = true,
+                    enabled = !saving,
                     modifier = Modifier.fillMaxWidth()
                 )
                 TextButton(
@@ -62,17 +77,24 @@ internal fun AddProjectDialog(
                                 error = null
                             }
                         }
-                    }
+                    },
+                    enabled = !saving
                 ) {
                     Text("选择文件夹…")
                 }
             }
         },
         confirmButton = {
-            Button(onClick = { submit() }) { Text("添加") }
+            Button(onClick = { submit() }, enabled = !saving) {
+                if (saving) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(confirmLabel)
+            }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss, enabled = !saving) { Text("取消") }
         }
     )
 }

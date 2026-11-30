@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermission
 import java.time.LocalDateTime
 
@@ -170,11 +171,7 @@ actual object GitHookUtils {
             getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, ORIGINAL_EMAIL_KEY) != null
 
         if (managed || recordedOriginal) {
-            if (configScope(resolvedPath) == CONFIG_SCOPE_WORKTREE) {
-                // 清掉 worktree 级残留，否则它会继续覆盖 local 配置
-                unsetConfig(resolvedPath, CONFIG_SCOPE_WORKTREE, "user.name")
-                unsetConfig(resolvedPath, CONFIG_SCOPE_WORKTREE, "user.email")
-            }
+            clearWorktreeOverrides(resolvedPath)
             restoreOriginalIdentity(resolvedPath, CONFIG_SCOPE_LOCAL)
             listOf(MANAGED_KEY, ORIGINAL_NAME_KEY, ORIGINAL_EMAIL_KEY).forEach { key ->
                 unsetConfig(resolvedPath, CONFIG_SCOPE_LOCAL, key)
@@ -183,6 +180,28 @@ actual object GitHookUtils {
 
         println("[GitHook] Removed Git Juggler hooks from [${hooksDir.absolutePath}].")
         return HookResult.ok()
+    }
+
+    /**
+     * 清理所有 worktree 的身份覆盖。
+     *
+     * 钩子文件是共享的，但 `config.worktree` 是每个 worktree 独立的；
+     * 只清当前 worktree 会留下其他 worktree 的旧身份。
+     */
+    private fun clearWorktreeOverrides(repoPath: String) {
+        if (getConfig(repoPath, CONFIG_SCOPE_LOCAL, "extensions.worktreeConfig") != "true") return
+
+        val list = runGit(repoPath, "worktree", "list", "--porcelain")
+        if (list.exitCode != 0) return
+
+        list.output.lineSequence()
+            .filter { it.startsWith("worktree ") }
+            .map { it.removePrefix("worktree ").trim() }
+            .filter { it.isNotEmpty() }
+            .forEach { path ->
+                unsetConfig(path, CONFIG_SCOPE_WORKTREE, "user.name")
+                unsetConfig(path, CONFIG_SCOPE_WORKTREE, "user.email")
+            }
     }
 
     // ------------------------------------------------------------------
@@ -326,7 +345,25 @@ actual object GitHookUtils {
     }
 
     private fun writeHook(file: File, script: String) {
-        file.writeText(script.replace("\r\n", "\n"), StandardCharsets.UTF_8)
+        // 先写临时文件再原子替换，避免进程中断留下半截脚本
+        val directory = file.parentFile ?: error("钩子目录不存在：${file.absolutePath}")
+        val temp = File(directory, "${file.name}.tmp-${System.nanoTime()}")
+        try {
+            temp.writeText(script.replace("\r\n", "\n"), StandardCharsets.UTF_8)
+            makeExecutable(temp)
+            try {
+                Files.move(
+                    temp.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            } catch (_: Exception) {
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            if (temp.exists()) temp.delete()
+        }
         makeExecutable(file)
     }
 

@@ -39,7 +39,6 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 守卫的判定规则：
 
 - 只检查**本次要推的提交**，规则按目标分支取（`git push origin HEAD:master` 用 `master` 的规则）；
-- 分支规则支持 `*` / `?` 通配符（如 `feature/*`、`release-?`），精确分支名优先匹配；
 - 作者或提交者里只要出现「你的身份」（任一已配置身份的邮箱）且和期望不一致，就判定不符；
 - 同事、上游合并进来的提交（邮箱不认识）直接跳过，避免误伤；
 - **邮箱为准**；姓名不一致只在提示里标出，不阻止；
@@ -70,6 +69,8 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 结果基于本地远端跟踪引用，建议先 `git fetch`）；
 身份行会显示配置来源（全局 / 仓库 local / worktree），可展开查看各层级；
 仓库级身份如果不是 Git Juggler 写入的，会提示可能被覆盖；
+窗口重新获得焦点时会自动刷新，详情页显示上次更新时间；
+项目支持修改路径，删除规则和卸载钩子都有确认；
 诊断弹窗会显示 hooks 目录、Git 版本、配置文件和日志路径。
 
 状态灯：

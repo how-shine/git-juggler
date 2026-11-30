@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.model.BranchRule
 import com.github.howshine.gitjuggler.model.ProjectBinding
@@ -22,8 +23,14 @@ import com.github.howshine.gitjuggler.util.IdGeneratorUtils
 import com.github.howshine.gitjuggler.util.LocalSettings
 import com.github.howshine.gitjuggler.util.RepoPathUtils
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 private data class RuleRequest(
     val projectPath: String,
@@ -59,6 +66,10 @@ fun MainScreen(
     var showDiagnostics by remember { mutableStateOf(false) }
     var showPreviewPush by remember { mutableStateOf(false) }
     var pendingRemove by remember { mutableStateOf<ProjectBinding?>(null) }
+    var pendingDeleteRule by remember { mutableStateOf<Pair<ProjectBinding, BranchRule>?>(null) }
+    var pendingUninstall by remember { mutableStateOf(false) }
+    var editPathBinding by remember { mutableStateOf<ProjectBinding?>(null) }
+    var lastRefreshMark by remember { mutableStateOf<TimeMark?>(null) }
 
     fun notify(message: String) {
         scope.launch { snackbarHostState.showSnackbar(message) }
@@ -74,12 +85,19 @@ fun MainScreen(
         if (showSpinner) refreshing = true
         try {
             statuses = withContext(Dispatchers.IO) {
-                useSettings.projectBindings.associate { binding ->
-                    val snapshot = GitRepositoryUtils.readSnapshot(binding.repoPath)
-                    val hooks = GitHookUtils.inspectHooks(binding.repoPath)
-                    binding.repoPath to buildRepoStatus(binding, useSettings.identities, snapshot, hooks)
-                }
+                // 项目多时并行读取，同时限制并发，避免一次开太多 git 进程
+                val semaphore = Semaphore(4)
+                useSettings.projectBindings.map { binding ->
+                    async {
+                        semaphore.withPermit {
+                            val snapshot = GitRepositoryUtils.readSnapshot(binding.repoPath)
+                            val hooks = GitHookUtils.inspectHooks(binding.repoPath)
+                            binding.repoPath to buildRepoStatus(binding, useSettings.identities, snapshot, hooks)
+                        }
+                    }
+                }.awaitAll().toMap()
             }
+            lastRefreshMark = TimeSource.Monotonic.markNow()
         } catch (e: Exception) {
             AppLog.write("刷新仓库状态失败: ${e.message}")
             notify("刷新失败：${e.message ?: "未知错误"}")
@@ -90,6 +108,17 @@ fun MainScreen(
 
     LaunchedEffect(settings.projectBindings, settings.identities) {
         refresh(settings)
+    }
+
+    // 窗口重新获得焦点时自动刷新：在 IDE 里切完分支回来，状态就是新的
+    val windowInfo = LocalWindowInfo.current
+    var wasFocused by remember { mutableStateOf(windowInfo.isWindowFocused) }
+    LaunchedEffect(windowInfo.isWindowFocused) {
+        val focused = windowInfo.isWindowFocused
+        if (focused && !wasFocused) {
+            refresh(settings, showSpinner = false)
+        }
+        wasFocused = focused
     }
 
     LaunchedEffect(settings.projectBindings) {
@@ -192,6 +221,7 @@ fun MainScreen(
                         status = selectedStatus,
                         identities = settings.identities,
                         refreshing = refreshing,
+                        lastRefresh = lastRefreshMark,
                         onRefresh = { scope.launch { refresh(settings) } },
                         onRepair = {
                             scope.launch {
@@ -207,25 +237,14 @@ fun MainScreen(
                         onAddRule = { ruleRequest = RuleRequest(selectedBinding.repoPath, null) },
                         onEditRule = { rule -> ruleRequest = RuleRequest(selectedBinding.repoPath, rule) },
                         onDeleteRule = { rule ->
-                            updateProject(selectedBinding) {
-                                it.copy(branches = it.branches.filterNot { r -> r.id == rule.id })
-                            }
+                            pendingDeleteRule = selectedBinding to rule
                         },
                         onGuardModeChange = { mode ->
                             updateProject(selectedBinding) { it.copy(guardMode = mode) }
                         },
                         onOpenFolder = { DesktopUtils.openDirectory(selectedBinding.repoPath) },
-                        onUninstallHooks = {
-                            scope.launch {
-                                val result = GitHookUtils.uninstallHook(selectedBinding.repoPath)
-                                if (result.success) {
-                                    notify("已卸载 Git Juggler 钩子")
-                                } else {
-                                    notify(result.message ?: "卸载失败")
-                                }
-                                refresh(settings)
-                            }
-                        },
+                        onEditPath = { editPathBinding = selectedBinding },
+                        onUninstallHooks = { pendingUninstall = true },
                         onRemoveProject = { pendingRemove = selectedBinding }
                     )
                 }
@@ -241,15 +260,13 @@ fun MainScreen(
                 val updated = settings.copy(
                     projectBindings = settings.projectBindings + ProjectBinding(repoPath = path)
                 )
-                scope.launch {
-                    val saved = saveSettings(updated)
-                    if (saved.isFailure) {
-                        notify("保存失败：${saved.exceptionOrNull()?.message ?: "未知错误"}")
-                    } else {
-                        selectedPath = path
-                        showAddProject = false
-                        refresh(updated)
-                    }
+                val saved = saveSettings(updated)
+                if (saved.isFailure) {
+                    "保存失败：${saved.exceptionOrNull()?.message ?: "未知错误"}"
+                } else {
+                    selectedPath = path
+                    refresh(updated)
+                    null
                 }
             }
         )
@@ -287,9 +304,7 @@ fun MainScreen(
             },
             onDelete = if (existingRule != null && targetBinding != null) {
                 {
-                    updateProject(targetBinding) {
-                        it.copy(branches = it.branches.filterNot { r -> r.id == existingRule.id })
-                    }
+                    pendingDeleteRule = targetBinding to existingRule
                     ruleRequest = null
                 }
             } else {
@@ -301,8 +316,17 @@ fun MainScreen(
     if (showIdentities) {
         IdentitiesDialog(
             identities = settings.identities,
+            bindings = settings.projectBindings,
             onUpdate = { updatedIdentities ->
-                persist(settings.copy(identities = updatedIdentities))
+                val updated = settings.copy(identities = updatedIdentities)
+                val saved = saveSettings(updated)
+                if (saved.isFailure) {
+                    "保存失败：${saved.exceptionOrNull()?.message ?: "未知错误"}"
+                } else {
+                    val errors = syncHooks(updated, null)
+                    refresh(updated, showSpinner = false)
+                    errors.firstOrNull()
+                }
             },
             onDismiss = { showIdentities = false }
         )
@@ -313,25 +337,20 @@ fun MainScreen(
             preferences = settings.preferences,
             settingsPath = DotGitJugglerDirectoryUtils.getSettingsPath(),
             onSyncAll = {
-                scope.launch {
-                    val errors = syncHooks(settings, null)
-                    if (errors.isEmpty()) {
-                        val count = settings.projectBindings.count { it.branches.isNotEmpty() }
-                        notify("已同步 $count 个项目")
-                    } else {
-                        notify(errors.first())
-                    }
-                    refresh(settings, showSpinner = false)
+                val errors = syncHooks(settings, null)
+                refresh(settings, showSpinner = false)
+                if (errors.isEmpty()) {
+                    "已同步 ${settings.projectBindings.count { it.branches.isNotEmpty() }} 个项目"
+                } else {
+                    errors.first()
                 }
             },
             onSave = { preferences ->
-                scope.launch {
-                    val saved = saveSettings(settings.copy(preferences = preferences))
-                    if (saved.isFailure) {
-                        notify("保存失败：${saved.exceptionOrNull()?.message ?: "未知错误"}")
-                    } else {
-                        showSettings = false
-                    }
+                val saved = saveSettings(settings.copy(preferences = preferences))
+                if (saved.isFailure) {
+                    "保存失败：${saved.exceptionOrNull()?.message ?: "未知错误"}"
+                } else {
+                    null
                 }
             },
             onDismiss = { showSettings = false }
@@ -354,6 +373,105 @@ fun MainScreen(
             currentBranch = selectedStatus?.currentBranch,
             onDismiss = { showPreviewPush = false }
         )
+    }
+
+    editPathBinding?.let { binding ->
+        AddProjectDialog(
+            existingPaths = settings.projectBindings
+                .map { it.repoPath }
+                .filterNot { RepoPathUtils.matches(it, binding.repoPath) },
+            initialPath = binding.repoPath,
+            title = "修改项目路径",
+            confirmLabel = "保存",
+            onDismiss = { editPathBinding = null },
+            onConfirm = { newPath ->
+                val updated = settings.copy(
+                    projectBindings = settings.projectBindings.map {
+                        if (it.repoPath == binding.repoPath) it.copy(repoPath = newPath) else it
+                    }
+                )
+                val saved = saveSettings(updated)
+                if (saved.isFailure) {
+                    "保存失败：${saved.exceptionOrNull()?.message ?: "未知错误"}"
+                } else {
+                    if (!RepoPathUtils.matches(binding.repoPath, newPath)) {
+                        withContext(Dispatchers.IO) { GitHookUtils.uninstallHook(binding.repoPath) }
+                    }
+                    val errors = syncHooks(updated, newPath)
+                    selectedPath = newPath
+                    refresh(updated)
+                    errors.firstOrNull()?.let { notify(it) }
+                    null
+                }
+            }
+        )
+    }
+
+    pendingDeleteRule?.let { (binding, rule) ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteRule = null },
+            title = { Text("删除分支规则") },
+            text = { Text("删除「${rule.branchName}」的规则吗？该分支会回退到仓库原有或全局身份。") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val updated = settings.copy(
+                            projectBindings = settings.projectBindings.map {
+                                if (it.repoPath == binding.repoPath) {
+                                    it.copy(branches = it.branches.filterNot { r -> r.id == rule.id })
+                                } else {
+                                    it
+                                }
+                            }
+                        )
+                        pendingDeleteRule = null
+                        persist(updated, binding.repoPath)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("删除")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteRule = null }) { Text("取消") }
+            }
+        )
+    }
+
+    if (pendingUninstall) {
+        selectedBinding?.let { binding ->
+            AlertDialog(
+                onDismissRequest = { pendingUninstall = false },
+                title = { Text("卸载钩子") },
+                text = { Text("卸载后该仓库不再自动切换身份，推送守卫也会移除。确定吗？") },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            pendingUninstall = false
+                            scope.launch {
+                                val result = GitHookUtils.uninstallHook(binding.repoPath)
+                                if (result.success) {
+                                    notify("已卸载 Git Juggler 钩子")
+                                } else {
+                                    notify(result.message ?: "卸载失败")
+                                }
+                                refresh(settings)
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Text("卸载")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingUninstall = false }) { Text("取消") }
+                }
+            )
+        }
     }
 
     pendingRemove?.let { binding ->
