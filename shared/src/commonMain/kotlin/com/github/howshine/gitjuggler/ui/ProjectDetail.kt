@@ -37,6 +37,7 @@ internal fun ProjectDetail(
     onRefresh: () -> Unit,
     onRepair: () -> Unit,
     onDiagnostics: () -> Unit,
+    onPreviewPush: () -> Unit,
     onAddRule: () -> Unit,
     onEditRule: (BranchRule) -> Unit,
     onDeleteRule: (BranchRule) -> Unit,
@@ -73,7 +74,12 @@ internal fun ProjectDetail(
                 CircularProgressIndicator()
             }
         } else {
-            StatusCard(status = status, onRepair = onRepair, onDiagnostics = onDiagnostics)
+            StatusCard(
+                status = status,
+                onRepair = onRepair,
+                onDiagnostics = onDiagnostics,
+                onPreviewPush = onPreviewPush
+            )
             RulesSection(
                 binding = binding,
                 identities = identities,
@@ -167,6 +173,7 @@ private fun StatusCard(
     status: RepoStatus,
     onRepair: () -> Unit,
     onDiagnostics: () -> Unit,
+    onPreviewPush: () -> Unit,
 ) {
     val health = status.health
     val statusColor = health.statusColor()
@@ -259,6 +266,9 @@ private fun StatusCard(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (health == RepoHealth.DRIFT || health == RepoHealth.HOOK_MISSING) {
                     Button(onClick = onRepair) { Text("修复") }
+                }
+                TextButton(onClick = onPreviewPush, enabled = health != RepoHealth.INVALID) {
+                    Text("预检推送")
                 }
                 TextButton(onClick = onDiagnostics) { Text("诊断") }
             }

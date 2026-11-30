@@ -478,4 +478,39 @@ class GitHookUtilsTest {
             repo.deleteRecursively()
         }
     }
+
+    @Test
+    fun previewPushListsCommitsAfterRemoteRef() = runBlocking {
+        val (repo, remote) = setupRepoWithRemote()
+        try {
+            commitAs(repo, "Work User", "work@test", "new commit")
+
+            val preview = GitRepositoryUtils.previewPush(repo.absolutePath, "master")
+
+            assertTrue(preview.usedRemoteRef)
+            assertEquals(1, preview.commits.size)
+            assertEquals("Work User", preview.commits.single().authorName)
+            assertEquals("work@test", preview.commits.single().authorEmail)
+        } finally {
+            repo.deleteRecursively()
+            remote.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun previewPushFallsBackForUnknownRemoteBranch() = runBlocking {
+        val (repo, remote) = setupRepoWithRemote()
+        try {
+            commitAs(repo, "Personal User", "personal@test", "local only")
+
+            val preview = GitRepositoryUtils.previewPush(repo.absolutePath, "release")
+
+            assertFalse(preview.usedRemoteRef)
+            assertEquals(1, preview.commits.size)
+            assertEquals("personal@test", preview.commits.single().authorEmail)
+        } finally {
+            repo.deleteRecursively()
+            remote.deleteRecursively()
+        }
+    }
 }

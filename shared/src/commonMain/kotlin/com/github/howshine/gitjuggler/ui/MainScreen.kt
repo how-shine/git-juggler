@@ -57,6 +57,7 @@ fun MainScreen(
     var showIdentities by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showDiagnostics by remember { mutableStateOf(false) }
+    var showPreviewPush by remember { mutableStateOf(false) }
     var pendingRemove by remember { mutableStateOf<ProjectBinding?>(null) }
 
     fun notify(message: String) {
@@ -202,6 +203,7 @@ fun MainScreen(
                             }
                         },
                         onDiagnostics = { showDiagnostics = true },
+                        onPreviewPush = { showPreviewPush = true },
                         onAddRule = { ruleRequest = RuleRequest(selectedBinding.repoPath, null) },
                         onEditRule = { rule -> ruleRequest = RuleRequest(selectedBinding.repoPath, rule) },
                         onDeleteRule = { rule ->
@@ -341,6 +343,16 @@ fun MainScreen(
             binding = selectedBinding,
             status = selectedStatus,
             onDismiss = { showDiagnostics = false }
+        )
+    }
+
+    if (showPreviewPush && selectedBinding != null) {
+        PushPreviewDialog(
+            repoPath = selectedBinding.repoPath,
+            binding = selectedBinding,
+            identities = settings.identities,
+            currentBranch = selectedStatus?.currentBranch,
+            onDismiss = { showPreviewPush = false }
         )
     }
 

@@ -40,9 +40,10 @@ internal fun ProjectSidebar(
     modifier: Modifier = Modifier,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val filtered = bindings.filter {
-        query.isBlank() || it.repoPath.contains(query.trim(), ignoreCase = true)
-    }
+    var sortByName by rememberSaveable { mutableStateOf(false) }
+    val filtered = bindings
+        .filter { query.isBlank() || it.repoPath.contains(query.trim(), ignoreCase = true) }
+        .let { list -> if (sortByName) list.sortedBy { it.displayName().lowercase() } else list }
 
     Column(
         modifier
@@ -68,16 +69,30 @@ internal fun ProjectSidebar(
         HorizontalDivider()
 
         if (bindings.isNotEmpty()) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text("搜索项目") },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodySmall,
-                modifier = Modifier
+            Row(
+                Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-            )
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("搜索项目") },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(
+                    onClick = { sortByName = !sortByName },
+                    contentPadding = PaddingValues(horizontal = 8.dp)
+                ) {
+                    Text(
+                        if (sortByName) "按名称" else "按添加",
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
         }
 
         if (bindings.isEmpty()) {
@@ -152,7 +167,7 @@ private fun SidebarItem(
     onClick: () -> Unit,
 ) {
     val health = status?.health ?: RepoHealth.NO_RULE
-    val name = binding.repoPath.substringAfterLast('/').substringAfterLast('\\').ifBlank { binding.repoPath }
+    val name = binding.displayName()
     val branch = status?.currentBranch ?: "—"
     val identity = status?.expectedIdentity?.name ?: "未配置"
     val host = status?.remoteHost ?: "无远端"
@@ -204,3 +219,6 @@ private fun SidebarItem(
         }
     }
 }
+
+private fun ProjectBinding.displayName(): String =
+    repoPath.substringAfterLast('/').substringAfterLast('\\').ifBlank { repoPath }

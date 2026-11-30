@@ -67,6 +67,66 @@ actual object GitRepositoryUtils {
         }
     }
 
+    actual fun previewPush(projectPath: String, targetBranch: String): PushPreview {
+        val repoPath = RepoPathUtils.normalize(projectPath)
+        if (!RepoPathUtils.isValidGitRepo(repoPath)) {
+            return PushPreview(emptyList(), false, "路径不存在或不是 Git 仓库")
+        }
+
+        val (branchCode, branchOutput) = runGit(repoPath, "symbolic-ref", "--short", "HEAD")
+        val currentBranch = branchOutput.takeIf { branchCode == 0 && it.isNotBlank() }
+            ?: return PushPreview(emptyList(), false, "处于分离 HEAD，无法确定要推送的分支")
+
+        val remote = runGit(repoPath, "config", "--get", "branch.$currentBranch.remote")
+            .let { (code, output) -> output.takeIf { code == 0 && it.isNotBlank() } }
+            ?: firstRemote(repoPath)
+            ?: "origin"
+
+        val remoteRef = "refs/remotes/$remote/$targetBranch"
+        val (refCode, _) = runGit(repoPath, "rev-parse", "--verify", "--quiet", remoteRef)
+        val usedRemoteRef = refCode == 0
+
+        val range = if (usedRemoteRef) {
+            arrayOf("HEAD", "--not", remoteRef)
+        } else {
+            arrayOf("HEAD", "--not", "--remotes")
+        }
+        val (logCode, logOutput) = runGit(
+            repoPath,
+            "log",
+            "--format=%H%x09%an%x09%ae%x09%cn%x09%ce",
+            *range,
+        )
+        if (logCode != 0) {
+            return PushPreview(emptyList(), usedRemoteRef, "读取待推送提交失败")
+        }
+
+        val commits = logOutput.lines()
+            .filter { it.isNotBlank() }
+            .mapNotNull { line ->
+                val parts = line.split('\t')
+                if (parts.size < 5) {
+                    null
+                } else {
+                    CommitIdentity(
+                        hash = parts[0],
+                        authorName = parts[1],
+                        authorEmail = parts[2],
+                        committerName = parts[3],
+                        committerEmail = parts[4],
+                    )
+                }
+            }
+
+        return PushPreview(commits, usedRemoteRef)
+    }
+
+    private fun firstRemote(repoPath: String): String? =
+        runGit(repoPath, "remote").second
+            .lines()
+            .map { it.trim() }
+            .firstOrNull { it.isNotEmpty() }
+
     private fun getConfig(repoPath: String, key: String): String? {
         val (exitCode, output) = runGit(repoPath, "config", "--get", key)
         return output.takeIf { exitCode == 0 && it.isNotEmpty() }
