@@ -46,6 +46,8 @@ actual object GitHookUtils {
 
     private val HOOK_VERSION_REGEX = Regex("""git-juggler:managed v(\d+)""")
 
+    private val IS_WINDOWS = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
+
     actual suspend fun installHook(repoPath: String, settings: Settings): HookResult =
         withContext(Dispatchers.IO) {
             try {
@@ -62,6 +64,8 @@ actual object GitHookUtils {
         if (!RepoPathUtils.isValidGitRepo(resolvedPath)) {
             return HookResult.fail("路径不存在或不是 Git 仓库：$resolvedPath")
         }
+
+        hooksPathProblem(resolvedPath)?.let { return HookResult.fail(it) }
 
         val binding = settings.projectBindings.find { RepoPathUtils.matches(it.repoPath, resolvedPath) }
             ?: return HookResult.fail("项目未绑定到 Git Juggler：$resolvedPath")
@@ -251,6 +255,39 @@ actual object GitHookUtils {
     // ------------------------------------------------------------------
     // 钩子文件
     // ------------------------------------------------------------------
+
+    /**
+     * `core.hooksPath` 如果指向仓库外，很可能被多个仓库共用。
+     * 此时每个仓库安装都会覆盖同名钩子，规则会串仓，因此直接拒绝安装并提示。
+     */
+    private fun hooksPathProblem(repoPath: String): String? {
+        val configured = runGit(repoPath, "config", "--get", "core.hooksPath")
+        if (configured.exitCode != 0 || configured.output.isBlank()) return null
+
+        val raw = configured.output.trim()
+        // Git 会展开 core.hooksPath 里的 ~/，这里也要展开，否则会把家目录误判成仓库内相对路径
+        val home = System.getProperty("user.home")
+        val expanded = when {
+            raw == "~" -> home
+            raw.startsWith("~/") || raw.startsWith("~\\") -> home + raw.substring(1)
+            else -> raw
+        }
+        val hooksPath = runCatching {
+            (if (File(expanded).isAbsolute) File(expanded) else File(repoPath, expanded)).canonicalFile
+        }.getOrNull() ?: return null
+        val repoRoot = runCatching { File(repoPath).canonicalFile }.getOrNull() ?: return null
+
+        val prefix = repoRoot.path + File.separator
+        val insideRepo = if (IS_WINDOWS) {
+            hooksPath.path.lowercase().startsWith(prefix.lowercase())
+        } else {
+            hooksPath.path.startsWith(prefix)
+        }
+        if (insideRepo) return null
+
+        return "core.hooksPath 指向仓库外（${hooksPath.path}）。多个仓库共用同一 hooks 目录时会互相覆盖，" +
+            "请改成仓库内的目录，或先取消 core.hooksPath。"
+    }
 
     private fun resolveHooksDir(repoPath: String): File {
         val absolute = runGit(repoPath, "rev-parse", "--path-format=absolute", "--git-path", "hooks")

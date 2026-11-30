@@ -7,6 +7,9 @@ data class RepoSnapshot(
     val actualName: String?,
     val actualEmail: String?,
     val remoteHost: String?,
+    /** 实际生效的 hooks 目录（会考虑 core.hooksPath）。 */
+    val hooksDir: String? = null,
+    val gitVersion: String? = null,
     val errorMessage: String? = null,
 )
 

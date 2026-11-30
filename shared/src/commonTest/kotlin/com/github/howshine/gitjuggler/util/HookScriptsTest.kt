@@ -32,7 +32,7 @@ class HookScriptsTest {
 
         assertContains(script, HookScripts.MARKER)
         assertContains(script, "# ${HookScripts.MARKER} v${HookScripts.VERSION}")
-        assertContains(script, "'master')")
+        assertContains(script, "master)")
         assertContains(script, "__gj_set 'Zhang San' 'zs@company.com'")
     }
 
@@ -47,7 +47,7 @@ class HookScriptsTest {
             identities = listOf(disabled, work)
         )
 
-        assertFalse(script.contains("'master')"))
+        assertFalse(script.contains("master)"))
         assertFalse(script.contains("'dev')"))
         // 未命中规则时仍需兜底
         assertContains(script, "git-juggler.original.userName")
@@ -62,7 +62,7 @@ class HookScriptsTest {
             )
         )
 
-        assertEquals(1, script.split("'master')").size - 1)
+        assertEquals(1, script.split("master)").size - 1)
     }
 
     @Test
@@ -115,7 +115,7 @@ class HookScriptsTest {
 
         assertContains(script, "# ${HookScripts.MARKER} v${HookScripts.VERSION}")
         assertContains(script, "GJ_GUARD_MODE='BLOCK'")
-        assertContains(script, "'master')")
+        assertContains(script, "master)")
         assertContains(script, "'zs@company.com'|'ls@home.com'")
         assertContains(script, "refs/tags/*")
         assertContains(script, "git push --no-verify")
@@ -142,6 +142,39 @@ class HookScriptsTest {
             GuardMode.BLOCK
         )
 
-        assertFalse(script.contains("'master')"))
+        assertFalse(script.contains("master)"))
+    }
+
+    @Test
+    fun postCheckoutOnlyRunsOnBranchCheckout() {
+        val script = HookScripts.identityHook(
+            "post-checkout",
+            listOf(BranchRule("r1", "master", work.id)),
+            listOf(work),
+            "2026-10-21T00:00:00"
+        )
+
+        assertContains(script, "if [ \"\$3\" != \"1\" ]; then")
+    }
+
+    @Test
+    fun wildcardBranchPatternsAreEmittedForShellCase() {
+        val script = hook(
+            listOf(
+                BranchRule("r1", "feature/*", work.id),
+                BranchRule("r2", "release-?", personal.id)
+            )
+        )
+
+        assertContains(script, "feature/*)")
+        assertContains(script, "release-?)")
+        assertContains(script, "__gj_set 'Zhang San' 'zs@company.com'")
+        assertContains(script, "__gj_set 'Li Si' 'ls@home.com'")
+    }
+
+    @Test
+    fun shellCasePatternEscapesShellMetacharacters() {
+        assertEquals("feature/*", HookScripts.shellCasePattern("feature/*"))
+        assertEquals("feat\\\$x", HookScripts.shellCasePattern("feat\$x"))
     }
 }

@@ -48,6 +48,15 @@ internal object HookScripts {
             appendLine("# 生成时间: $generatedAt")
             appendLine("# 若存在同名 $BACKUP_SUFFIX 文件，会在切换身份后链式执行。")
             appendLine()
+            if (hookName == "post-checkout") {
+                // post-checkout 的第三个参数：1 = 切换分支，0 = 只检出文件。
+                // 只检出文件不会改变当前分支，没必要重复写身份。
+                appendLine("# 第三个参数：1=切换分支，0=仅检出文件")
+                appendLine("if [ \"\$3\" != \"1\" ]; then")
+                appendLine("    exit 0")
+                appendLine("fi")
+                appendLine()
+            }
             appendLine("# 定位钩子目录：优先用 git 解析，避免 Windows 下 \$0 路径格式差异")
             appendLine("GJ_HOOK_DIR=\$(git rev-parse --git-path hooks 2>/dev/null)")
             appendLine("if [ -z \"\$GJ_HOOK_DIR\" ] || [ ! -d \"\$GJ_HOOK_DIR\" ]; then")
@@ -74,7 +83,7 @@ internal object HookScripts {
             appendLine("    case \"\$branch\" in")
 
             effectiveRules.forEach { (rule, identity) ->
-                appendLine("        ${shellSingleQuote(rule.branchName)})")
+                appendLine("        ${shellCasePattern(rule.branchName)})")
                 appendLine("            if __gj_set ${shellSingleQuote(identity.userName)} ${shellSingleQuote(identity.userEmail)}; then")
                 appendLine("                echo \"Git Juggler: 已按分支规则设置提交身份\"")
                 appendLine("            else")
@@ -165,7 +174,7 @@ internal object HookScripts {
             appendLine("gj_expected_for_branch() {")
             appendLine("    case \"\$1\" in")
             effectiveRules.forEach { (rule, identity) ->
-                appendLine("        ${shellSingleQuote(rule.branchName)})")
+                appendLine("        ${shellCasePattern(rule.branchName)})")
                 appendLine("            GJ_EXPECT_NAME=${shellSingleQuote(identity.userName)}")
                 appendLine("            GJ_EXPECT_EMAIL=${shellSingleQuote(identity.userEmail)}")
                 appendLine("            return 0")
@@ -283,5 +292,21 @@ internal object HookScripts {
     internal fun shellSingleQuote(value: String): String {
         val sanitized = value.filterNot { it == '\n' || it == '\r' || it == '\u0000' }
         return "'" + sanitized.replace("'", "'\\''") + "'"
+    }
+
+    /**
+     * 把分支规则转成 sh `case` 模式。
+     *
+     * `*` / `?` 保留为通配符（Git 分支名本身不允许这两个字符，因此不会歧义）；
+     * 其他字符转义，避免 `$`、反引号、引号等在 case 模式里被 shell 展开。
+     */
+    internal fun shellCasePattern(value: String): String = buildString {
+        value.filterNot { it == '\n' || it == '\r' || it == '\u0000' }.forEach { char ->
+            when {
+                char == '*' || char == '?' -> append(char)
+                char.isLetterOrDigit() || char == '_' || char == '-' || char == '.' || char == '/' -> append(char)
+                else -> append('\\').append(char)
+            }
+        }
     }
 }

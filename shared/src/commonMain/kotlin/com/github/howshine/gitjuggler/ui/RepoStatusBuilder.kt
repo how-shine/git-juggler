@@ -37,6 +37,8 @@ internal fun buildRepoStatus(
         postCheckoutInstalled = hooks.postCheckoutInstalled,
         prePushInstalled = hooks.prePushInstalled,
         hookVersion = hooks.version,
+        hooksDir = snapshot.hooksDir,
+        gitVersion = snapshot.gitVersion,
         guardMode = binding.guardMode,
         hasRules = binding.branches.isNotEmpty(),
         ruleBroken = ruleBroken,

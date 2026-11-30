@@ -45,7 +45,26 @@ actual object GitRepositoryUtils {
             actualName = getConfig(repoPath, "user.name"),
             actualEmail = getConfig(repoPath, "user.email"),
             remoteHost = readRemoteHost(repoPath),
+            hooksDir = readHooksDir(repoPath),
+            gitVersion = readGitVersion(),
         )
+    }
+
+    private fun readHooksDir(repoPath: String): String? {
+        val (exitCode, output) = runGit(repoPath, "rev-parse", "--path-format=absolute", "--git-path", "hooks")
+        return output.takeIf { exitCode == 0 && it.isNotBlank() }
+    }
+
+    private fun readGitVersion(): String? {
+        return try {
+            val process = ProcessBuilder("git", "--version")
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
+            output.takeIf { process.waitFor() == 0 && it.isNotEmpty() }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun getConfig(repoPath: String, key: String): String? {

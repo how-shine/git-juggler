@@ -260,6 +260,37 @@ class GitHookUtilsTest {
     }
 
     @Test
+    fun wildcardRuleAppliesOnCheckout() = runBlocking {
+        val repo = createRepo()
+        try {
+            val work = Identity(id = "work", name = "工作", userName = "Work User", userEmail = "work@test")
+            val settings = Settings(
+                identities = listOf(work),
+                projectBindings = listOf(
+                    ProjectBinding(
+                        repoPath = repo.absolutePath,
+                        branches = listOf(BranchRule(id = "r1", branchName = "feature/*", identityId = work.id))
+                    )
+                )
+            )
+
+            // 当前分支 master 不匹配通配符，安装后应保持原身份
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, settings).success)
+            assertEquals("Repo User", git(repo, "config", "--local", "--get", "user.name").trim())
+
+            // 切到 feature/login 后，post-checkout 应按通配符应用身份
+            File(repo, "init.txt").writeText("init")
+            git(repo, "add", "init.txt")
+            git(repo, "commit", "-q", "-m", "init")
+            git(repo, "checkout", "-q", "-b", "feature/login")
+
+            assertEquals("Work User", git(repo, "config", "--local", "--get", "user.name").trim())
+        } finally {
+            repo.deleteRecursively()
+        }
+    }
+
+    @Test
     fun multiWorktreeUsesSeparateIdentityConfig() = runBlocking {
         val repo = createRepo()
         val worktree = Files.createTempDirectory("gj-hook-wt").toFile()
@@ -412,6 +443,39 @@ class GitHookUtilsTest {
         } finally {
             repo.deleteRecursively()
             remote.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun refusesHooksPathSharedOutsideRepo() = runBlocking {
+        val repo = createRepo()
+        val shared = Files.createTempDirectory("gj-shared-hooks").toFile()
+        try {
+            git(repo, "config", "core.hooksPath", shared.absolutePath)
+
+            val result = GitHookUtils.installHook(repo.absolutePath, settingsFor(repo))
+            assertFalse(result.success)
+            assertContains(result.message ?: "", "core.hooksPath")
+            assertFalse(File(shared, "post-checkout").exists(), "共享目录里不应写入钩子")
+        } finally {
+            repo.deleteRecursively()
+            shared.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun allowsHooksPathInsideRepo() = runBlocking {
+        val repo = createRepo()
+        try {
+            git(repo, "config", "core.hooksPath", ".githooks")
+
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo)).success)
+
+            val hook = File(repo, ".githooks/post-checkout")
+            assertTrue(hook.isFile, "钩子应写入仓库内的 .githooks")
+            assertTrue(hook.readText().contains(HookScripts.MARKER))
+        } finally {
+            repo.deleteRecursively()
         }
     }
 }

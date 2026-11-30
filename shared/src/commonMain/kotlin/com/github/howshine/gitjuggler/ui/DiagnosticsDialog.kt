@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.FontFamily
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.RepoStatus
 import com.github.howshine.gitjuggler.util.AppLog
+import com.github.howshine.gitjuggler.util.DotGitJugglerDirectoryUtils
 import com.github.howshine.gitjuggler.util.HookScripts
 
 @Composable
@@ -42,8 +43,11 @@ internal fun DiagnosticsDialog(
         appendLine("post-checkout: ${if (status.postCheckoutInstalled) "已安装" else "未安装"}")
         appendLine("pre-push: ${if (status.prePushInstalled) "已安装" else "未安装"}（${status.guardMode.name}）")
         appendLine("钩子版本: ${status.hookVersion ?: "无"}（当前 ${HookScripts.VERSION}）")
+        appendLine("钩子目录: ${status.hooksDir ?: "?"}")
+        appendLine("Git 版本: ${status.gitVersion ?: "?"}")
         appendLine("规则状态: ${if (status.ruleBroken) "身份不可用" else "正常"}")
         appendLine("健康状态: ${status.health.name}")
+        appendLine("配置文件: ${DotGitJugglerDirectoryUtils.getSettingsPath()}")
         appendLine("日志: ${AppLog.path()}")
     }
 

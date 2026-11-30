@@ -12,6 +12,7 @@ import com.github.howshine.gitjuggler.model.Preferences
 internal fun SettingsDialog(
     preferences: Preferences,
     settingsPath: String,
+    onSyncAll: () -> Unit,
     onSave: (Preferences) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -59,6 +60,17 @@ internal fun SettingsDialog(
                 Text("配置文件", style = MaterialTheme.typography.labelMedium)
                 Text(
                     settingsPath,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                HorizontalDivider()
+                Text("维护", style = MaterialTheme.typography.labelMedium)
+                TextButton(onClick = onSyncAll) {
+                    Text("立即同步所有项目")
+                }
+                Text(
+                    "重新安装钩子并应用当前分支身份。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

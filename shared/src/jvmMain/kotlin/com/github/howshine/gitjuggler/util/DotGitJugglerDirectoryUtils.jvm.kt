@@ -42,25 +42,42 @@ actual object DotGitJugglerDirectoryUtils {
     actual suspend fun saveSettings(settings: Settings) {
         writeMutex.withLock {
             withContext(Dispatchers.IO) {
-                Files.createDirectories(dotGitJugglerPath)
-                // 先写临时文件再原子替换：进程崩溃时不会留下半截 JSON
-                val temp = Files.createTempFile(dotGitJugglerPath, "settings", ".tmp")
-                try {
-                    Files.writeString(temp, json.encodeToString(settings))
-                    try {
-                        Files.move(
-                            temp,
-                            settingsJsonPath,
-                            StandardCopyOption.ATOMIC_MOVE,
-                            StandardCopyOption.REPLACE_EXISTING,
-                        )
-                    } catch (_: AtomicMoveNotSupportedException) {
-                        Files.move(temp, settingsJsonPath, StandardCopyOption.REPLACE_EXISTING)
-                    }
-                } finally {
-                    Files.deleteIfExists(temp)
-                }
+                writeAtomic(settings)
             }
+        }
+    }
+
+    actual suspend fun backupAndReset(): Result<Unit> = runCatching {
+        writeMutex.withLock {
+            withContext(Dispatchers.IO) {
+                Files.createDirectories(dotGitJugglerPath)
+                if (Files.exists(settingsJsonPath)) {
+                    val backup = dotGitJugglerPath.resolve("settings.json.bak-${System.currentTimeMillis()}")
+                    Files.copy(settingsJsonPath, backup, StandardCopyOption.REPLACE_EXISTING)
+                }
+                writeAtomic(Settings())
+            }
+        }
+    }
+
+    /** 先写临时文件再原子替换：进程崩溃时不会留下半截 JSON。 */
+    private fun writeAtomic(settings: Settings) {
+        Files.createDirectories(dotGitJugglerPath)
+        val temp = Files.createTempFile(dotGitJugglerPath, "settings", ".tmp")
+        try {
+            Files.writeString(temp, json.encodeToString(settings))
+            try {
+                Files.move(
+                    temp,
+                    settingsJsonPath,
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temp, settingsJsonPath, StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            Files.deleteIfExists(temp)
         }
     }
 

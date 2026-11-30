@@ -31,6 +31,7 @@ internal fun RuleDialog(
     var loading by remember { mutableStateOf(existingRule == null) }
     var branchMenu by remember { mutableStateOf(false) }
     var identityMenu by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(repoPath, existingRule) {
         if (existingRule == null) {
@@ -53,28 +54,55 @@ internal fun RuleDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (existingRule == null) {
-                    DropdownField(
-                        label = "分支",
-                        value = branch.ifBlank { if (loading) "加载中…" else "选择分支" },
-                        enabled = !loading && branches.isNotEmpty(),
-                        expanded = branchMenu,
-                        onExpandedChange = { branchMenu = it }
-                    ) {
-                        branches.forEach { candidate ->
-                            DropdownMenuItem(
-                                text = { Text(candidate) },
-                                onClick = {
-                                    branch = candidate
-                                    branchMenu = false
+                    OutlinedTextField(
+                        value = branch,
+                        onValueChange = {
+                            branch = it
+                            error = null
+                        },
+                        label = { Text("分支或通配符") },
+                        placeholder = { Text("master、feature/*、release-?") },
+                        supportingText = { Text("支持 * 和 ?；精确分支名优先匹配。") },
+                        isError = error != null,
+                        singleLine = true,
+                        trailingIcon = {
+                            Box {
+                                IconButton(
+                                    onClick = { branchMenu = true },
+                                    enabled = branches.isNotEmpty()
+                                ) {
+                                    Icon(Icons.Default.ArrowDropDown, contentDescription = "选择本地分支")
                                 }
-                            )
-                        }
-                    }
-                    if (!loading && branches.isEmpty()) {
+                                DropdownMenu(
+                                    expanded = branchMenu,
+                                    onDismissRequest = { branchMenu = false }
+                                ) {
+                                    branches.forEach { candidate ->
+                                        DropdownMenuItem(
+                                            text = { Text(candidate) },
+                                            onClick = {
+                                                branch = candidate
+                                                branchMenu = false
+                                                error = null
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (error != null) {
                         Text(
-                            "没有可配置的本地分支（已配置过的分支不会重复出现）。",
+                            error!!,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error
+                        )
+                    } else if (!loading && branches.isEmpty()) {
+                        Text(
+                            "没有可配置的本地分支；也可以直接输入通配符。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 } else {
@@ -129,7 +157,14 @@ internal fun RuleDialog(
             val selected = identityId
             Button(
                 onClick = {
-                    onSave(branch.ifBlank { existingRule?.branchName.orEmpty() }, selected.orEmpty())
+                    val name = branch.ifBlank { existingRule?.branchName.orEmpty() }.trim()
+                    when {
+                        name.isEmpty() -> error = "分支不能为空"
+                        name.any { it.isWhitespace() } -> error = "分支名不能包含空格"
+                        existingRule == null && usedBranches.any { it == name } -> error = "该分支已有规则"
+                        selected == null -> error = "请选择一个身份"
+                        else -> onSave(name, selected)
+                    }
                 },
                 enabled = (existingRule != null || branch.isNotBlank()) && selected != null
             ) {

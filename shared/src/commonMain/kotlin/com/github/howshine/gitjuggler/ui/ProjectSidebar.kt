@@ -13,6 +13,10 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +39,11 @@ internal fun ProjectSidebar(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val filtered = bindings.filter {
+        query.isBlank() || it.repoPath.contains(query.trim(), ignoreCase = true)
+    }
+
     Column(
         modifier
             .fillMaxHeight()
@@ -58,6 +67,19 @@ internal fun ProjectSidebar(
         }
         HorizontalDivider()
 
+        if (bindings.isNotEmpty()) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("搜索项目") },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodySmall,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+            )
+        }
+
         if (bindings.isEmpty()) {
             Box(
                 Modifier
@@ -71,13 +93,26 @@ internal fun ProjectSidebar(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        } else if (filtered.isEmpty()) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "没有匹配的项目",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                items(bindings, key = { it.repoPath }) { binding ->
+                items(filtered, key = { it.repoPath }) { binding ->
                     SidebarItem(
                         binding = binding,
                         status = statuses[binding.repoPath],

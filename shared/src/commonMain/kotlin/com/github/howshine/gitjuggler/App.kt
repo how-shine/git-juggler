@@ -3,11 +3,15 @@ package com.github.howshine.gitjuggler
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -98,6 +102,17 @@ fun App() {
         loadError = it.message ?: "重新加载失败"
     }
 
+    suspend fun resetSettings() {
+        val result = DotGitJugglerDirectoryUtils.backupAndReset()
+        if (result.isFailure) {
+            val message = "重置失败：${result.exceptionOrNull()?.message ?: "未知错误"}"
+            AppLog.write(message)
+            loadError = message
+            return
+        }
+        reloadSettings()
+    }
+
     // ⭐ 计算当前主题（基于 settings）
     val currentTheme = settings?.preferences?.theme ?: "system"
     val darkTheme = when (currentTheme) {
@@ -121,11 +136,20 @@ fun App() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Button(
-                    onClick = { coroutineScope.launch { reloadSettings() } },
-                    modifier = Modifier.padding(top = 12.dp)
-                ) {
-                    Text("重试")
+                Text(
+                    "重置会把损坏的文件备份为 settings.json.bak-<时间戳>，再写入一份空配置。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+                Row(modifier = Modifier.padding(top = 12.dp)) {
+                    Button(onClick = { coroutineScope.launch { reloadSettings() } }) {
+                        Text("重试")
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedButton(onClick = { coroutineScope.launch { resetSettings() } }) {
+                        Text("备份并重置")
+                    }
                 }
             }
         }

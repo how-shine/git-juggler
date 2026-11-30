@@ -39,6 +39,7 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 守卫的判定规则：
 
 - 只检查**本次要推的提交**，规则按目标分支取（`git push origin HEAD:master` 用 `master` 的规则）；
+- 分支规则支持 `*` / `?` 通配符（如 `feature/*`、`release-?`），精确分支名优先匹配；
 - 作者或提交者里只要出现「你的身份」（任一已配置身份的邮箱）且和期望不一致，就判定不符；
 - 同事、上游合并进来的提交（邮箱不认识）直接跳过，避免误伤；
 - **邮箱为准**；姓名不一致只在提示里标出，不阻止；
@@ -57,11 +58,15 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 - 安装前的仓库级 `user.name` / `user.email` 记录在 `git-juggler.original.*`，未命中规则时恢复；
 - 卸载时删除托管钩子、恢复备份，并还原安装前的仓库级身份；
 - 仓库存在多个 worktree 时自动启用 `extensions.worktreeConfig`，身份写入各自的 worktree 配置，互不覆盖。
+- `core.hooksPath` 指向仓库外时拒绝安装：共享 hooks 目录会让多个仓库互相覆盖规则；
+- `post-checkout` 只在切换分支时生效（文件级 `git checkout -- <file>` 不重复写身份）。
 
 ### 界面
 
 单窗口：左侧是项目列表（当前分支、身份、远端 host、状态灯），右侧是选中项目的详情
 （状态卡片、分支规则、推送守卫）。身份管理是一个弹窗，设置是另一个弹窗。
+项目列表支持按路径搜索；设置里有「立即同步所有项目」；诊断弹窗会显示 hooks 目录、
+Git 版本、配置文件和日志路径。
 
 状态灯：
 

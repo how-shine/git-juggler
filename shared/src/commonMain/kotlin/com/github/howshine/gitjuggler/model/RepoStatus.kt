@@ -35,6 +35,8 @@ data class RepoStatus(
     val postCheckoutInstalled: Boolean,
     val prePushInstalled: Boolean,
     val hookVersion: Int?,
+    val hooksDir: String? = null,
+    val gitVersion: String? = null,
     val guardMode: GuardMode,
     val hasRules: Boolean,
     /** 当前分支有规则，但引用的身份不可用（已删除或已禁用）。 */

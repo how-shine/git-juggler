@@ -310,6 +310,18 @@ fun MainScreen(
         SettingsDialog(
             preferences = settings.preferences,
             settingsPath = DotGitJugglerDirectoryUtils.getSettingsPath(),
+            onSyncAll = {
+                scope.launch {
+                    val errors = syncHooks(settings, null)
+                    if (errors.isEmpty()) {
+                        val count = settings.projectBindings.count { it.branches.isNotEmpty() }
+                        notify("已同步 $count 个项目")
+                    } else {
+                        notify(errors.first())
+                    }
+                    refresh(settings, showSpinner = false)
+                }
+            },
             onSave = { preferences ->
                 scope.launch {
                     val saved = saveSettings(settings.copy(preferences = preferences))
