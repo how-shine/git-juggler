@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-labelledby="title desc">
+  <title id="title">Git Juggler App Icon</title>
+  <desc id="desc">A dynamic Git-inspired diamond ribbon where the left wing folds into G and the right wing flows into a compact J hook with transparent Git branch cutouts.</desc>
+  <defs>
+    <!-- Left G: deep Git vermilion flowing upward to warm coral-orange -->
+    <linearGradient id="gGrad" x1="135" y1="735" x2="485" y2="195" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C41C1C"/>
+      <stop offset="0.52" stop-color="#E53922"/>
+      <stop offset="1" stop-color="#F86D1C"/>
+    </linearGradient>
+
+    <!-- Right J: seamless warm orange-red to golden orange from bottom hook to top loop -->
+    <linearGradient id="jGrad" x1="440" y1="860" x2="835" y2="145" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E0341A"/>
+      <stop offset="0.45" stop-color="#F75F1E"/>
+      <stop offset="1" stop-color="#FFA424"/>
+    </linearGradient>
+
+    <!-- True transparent knockout mask for Git nodes and arched branch -->
+    <mask id="gitCutout">
+      <rect width="1024" height="1024" fill="#FFFFFF"/>
+      <circle cx="518" cy="212" r="55" fill="#000000"/>
+      <circle cx="754" cy="438" r="57" fill="#000000"/>
+      <path d="M518 212 L518 350"
+            fill="none" stroke="#000000" stroke-width="45" stroke-linecap="round"/>
+      <path d="M520 256 C614 294 690 356 748 434"
+            fill="none" stroke="#000000" stroke-width="45" stroke-linecap="round"/>
+    </mask>
+  </defs>
+
+  <!-- Optical centering translation + 3-degree juggling tilt -->
+  <g transform="translate(0 -12) rotate(-3 512 512)">
+    <!-- Left G: slightly widened inner counter (+6px breathing room) so 16px/24px icons stay crisp -->
+    <path d="M384 184
+             C372 246 402 304 458 338
+             L290 490
+             C246 530 252 610 322 652
+             C384 688 434 660 434 596
+             C434 564 418 550 388 550
+             C352 550 330 528 340 498
+             C350 470 384 464 428 472
+             C478 482 502 506 498 548
+             L490 624
+             C474 740 366 802 264 720
+             L164 624
+             C102 560 98 474 174 398
+             Z"
+          fill="url(#gGrad)"/>
+
+    <!-- Right J: compact, balanced bottom hook + seamless top loop -->
+    <path d="M495 318
+             C444 314 412 268 414 208
+             C416 140 474 96 544 106
+             C582 112 614 134 646 166
+             L864 384
+             C936 456 936 516 864 588
+             L662 790
+             C612 840 538 892 466 872
+             C414 858 394 810 416 768
+             C436 730 486 732 504 768
+             C514 788 536 794 556 780
+             C584 760 594 712 586 658
+             C578 606 548 568 540 512
+             L540 318
+             Z"
+          fill="url(#jGrad)" mask="url(#gitCutout)"/>
+  </g>
+</svg>
