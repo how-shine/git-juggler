@@ -147,6 +147,11 @@ internal fun PushPreviewDialog(
                             "待检查提交：${evaluation.checkedCount} 条",
                             style = MaterialTheme.typography.bodySmall
                         )
+                        Text(
+                            "基于本地远端跟踪引用，结果可能过期；预检前建议先 git fetch。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
 
                         when {
                             !evaluation.hasRule -> Text(
