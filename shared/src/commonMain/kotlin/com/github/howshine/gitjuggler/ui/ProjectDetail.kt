@@ -170,9 +170,14 @@ private fun StatusCard(
 ) {
     val health = status.health
     val statusColor = health.statusColor()
-    val expectedText = status.expectedIdentity?.let {
-        "${it.name} · ${it.userName} <${it.userEmail}>"
-    } ?: "未匹配规则（使用全局身份）"
+    val expectedText = when {
+        status.ruleBroken -> "规则引用的身份不可用"
+        status.expectedIdentity != null -> {
+            val identity = status.expectedIdentity
+            "${identity.name} · ${identity.userName} <${identity.userEmail}>"
+        }
+        else -> "未匹配规则（使用全局身份）"
+    }
     val actualText = listOfNotNull(
         status.actualName,
         status.actualEmail?.let { "<$it>" }
@@ -213,6 +218,13 @@ private fun StatusCard(
                     InfoLine("实际", actualText)
                 } else {
                     InfoLine("身份", expectedText)
+                    if (status.nameMismatch) {
+                        Text(
+                            "姓名与规则不一致（仅提醒，推送守卫以邮箱为准）",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 InfoLine("当前分支", status.currentBranch ?: "分离 HEAD")
                 InfoLine("远端", status.remoteHost ?: "无")
@@ -233,6 +245,13 @@ private fun StatusCard(
                         "钩子版本 ${status.hookVersion}，当前版本 ${HookScripts.VERSION}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
+                    )
+                }
+                if (status.ruleBroken) {
+                    Text(
+                        "请在下方「分支规则」里为当前分支重新选择一个有效身份。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = statusColor
                     )
                 }
             }

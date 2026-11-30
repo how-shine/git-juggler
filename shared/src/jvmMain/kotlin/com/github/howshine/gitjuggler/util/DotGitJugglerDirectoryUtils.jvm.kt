@@ -2,10 +2,14 @@ package com.github.howshine.gitjuggler.util
 
 import com.github.howshine.gitjuggler.model.Settings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 
 actual object DotGitJugglerDirectoryUtils {
     private val dotGitJugglerPath: Path = Path.of(System.getProperty("user.home"), ".git-juggler")
@@ -17,6 +21,9 @@ actual object DotGitJugglerDirectoryUtils {
         ignoreUnknownKeys = true
         encodeDefaults = true // 即使字段为 null 也会显式写出，让配置文件更完整
     }
+
+    // 串行化写入，避免连续修改时后一次保存被前一次覆盖
+    private val writeMutex = Mutex()
 
     init {
         if (Files.notExists(dotGitJugglerPath)) Files.createDirectories(dotGitJugglerPath)
@@ -33,8 +40,27 @@ actual object DotGitJugglerDirectoryUtils {
     }
 
     actual suspend fun saveSettings(settings: Settings) {
-        withContext(Dispatchers.IO) {
-            Files.writeString(settingsJsonPath, json.encodeToString(settings))
+        writeMutex.withLock {
+            withContext(Dispatchers.IO) {
+                Files.createDirectories(dotGitJugglerPath)
+                // 先写临时文件再原子替换：进程崩溃时不会留下半截 JSON
+                val temp = Files.createTempFile(dotGitJugglerPath, "settings", ".tmp")
+                try {
+                    Files.writeString(temp, json.encodeToString(settings))
+                    try {
+                        Files.move(
+                            temp,
+                            settingsJsonPath,
+                            StandardCopyOption.ATOMIC_MOVE,
+                            StandardCopyOption.REPLACE_EXISTING,
+                        )
+                    } catch (_: AtomicMoveNotSupportedException) {
+                        Files.move(temp, settingsJsonPath, StandardCopyOption.REPLACE_EXISTING)
+                    }
+                } finally {
+                    Files.deleteIfExists(temp)
+                }
+            }
         }
     }
 

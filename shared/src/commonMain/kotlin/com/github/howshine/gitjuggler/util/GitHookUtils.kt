@@ -10,9 +10,24 @@ data class HookInspection(
     val version: Int?,
 )
 
+/**
+ * 钩子安装 / 卸载结果。
+ *
+ * 失败时 [message] 可以直接展示给用户；调用方不再需要靠布尔值猜原因。
+ */
+data class HookResult(
+    val success: Boolean,
+    val message: String? = null,
+) {
+    companion object {
+        fun ok(): HookResult = HookResult(true)
+        fun fail(message: String): HookResult = HookResult(false, message)
+    }
+}
+
 expect object GitHookUtils {
-    suspend fun installHook(repoPath: String, settings: Settings): Boolean
+    suspend fun installHook(repoPath: String, settings: Settings): HookResult
     suspend fun isHookInstalled(repoPath: String): Boolean
-    suspend fun uninstallHook(repoPath: String): Boolean
+    suspend fun uninstallHook(repoPath: String): HookResult
     suspend fun inspectHooks(repoPath: String): HookInspection
 }

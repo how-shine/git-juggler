@@ -23,14 +23,14 @@ internal fun RepoHealth.statusColor(): Color {
         when (this) {
             RepoHealth.OK -> Color(0xFF66BB6A)
             RepoHealth.NO_RULE -> Color(0xFFA8A8A8)
-            RepoHealth.HOOK_MISSING -> Color(0xFFFFB74D)
+            RepoHealth.BROKEN_RULE, RepoHealth.HOOK_MISSING -> Color(0xFFFFB74D)
             RepoHealth.DRIFT, RepoHealth.INVALID -> Color(0xFFEF5350)
         }
     } else {
         when (this) {
             RepoHealth.OK -> Color(0xFF2E7D32)
             RepoHealth.NO_RULE -> Color(0xFF6D6D6D)
-            RepoHealth.HOOK_MISSING -> Color(0xFFB26A00)
+            RepoHealth.BROKEN_RULE, RepoHealth.HOOK_MISSING -> Color(0xFFB26A00)
             RepoHealth.DRIFT, RepoHealth.INVALID -> Color(0xFFC62828)
         }
     }
@@ -39,6 +39,7 @@ internal fun RepoHealth.statusColor(): Color {
 internal fun RepoHealth.title(): String = when (this) {
     RepoHealth.OK -> "一切正常"
     RepoHealth.NO_RULE -> "当前分支没有规则，会使用全局身份"
+    RepoHealth.BROKEN_RULE -> "当前分支的规则引用了已删除或已禁用的身份"
     RepoHealth.HOOK_MISSING -> "钩子未安装或版本过旧"
     RepoHealth.DRIFT -> "实际身份和规则不一致"
     RepoHealth.INVALID -> "路径不存在或不是 Git 仓库"
@@ -47,6 +48,6 @@ internal fun RepoHealth.title(): String = when (this) {
 internal fun RepoHealth.icon(): ImageVector = when (this) {
     RepoHealth.OK -> Icons.Default.CheckCircle
     RepoHealth.NO_RULE -> Icons.Default.Info
-    RepoHealth.HOOK_MISSING -> Icons.Default.Warning
+    RepoHealth.BROKEN_RULE, RepoHealth.HOOK_MISSING -> Icons.Default.Warning
     RepoHealth.DRIFT, RepoHealth.INVALID -> Icons.Default.Error
 }

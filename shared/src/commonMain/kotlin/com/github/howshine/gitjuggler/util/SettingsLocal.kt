@@ -9,8 +9,10 @@ import com.github.howshine.gitjuggler.model.Settings
  */
 data class SettingsContext(
     val settings: Settings,
-    val saveSettings: (Settings) -> Unit,
-    val reloadSettings: () -> Unit
+    /** 保存配置；失败时返回带原因的 Result，由调用方提示用户。 */
+    val saveSettings: suspend (Settings) -> Result<Unit>,
+    /** 从磁盘重新加载配置。 */
+    val reloadSettings: suspend () -> Result<Unit>,
 )
 
 val LocalSettings = compositionLocalOf<SettingsContext> {

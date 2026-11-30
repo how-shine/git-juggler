@@ -8,6 +8,9 @@ enum class RepoHealth {
     /** 灰：当前分支没有规则，会回退到全局身份 */
     NO_RULE,
 
+    /** 黄：当前分支有规则，但规则引用的身份已删除或已禁用 */
+    BROKEN_RULE,
+
     /** 黄：钩子未安装、版本过旧，或守卫该装却没装 */
     HOOK_MISSING,
 
@@ -34,6 +37,8 @@ data class RepoStatus(
     val hookVersion: Int?,
     val guardMode: GuardMode,
     val hasRules: Boolean,
+    /** 当前分支有规则，但引用的身份不可用（已删除或已禁用）。 */
+    val ruleBroken: Boolean = false,
     /** 两个托管钩子是否都按当前版本装好（守卫关闭时只要求 post-checkout）。 */
     val hooksOk: Boolean,
     val errorMessage: String? = null,
@@ -45,11 +50,16 @@ data class RepoStatus(
     val nameMatches: Boolean = expectedIdentity != null &&
         actualName?.trim() == expectedIdentity.userName.trim()
 
-    val hasDrift: Boolean = expectedIdentity != null && (!emailMatches || !nameMatches)
+    /** 守卫以邮箱为准：姓名不一致只提醒，不算漂移。 */
+    val hasDrift: Boolean = expectedIdentity != null && !emailMatches
+
+    /** 邮箱一致但姓名不同，仅用于界面提醒。 */
+    val nameMismatch: Boolean = expectedIdentity != null && emailMatches && !nameMatches
 
     val health: RepoHealth = when {
         !valid -> RepoHealth.INVALID
         hasDrift -> RepoHealth.DRIFT
+        ruleBroken -> RepoHealth.BROKEN_RULE
         hasRules && !hooksOk -> RepoHealth.HOOK_MISSING
         expectedIdentity == null -> RepoHealth.NO_RULE
         else -> RepoHealth.OK

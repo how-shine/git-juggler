@@ -103,7 +103,7 @@ class GitHookUtilsTest {
     fun installAppliesIdentityAndUninstallRestoresOriginal() = runBlocking {
         val repo = createRepo()
         try {
-            assertTrue(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo)))
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo)).success)
             assertTrue(GitHookUtils.isHookInstalled(repo.absolutePath))
 
             assertEquals("Work User", git(repo, "config", "--local", "--get", "user.name").trim())
@@ -120,7 +120,7 @@ class GitHookUtilsTest {
             }
             assertFalse(File(hooksDir, "pre-commit").exists(), "不应安装 pre-commit")
 
-            assertTrue(GitHookUtils.uninstallHook(repo.absolutePath))
+            assertTrue(GitHookUtils.uninstallHook(repo.absolutePath).success)
             assertFalse(GitHookUtils.isHookInstalled(repo.absolutePath))
             managedHookNames.forEach { name ->
                 assertFalse(File(hooksDir, name).exists(), "$name 应该被删除")
@@ -139,13 +139,13 @@ class GitHookUtilsTest {
             val userContent = "#!/bin/sh\necho user-hook\n"
             userHook.writeText(userContent)
 
-            assertTrue(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo)))
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo)).success)
             val backup = File(repo, ".git/hooks/post-checkout${HookScripts.BACKUP_SUFFIX}")
             assertTrue(backup.isFile, "用户钩子应被备份")
             assertEquals(userContent, backup.readText())
             assertTrue(userHook.readText().contains(HookScripts.MARKER))
 
-            assertTrue(GitHookUtils.uninstallHook(repo.absolutePath))
+            assertTrue(GitHookUtils.uninstallHook(repo.absolutePath).success)
             assertTrue(userHook.isFile, "卸载后应恢复用户钩子")
             assertEquals(userContent, userHook.readText())
             assertFalse(backup.exists())
@@ -162,7 +162,8 @@ class GitHookUtilsTest {
             val foreignHook = File(repo, ".git/hooks/post-checkout")
             foreignHook.writeText(foreignContent)
 
-            assertFalse(GitHookUtils.uninstallHook(repo.absolutePath))
+            // 卸载是幂等的：没有托管钩子也算成功，但不能动用户自己的钩子
+            assertTrue(GitHookUtils.uninstallHook(repo.absolutePath).success)
             assertEquals(foreignContent, foreignHook.readText())
         } finally {
             repo.deleteRecursively()
@@ -174,8 +175,8 @@ class GitHookUtilsTest {
         val repo = createRepo()
         try {
             val settings = settingsFor(repo)
-            assertTrue(GitHookUtils.installHook(repo.absolutePath, settings))
-            assertTrue(GitHookUtils.installHook(repo.absolutePath, settings))
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, settings).success)
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, settings).success)
 
             assertFalse(File(repo, ".git/hooks/post-checkout${HookScripts.BACKUP_SUFFIX}").exists())
             assertEquals(
@@ -192,11 +193,11 @@ class GitHookUtilsTest {
         val repo = createRepo()
         try {
             val settings = settingsFor(repo, branchName = "master")
-            assertTrue(GitHookUtils.installHook(repo.absolutePath, settings))
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, settings).success)
             assertEquals("Work User", git(repo, "config", "--local", "--get", "user.name").trim())
 
             val movedRule = settingsFor(repo, branchName = "develop")
-            assertTrue(GitHookUtils.installHook(repo.absolutePath, movedRule))
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, movedRule).success)
             assertEquals("Repo User", git(repo, "config", "--local", "--get", "user.name").trim())
         } finally {
             repo.deleteRecursively()
@@ -207,8 +208,8 @@ class GitHookUtilsTest {
     fun installRejectsUnboundOrEmptyProject() = runBlocking {
         val repo = createRepo()
         try {
-            assertFalse(GitHookUtils.installHook(repo.absolutePath, Settings()))
-            assertFalse(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo).copy(projectBindings = emptyList())))
+            assertFalse(GitHookUtils.installHook(repo.absolutePath, Settings()).success)
+            assertFalse(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo).copy(projectBindings = emptyList())).success)
         } finally {
             repo.deleteRecursively()
         }
@@ -234,7 +235,7 @@ class GitHookUtilsTest {
             )
 
             // 安装时立即对当前分支（master）生效
-            assertTrue(GitHookUtils.installHook(repo.absolutePath, settings))
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, settings).success)
             assertEquals("Work User", git(repo, "config", "--local", "--get", "user.name").trim())
 
             File(repo, "a.txt").writeText("a")
@@ -271,7 +272,7 @@ class GitHookUtilsTest {
             git(repo, "worktree", "add", "-q", "-b", "worktree-branch", worktree.absolutePath)
 
             // 安装时检测到多个 worktree，应启用 worktree 级配置
-            assertTrue(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo)))
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo)).success)
             assertEquals("true", git(repo, "config", "--local", "--get", "extensions.worktreeConfig").trim())
             assertEquals("Work User", git(repo, "config", "--get", "user.name").trim())
 
@@ -299,7 +300,7 @@ class GitHookUtilsTest {
                 "#!/bin/sh\necho ran > '${marker.absolutePath.replace("\\", "/")}'\n"
             )
 
-            assertTrue(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo)))
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo)).success)
             val output = git(repo, "checkout", "-b", "feature")
             val backup = File(repo, ".git/hooks/post-checkout${HookScripts.BACKUP_SUFFIX}")
 
@@ -316,7 +317,7 @@ class GitHookUtilsTest {
     fun guardBlocksPushWithWrongIdentity() = runBlocking {
         val (repo, remote) = setupRepoWithRemote()
         try {
-            assertTrue(GitHookUtils.installHook(repo.absolutePath, guardSettings(repo)))
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, guardSettings(repo)).success)
             commitAs(repo, "Personal User", "personal@test", "wrong identity")
 
             val (exitCode, output) = gitResult(repo, "push", "origin", "master")
@@ -333,7 +334,7 @@ class GitHookUtilsTest {
     fun guardAllowsPushWithCorrectIdentity() = runBlocking {
         val (repo, remote) = setupRepoWithRemote()
         try {
-            assertTrue(GitHookUtils.installHook(repo.absolutePath, guardSettings(repo)))
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, guardSettings(repo)).success)
             commitAs(repo, "Work User", "work@test", "correct identity")
 
             val (exitCode, output) = gitResult(repo, "push", "origin", "master")
@@ -348,7 +349,7 @@ class GitHookUtilsTest {
     fun guardChecksNewBranchPush() = runBlocking {
         val (repo, remote) = setupRepoWithRemote()
         try {
-            assertTrue(GitHookUtils.installHook(repo.absolutePath, guardSettings(repo)))
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, guardSettings(repo)).success)
             git(repo, "checkout", "-q", "-b", "feature")
             commitAs(repo, "Personal User", "personal@test", "wrong on new branch")
 
@@ -365,7 +366,7 @@ class GitHookUtilsTest {
     fun guardWarnModeOnlyWarns() = runBlocking {
         val (repo, remote) = setupRepoWithRemote()
         try {
-            assertTrue(GitHookUtils.installHook(repo.absolutePath, guardSettings(repo, GuardMode.WARN)))
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, guardSettings(repo, GuardMode.WARN)).success)
             commitAs(repo, "Personal User", "personal@test", "wrong identity in warn mode")
 
             val (exitCode, output) = gitResult(repo, "push", "origin", "master")
@@ -381,7 +382,7 @@ class GitHookUtilsTest {
     fun guardSkipsThirdPartyCommits() = runBlocking {
         val (repo, remote) = setupRepoWithRemote()
         try {
-            assertTrue(GitHookUtils.installHook(repo.absolutePath, guardSettings(repo)))
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, guardSettings(repo)).success)
             commitAs(repo, "Colleague", "colleague@test", "third party commit")
 
             val (exitCode, output) = gitResult(repo, "push", "origin", "master")
@@ -397,14 +398,14 @@ class GitHookUtilsTest {
         val (repo, remote) = setupRepoWithRemote()
         try {
             // OFF：不安装 pre-push
-            assertTrue(GitHookUtils.installHook(repo.absolutePath, guardSettings(repo, GuardMode.OFF)))
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, guardSettings(repo, GuardMode.OFF)).success)
             assertFalse(GitHookUtils.inspectHooks(repo.absolutePath).prePushInstalled)
 
             commitAs(repo, "Personal User", "personal@test", "off mode")
             assertEquals(0, gitResult(repo, "push", "origin", "master").first)
 
             // BLOCK 下 --no-verify 可以绕过
-            assertTrue(GitHookUtils.installHook(repo.absolutePath, guardSettings(repo, GuardMode.BLOCK)))
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, guardSettings(repo, GuardMode.BLOCK)).success)
             commitAs(repo, "Personal User", "personal@test", "bypass")
             val (exitCode, output) = gitResult(repo, "push", "--no-verify", "origin", "master")
             assertEquals(0, exitCode, output)

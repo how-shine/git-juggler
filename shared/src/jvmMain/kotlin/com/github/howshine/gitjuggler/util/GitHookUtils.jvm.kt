@@ -29,6 +29,8 @@ import java.time.LocalDateTime
  * - 只修改带 [HookScripts.MARKER] 标记的钩子文件；
  * - 用户已有的同名钩子会先备份为 `*.git-juggler-backup`，由托管钩子链式调用；
  * - 卸载时恢复备份，并还原安装前的仓库级身份。
+ *
+ * 所有文件/配置异常都会转成 [HookResult]，由 UI 展示并写入日志，不再冒泡成未捕获异常。
  */
 actual object GitHookUtils {
 
@@ -44,27 +46,32 @@ actual object GitHookUtils {
 
     private val HOOK_VERSION_REGEX = Regex("""git-juggler:managed v(\d+)""")
 
-    actual suspend fun installHook(repoPath: String, settings: Settings): Boolean = withContext(Dispatchers.IO) {
+    actual suspend fun installHook(repoPath: String, settings: Settings): HookResult =
+        withContext(Dispatchers.IO) {
+            try {
+                installHookInternal(repoPath, settings)
+            } catch (exception: Exception) {
+                val message = "安装钩子失败：${exception.message ?: exception::class.simpleName ?: "未知错误"}"
+                AppLog.write("$message [$repoPath]")
+                HookResult.fail(message)
+            }
+        }
+
+    private fun installHookInternal(repoPath: String, settings: Settings): HookResult {
         val resolvedPath = RepoPathUtils.normalize(repoPath)
         if (!RepoPathUtils.isValidGitRepo(resolvedPath)) {
-            println("[GitHook] Error: [$resolvedPath] is not a valid Git repository.")
-            return@withContext false
+            return HookResult.fail("路径不存在或不是 Git 仓库：$resolvedPath")
         }
 
         val binding = settings.projectBindings.find { RepoPathUtils.matches(it.repoPath, resolvedPath) }
-        if (binding == null) {
-            println("[GitHook] Error: project [$resolvedPath] is not bound to Git Juggler.")
-            return@withContext false
-        }
+            ?: return HookResult.fail("项目未绑定到 Git Juggler：$resolvedPath")
         if (binding.branches.isEmpty()) {
-            println("[GitHook] Error: project [$resolvedPath] has no branch rules.")
-            return@withContext false
+            return HookResult.fail("项目还没有分支规则：$resolvedPath")
         }
 
         val hooksDir = resolveHooksDir(resolvedPath)
         if (!hooksDir.exists() && !hooksDir.mkdirs()) {
-            println("[GitHook] Error: cannot create hooks directory [${hooksDir.absolutePath}].")
-            return@withContext false
+            return HookResult.fail("无法创建 hooks 目录：${hooksDir.absolutePath}")
         }
 
         // 判断当前是否已经由 Git Juggler 托管：避免把上一次写入的身份误记成“用户原有身份”
@@ -100,40 +107,58 @@ actual object GitHookUtils {
         applyCurrentIdentity(resolvedPath, binding, settings.identities)
 
         println("[GitHook] Installed hooks into [${hooksDir.absolutePath}] for [$resolvedPath].")
-        true
+        return HookResult.ok()
     }
 
     actual suspend fun isHookInstalled(repoPath: String): Boolean = withContext(Dispatchers.IO) {
-        val resolvedPath = RepoPathUtils.normalize(repoPath)
-        if (!RepoPathUtils.isValidGitRepo(resolvedPath)) return@withContext false
-        isManagedHook(File(resolveHooksDir(resolvedPath), POST_CHECKOUT))
+        runCatching {
+            val resolvedPath = RepoPathUtils.normalize(repoPath)
+            if (!RepoPathUtils.isValidGitRepo(resolvedPath)) return@runCatching false
+            isManagedHook(File(resolveHooksDir(resolvedPath), POST_CHECKOUT))
+        }.getOrDefault(false)
     }
 
     actual suspend fun inspectHooks(repoPath: String): HookInspection = withContext(Dispatchers.IO) {
+        runCatching {
+            val resolvedPath = RepoPathUtils.normalize(repoPath)
+            if (!RepoPathUtils.isValidGitRepo(resolvedPath)) {
+                return@runCatching HookInspection(false, false, null)
+            }
+
+            val hooksDir = resolveHooksDir(resolvedPath)
+            val postCheckout = File(hooksDir, POST_CHECKOUT)
+            val prePush = File(hooksDir, PRE_PUSH)
+            HookInspection(
+                postCheckoutInstalled = isManagedHook(postCheckout),
+                prePushInstalled = isManagedHook(prePush),
+                version = readHookVersion(postCheckout) ?: readHookVersion(prePush),
+            )
+        }.getOrElse {
+            AppLog.write("读取钩子状态失败：${it.message} [$repoPath]")
+            HookInspection(false, false, null)
+        }
+    }
+
+    actual suspend fun uninstallHook(repoPath: String): HookResult = withContext(Dispatchers.IO) {
+        try {
+            uninstallHookInternal(repoPath)
+        } catch (exception: Exception) {
+            val message = "卸载钩子失败：${exception.message ?: exception::class.simpleName ?: "未知错误"}"
+            AppLog.write("$message [$repoPath]")
+            HookResult.fail(message)
+        }
+    }
+
+    private fun uninstallHookInternal(repoPath: String): HookResult {
         val resolvedPath = RepoPathUtils.normalize(repoPath)
         if (!RepoPathUtils.isValidGitRepo(resolvedPath)) {
-            return@withContext HookInspection(false, false, null)
+            return HookResult.fail("路径不存在或不是 Git 仓库：$resolvedPath")
         }
 
         val hooksDir = resolveHooksDir(resolvedPath)
-        val postCheckout = File(hooksDir, POST_CHECKOUT)
-        val prePush = File(hooksDir, PRE_PUSH)
-        HookInspection(
-            postCheckoutInstalled = isManagedHook(postCheckout),
-            prePushInstalled = isManagedHook(prePush),
-            version = readHookVersion(postCheckout) ?: readHookVersion(prePush),
-        )
-    }
-
-    actual suspend fun uninstallHook(repoPath: String): Boolean = withContext(Dispatchers.IO) {
-        val resolvedPath = RepoPathUtils.normalize(repoPath)
-        if (!RepoPathUtils.isValidGitRepo(resolvedPath)) return@withContext false
-
-        val hooksDir = resolveHooksDir(resolvedPath)
-        var changed = false
 
         listOf(POST_CHECKOUT, PRE_PUSH).forEach { name ->
-            if (removeManagedHook(hooksDir, name)) changed = true
+            removeManagedHook(hooksDir, name)
         }
 
         val managed = getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, MANAGED_KEY) == "true"
@@ -150,11 +175,10 @@ actual object GitHookUtils {
             listOf(MANAGED_KEY, ORIGINAL_NAME_KEY, ORIGINAL_EMAIL_KEY).forEach { key ->
                 unsetConfig(resolvedPath, CONFIG_SCOPE_LOCAL, key)
             }
-            changed = true
         }
 
         println("[GitHook] Removed Git Juggler hooks from [${hooksDir.absolutePath}].")
-        changed
+        return HookResult.ok()
     }
 
     // ------------------------------------------------------------------
@@ -260,7 +284,7 @@ actual object GitHookUtils {
             makeExecutable(backup)
             println("[GitHook] Backed up existing hook [$name] to [${backup.name}].")
         }.onFailure {
-            println("[GitHook] Warning: failed to back up hook [$name]: ${it.message}")
+            AppLog.write("备份原有钩子失败 [$name]：${it.message}")
         }
     }
 

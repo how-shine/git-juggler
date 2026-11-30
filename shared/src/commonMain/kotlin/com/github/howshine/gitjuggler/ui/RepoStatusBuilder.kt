@@ -17,6 +17,10 @@ internal fun buildRepoStatus(
     hooks: HookInspection,
 ): RepoStatus {
     val expected = RuleResolver.resolve(binding, identities, snapshot.currentBranch)
+    val currentRule = snapshot.currentBranch?.let { branch ->
+        binding.branches.firstOrNull { it.branchName == branch }
+    }
+    val ruleBroken = currentRule != null && expected == null
     val guardEnabled = binding.guardMode != GuardMode.OFF
     val hooksOk = hooks.postCheckoutInstalled &&
         hooks.version == HookScripts.VERSION &&
@@ -35,6 +39,7 @@ internal fun buildRepoStatus(
         hookVersion = hooks.version,
         guardMode = binding.guardMode,
         hasRules = binding.branches.isNotEmpty(),
+        ruleBroken = ruleBroken,
         hooksOk = hooksOk,
         errorMessage = snapshot.errorMessage,
     )

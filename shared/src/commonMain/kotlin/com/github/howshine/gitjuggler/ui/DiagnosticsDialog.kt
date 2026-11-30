@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.RepoStatus
+import com.github.howshine.gitjuggler.util.AppLog
 import com.github.howshine.gitjuggler.util.HookScripts
 
 @Composable
@@ -37,10 +38,13 @@ internal fun DiagnosticsDialog(
                 )
         )
         appendLine("实际身份: ${status.actualName ?: "?"} <${status.actualEmail ?: "?"}>")
+        appendLine("姓名一致: ${status.nameMatches}（仅提醒，守卫以邮箱为准）")
         appendLine("post-checkout: ${if (status.postCheckoutInstalled) "已安装" else "未安装"}")
         appendLine("pre-push: ${if (status.prePushInstalled) "已安装" else "未安装"}（${status.guardMode.name}）")
         appendLine("钩子版本: ${status.hookVersion ?: "无"}（当前 ${HookScripts.VERSION}）")
+        appendLine("规则状态: ${if (status.ruleBroken) "身份不可用" else "正常"}")
         appendLine("健康状态: ${status.health.name}")
+        appendLine("日志: ${AppLog.path()}")
     }
 
     AlertDialog(

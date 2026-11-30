@@ -13,6 +13,7 @@ import com.github.howshine.gitjuggler.model.BranchRule
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.RepoStatus
 import com.github.howshine.gitjuggler.model.Settings
+import com.github.howshine.gitjuggler.util.AppLog
 import com.github.howshine.gitjuggler.util.DesktopUtils
 import com.github.howshine.gitjuggler.util.DotGitJugglerDirectoryUtils
 import com.github.howshine.gitjuggler.util.GitHookUtils
@@ -31,13 +32,20 @@ private data class RuleRequest(
 
 /**
  * 单窗口主界面：左边项目列表，右边项目详情。
+ *
+ * 所有会失败的操作（保存配置、装/卸钩子、刷新状态）都通过 Snackbar 提示，
+ * 同时写入 [AppLog]，避免打包后“点了没反应”。
  */
 @Composable
-fun MainScreen() {
+fun MainScreen(
+    startupWarnings: List<String> = emptyList(),
+    onStartupWarningsShown: () -> Unit = {},
+) {
     val settingsContext = LocalSettings.current
     val settings = settingsContext.settings
     val saveSettings = settingsContext.saveSettings
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var statuses by remember { mutableStateOf<Map<String, RepoStatus>>(emptyMap()) }
     var refreshing by remember { mutableStateOf(false) }
@@ -51,16 +59,32 @@ fun MainScreen() {
     var showDiagnostics by remember { mutableStateOf(false) }
     var pendingRemove by remember { mutableStateOf<ProjectBinding?>(null) }
 
+    fun notify(message: String) {
+        scope.launch { snackbarHostState.showSnackbar(message) }
+    }
+
+    LaunchedEffect(startupWarnings) {
+        if (startupWarnings.isEmpty()) return@LaunchedEffect
+        startupWarnings.forEach { snackbarHostState.showSnackbar(it) }
+        onStartupWarningsShown()
+    }
+
     suspend fun refresh(useSettings: Settings, showSpinner: Boolean = true) {
         if (showSpinner) refreshing = true
-        statuses = withContext(Dispatchers.IO) {
-            useSettings.projectBindings.associate { binding ->
-                val snapshot = GitRepositoryUtils.readSnapshot(binding.repoPath)
-                val hooks = GitHookUtils.inspectHooks(binding.repoPath)
-                binding.repoPath to buildRepoStatus(binding, useSettings.identities, snapshot, hooks)
+        try {
+            statuses = withContext(Dispatchers.IO) {
+                useSettings.projectBindings.associate { binding ->
+                    val snapshot = GitRepositoryUtils.readSnapshot(binding.repoPath)
+                    val hooks = GitHookUtils.inspectHooks(binding.repoPath)
+                    binding.repoPath to buildRepoStatus(binding, useSettings.identities, snapshot, hooks)
+                }
             }
+        } catch (e: Exception) {
+            AppLog.write("刷新仓库状态失败: ${e.message}")
+            notify("刷新失败：${e.message ?: "未知错误"}")
+        } finally {
+            refreshing = false
         }
-        refreshing = false
     }
 
     LaunchedEffect(settings.projectBindings, settings.identities) {
@@ -74,21 +98,49 @@ fun MainScreen() {
         }
     }
 
-    fun persist(updated: Settings, syncRepo: String? = null) {
-        saveSettings(updated)
-        scope.launch {
-            if (syncRepo != null) {
-                val binding = updated.projectBindings.find { RepoPathUtils.matches(it.repoPath, syncRepo) }
-                if (binding == null || binding.branches.isEmpty()) {
-                    GitHookUtils.uninstallHook(syncRepo)
-                } else {
-                    GitHookUtils.installHook(syncRepo, updated)
+    /** 按最新配置同步钩子；返回需要提示给用户的错误。 */
+    suspend fun syncHooks(updated: Settings, repoPath: String?): List<String> =
+        withContext(Dispatchers.IO) {
+            if (repoPath != null) {
+                val binding = updated.projectBindings.find { RepoPathUtils.matches(it.repoPath, repoPath) }
+                if (binding == null) {
+                    // 项目已被移除：尽力卸载，失败只记日志，避免“移除一个已删除的目录”还弹错误
+                    val result = GitHookUtils.uninstallHook(repoPath)
+                    if (!result.success) {
+                        AppLog.write("移除项目时卸载钩子失败：${result.message} [$repoPath]")
+                    }
+                    return@withContext emptyList()
                 }
+                val result = if (binding.branches.isEmpty()) {
+                    GitHookUtils.uninstallHook(repoPath)
+                } else {
+                    GitHookUtils.installHook(repoPath, updated)
+                }
+                if (result.success) emptyList() else listOf(result.message ?: "钩子同步失败")
             } else {
                 updated.projectBindings
                     .filter { it.branches.isNotEmpty() }
-                    .forEach { binding -> GitHookUtils.installHook(binding.repoPath, updated) }
+                    .mapNotNull { binding ->
+                        val result = GitHookUtils.installHook(binding.repoPath, updated)
+                        if (result.success) {
+                            null
+                        } else {
+                            val message = "${binding.repoPath}: ${result.message}"
+                            AppLog.write(message)
+                            message
+                        }
+                    }
             }
+        }
+
+    fun persist(updated: Settings, syncRepo: String? = null) {
+        scope.launch {
+            val saved = saveSettings(updated)
+            if (saved.isFailure) {
+                notify("保存失败：${saved.exceptionOrNull()?.message ?: "未知错误"}")
+                return@launch
+            }
+            syncHooks(updated, syncRepo).firstOrNull()?.let { notify(it) }
             refresh(updated, showSpinner = false)
         }
     }
@@ -107,58 +159,74 @@ fun MainScreen() {
     }
     val selectedStatus = selectedBinding?.let { statuses[it.repoPath] }
 
-    Row(Modifier.fillMaxSize()) {
-        ProjectSidebar(
-            bindings = settings.projectBindings,
-            statuses = statuses,
-            selectedPath = selectedBinding?.repoPath,
-            onSelect = { selectedPath = it },
-            onAddProject = { showAddProject = true },
-            onManageIdentities = { showIdentities = true },
-            onOpenSettings = { showSettings = true },
-            modifier = Modifier.width(300.dp)
-        )
-        VerticalDivider()
-        Box(Modifier.weight(1f).fillMaxHeight()) {
-            if (selectedBinding == null) {
-                EmptyState(
-                    hasIdentities = settings.identities.isNotEmpty(),
-                    onAddProject = { showAddProject = true },
-                    onManageIdentities = { showIdentities = true }
-                )
-            } else {
-                ProjectDetail(
-                    binding = selectedBinding,
-                    status = selectedStatus,
-                    identities = settings.identities,
-                    refreshing = refreshing,
-                    onRefresh = { scope.launch { refresh(settings) } },
-                    onRepair = {
-                        scope.launch {
-                            GitHookUtils.installHook(selectedBinding.repoPath, settings)
-                            refresh(settings)
-                        }
-                    },
-                    onDiagnostics = { showDiagnostics = true },
-                    onAddRule = { ruleRequest = RuleRequest(selectedBinding.repoPath, null) },
-                    onEditRule = { rule -> ruleRequest = RuleRequest(selectedBinding.repoPath, rule) },
-                    onDeleteRule = { rule ->
-                        updateProject(selectedBinding) {
-                            it.copy(branches = it.branches.filterNot { r -> r.id == rule.id })
-                        }
-                    },
-                    onGuardModeChange = { mode ->
-                        updateProject(selectedBinding) { it.copy(guardMode = mode) }
-                    },
-                    onOpenFolder = { DesktopUtils.openDirectory(selectedBinding.repoPath) },
-                    onUninstallHooks = {
-                        scope.launch {
-                            GitHookUtils.uninstallHook(selectedBinding.repoPath)
-                            refresh(settings)
-                        }
-                    },
-                    onRemoveProject = { pendingRemove = selectedBinding }
-                )
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { contentPadding ->
+        Row(
+            Modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+        ) {
+            ProjectSidebar(
+                bindings = settings.projectBindings,
+                statuses = statuses,
+                selectedPath = selectedBinding?.repoPath,
+                onSelect = { selectedPath = it },
+                onAddProject = { showAddProject = true },
+                onManageIdentities = { showIdentities = true },
+                onOpenSettings = { showSettings = true },
+                modifier = Modifier.width(300.dp)
+            )
+            VerticalDivider()
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                if (selectedBinding == null) {
+                    EmptyState(
+                        hasIdentities = settings.identities.isNotEmpty(),
+                        onAddProject = { showAddProject = true },
+                        onManageIdentities = { showIdentities = true }
+                    )
+                } else {
+                    ProjectDetail(
+                        binding = selectedBinding,
+                        status = selectedStatus,
+                        identities = settings.identities,
+                        refreshing = refreshing,
+                        onRefresh = { scope.launch { refresh(settings) } },
+                        onRepair = {
+                            scope.launch {
+                                val result = GitHookUtils.installHook(selectedBinding.repoPath, settings)
+                                if (!result.success) {
+                                    notify(result.message ?: "修复失败")
+                                }
+                                refresh(settings)
+                            }
+                        },
+                        onDiagnostics = { showDiagnostics = true },
+                        onAddRule = { ruleRequest = RuleRequest(selectedBinding.repoPath, null) },
+                        onEditRule = { rule -> ruleRequest = RuleRequest(selectedBinding.repoPath, rule) },
+                        onDeleteRule = { rule ->
+                            updateProject(selectedBinding) {
+                                it.copy(branches = it.branches.filterNot { r -> r.id == rule.id })
+                            }
+                        },
+                        onGuardModeChange = { mode ->
+                            updateProject(selectedBinding) { it.copy(guardMode = mode) }
+                        },
+                        onOpenFolder = { DesktopUtils.openDirectory(selectedBinding.repoPath) },
+                        onUninstallHooks = {
+                            scope.launch {
+                                val result = GitHookUtils.uninstallHook(selectedBinding.repoPath)
+                                if (result.success) {
+                                    notify("已卸载 Git Juggler 钩子")
+                                } else {
+                                    notify(result.message ?: "卸载失败")
+                                }
+                                refresh(settings)
+                            }
+                        },
+                        onRemoveProject = { pendingRemove = selectedBinding }
+                    )
+                }
             }
         }
     }
@@ -171,10 +239,16 @@ fun MainScreen() {
                 val updated = settings.copy(
                     projectBindings = settings.projectBindings + ProjectBinding(repoPath = path)
                 )
-                saveSettings(updated)
-                selectedPath = path
-                showAddProject = false
-                scope.launch { refresh(updated) }
+                scope.launch {
+                    val saved = saveSettings(updated)
+                    if (saved.isFailure) {
+                        notify("保存失败：${saved.exceptionOrNull()?.message ?: "未知错误"}")
+                    } else {
+                        selectedPath = path
+                        showAddProject = false
+                        refresh(updated)
+                    }
+                }
             }
         )
     }
@@ -237,8 +311,14 @@ fun MainScreen() {
             preferences = settings.preferences,
             settingsPath = DotGitJugglerDirectoryUtils.getSettingsPath(),
             onSave = { preferences ->
-                saveSettings(settings.copy(preferences = preferences))
-                showSettings = false
+                scope.launch {
+                    val saved = saveSettings(settings.copy(preferences = preferences))
+                    if (saved.isFailure) {
+                        notify("保存失败：${saved.exceptionOrNull()?.message ?: "未知错误"}")
+                    } else {
+                        showSettings = false
+                    }
+                }
             },
             onDismiss = { showSettings = false }
         )

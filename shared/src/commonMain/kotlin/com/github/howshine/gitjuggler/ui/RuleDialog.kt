@@ -22,7 +22,7 @@ internal fun RuleDialog(
     usedBranches: List<String>,
     identities: List<Identity>,
     onDismiss: () -> Unit,
-    onSave: (branchName: String, identityId: String?) -> Unit,
+    onSave: (branchName: String, identityId: String) -> Unit,
     onDelete: (() -> Unit)?,
 ) {
     var branch by remember { mutableStateOf(existingRule?.branchName ?: "") }
@@ -89,18 +89,11 @@ internal fun RuleDialog(
 
                 DropdownField(
                     label = "身份",
-                    value = selectedIdentity?.name ?: "不设置",
-                    enabled = true,
+                    value = selectedIdentity?.name ?: "选择身份",
+                    enabled = selectableIdentities.isNotEmpty(),
                     expanded = identityMenu,
                     onExpandedChange = { identityMenu = it }
                 ) {
-                    DropdownMenuItem(
-                        text = { Text("不设置") },
-                        onClick = {
-                            identityId = null
-                            identityMenu = false
-                        }
-                    )
                     selectableIdentities.forEach { identity ->
                         DropdownMenuItem(
                             text = {
@@ -123,13 +116,22 @@ internal fun RuleDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
+                } else if (identityId == null) {
+                    Text(
+                        "必须选择一个身份；规则不会保存为空。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         },
         confirmButton = {
+            val selected = identityId
             Button(
-                onClick = { onSave(branch.ifBlank { existingRule?.branchName.orEmpty() }, identityId) },
-                enabled = existingRule != null || branch.isNotBlank()
+                onClick = {
+                    onSave(branch.ifBlank { existingRule?.branchName.orEmpty() }, selected.orEmpty())
+                },
+                enabled = (existingRule != null || branch.isNotBlank()) && selected != null
             ) {
                 Text("保存")
             }
