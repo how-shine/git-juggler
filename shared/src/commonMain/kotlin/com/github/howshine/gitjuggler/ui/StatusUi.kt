@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.github.howshine.gitjuggler.model.RepoHealth
+import com.github.howshine.gitjuggler.model.ConfigScope
 
 /**
  * 状态色按主题各给一套：亮色用深一点的绿/黄/红，暗色用亮一点的，
@@ -50,4 +51,14 @@ internal fun RepoHealth.icon(): ImageVector = when (this) {
     RepoHealth.NO_RULE -> Icons.Default.Info
     RepoHealth.BROKEN_RULE, RepoHealth.HOOK_MISSING -> Icons.Default.Warning
     RepoHealth.DRIFT, RepoHealth.INVALID -> Icons.Default.Error
+}
+
+/** 配置层级的展示名称。 */
+internal fun ConfigScope.label(): String = when (this) {
+    ConfigScope.SYSTEM -> "system"
+    ConfigScope.GLOBAL -> "全局 global"
+    ConfigScope.LOCAL -> "仓库 local"
+    ConfigScope.WORKTREE -> "worktree"
+    ConfigScope.COMMAND -> "command"
+    ConfigScope.UNKNOWN -> "未知"
 }

@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.model.BranchRule
+import com.github.howshine.gitjuggler.model.ConfigScope
 import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.Identity
 import com.github.howshine.gitjuggler.model.ProjectBinding
@@ -177,6 +178,7 @@ private fun StatusCard(
 ) {
     val health = status.health
     val statusColor = health.statusColor()
+    var layersExpanded by remember(status.repoPath) { mutableStateOf(false) }
     val expectedText = when {
         status.ruleBroken -> "规则引用的身份不可用"
         status.expectedIdentity != null -> {
@@ -231,6 +233,35 @@ private fun StatusCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+
+                IdentitySourceRow(status)
+                if (status.unmanagedLocalIdentity) {
+                    Text(
+                        "⚠ 仓库级身份不是 Git Juggler 写入的，切换分支时可能被覆盖。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = RepoHealth.HOOK_MISSING.statusColor()
+                    )
+                }
+                TextButton(
+                    onClick = { layersExpanded = !layersExpanded },
+                    contentPadding = PaddingValues(0.dp)
+                ) {
+                    Text(
+                        if (layersExpanded) "收起配置层级" else "查看配置层级",
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+                if (layersExpanded) {
+                    if (status.identityLayers.isEmpty()) {
+                        Text(
+                            "无法读取配置层级（Git 版本可能过旧）。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        IdentityLayers(status)
                     }
                 }
                 InfoLine("当前分支", status.currentBranch ?: "分离 HEAD")
@@ -469,4 +500,108 @@ private fun GuardMode.label(): String = when (this) {
     GuardMode.BLOCK -> "阻止"
     GuardMode.WARN -> "仅警告"
     GuardMode.OFF -> "关闭"
+}
+
+@Composable
+private fun IdentitySourceRow(status: RepoStatus) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "来源",
+            modifier = Modifier.width(96.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        IdentityScopeBadge(status)
+        val origin = status.identityLayers.lastOrNull { it.email != null }?.origin
+            ?: status.identityLayers.lastOrNull { it.name != null }?.origin
+        if (!origin.isNullOrBlank()) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                origin,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun IdentityScopeBadge(status: RepoStatus) {
+    val scope = status.effectiveScope
+    val managed = status.managedByJuggler
+    val isRepoSpecific = scope == ConfigScope.LOCAL || scope == ConfigScope.WORKTREE
+
+    val label = buildString {
+        append(
+            when {
+                status.mixedIdentityScopes -> "混合层级"
+                scope == null -> "未设置"
+                else -> scope.label()
+            }
+        )
+        if (!status.mixedIdentityScopes && isRepoSpecific) {
+            append(if (managed) " · 托管" else " · 手动")
+        }
+    }
+
+    val container = when {
+        status.mixedIdentityScopes -> MaterialTheme.colorScheme.tertiaryContainer
+        isRepoSpecific -> MaterialTheme.colorScheme.primaryContainer
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    val content = when {
+        status.mixedIdentityScopes -> MaterialTheme.colorScheme.onTertiaryContainer
+        isRepoSpecific -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Surface(color = container, contentColor = content, shape = RoundedCornerShape(6.dp)) {
+        Text(
+            label,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall
+        )
+    }
+}
+
+@Composable
+private fun IdentityLayers(status: RepoStatus) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        status.identityLayers.forEach { layer ->
+            val nameEffective = layer.scope == status.effectiveNameScope
+            val emailEffective = layer.scope == status.effectiveEmailScope
+
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Text(
+                    layer.scope.label(),
+                    modifier = Modifier.width(96.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(layer.name ?: "—", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        layer.email ?: "—",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                val tag = when {
+                    nameEffective && emailEffective -> "生效"
+                    emailEffective -> "邮箱生效"
+                    nameEffective -> "姓名生效"
+                    else -> null
+                }
+                if (tag != null) {
+                    Text(
+                        tag,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+    }
 }

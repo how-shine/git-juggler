@@ -1,8 +1,10 @@
 package com.github.howshine.gitjuggler.ui
 
 import com.github.howshine.gitjuggler.model.BranchRule
+import com.github.howshine.gitjuggler.model.ConfigScope
 import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.Identity
+import com.github.howshine.gitjuggler.model.IdentityLayer
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.util.HookInspection
@@ -31,12 +33,16 @@ class RepoStatusBuilderTest {
         branch: String? = "master",
         name: String? = "Work User",
         email: String? = "work@test",
+        layers: List<IdentityLayer> = emptyList(),
+        managed: Boolean = false,
     ) = RepoSnapshot(
         valid = true,
         currentBranch = branch,
         actualName = name,
         actualEmail = email,
         remoteHost = "github.com",
+        identityLayers = layers,
+        managedByJuggler = managed,
     )
 
     private val installed = HookInspection(
@@ -120,5 +126,74 @@ class RepoStatusBuilderTest {
             installed.copy(prePushInstalled = false),
         )
         assertEquals(RepoHealth.OK, status.health)
+    }
+
+    @Test
+    fun localIdentityIsReportedAndWarnsWhenUnmanaged() {
+        val layers = listOf(
+            IdentityLayer(ConfigScope.GLOBAL, "Global User", "global@test"),
+            IdentityLayer(ConfigScope.LOCAL, "Work User", "work@test"),
+        )
+
+        val status = buildRepoStatus(binding(), listOf(work), snapshot(layers = layers), installed)
+
+        assertEquals(ConfigScope.LOCAL, status.effectiveScope)
+        assertEquals(ConfigScope.LOCAL, status.effectiveEmailScope)
+        assertFalse(status.mixedIdentityScopes)
+        assertTrue(status.unmanagedLocalIdentity)
+    }
+
+    @Test
+    fun managedLocalIdentityDoesNotWarn() {
+        val layers = listOf(IdentityLayer(ConfigScope.LOCAL, "Work User", "work@test"))
+
+        val status = buildRepoStatus(
+            binding(),
+            listOf(work),
+            snapshot(layers = layers, managed = true),
+            installed,
+        )
+
+        assertEquals(ConfigScope.LOCAL, status.effectiveScope)
+        assertFalse(status.unmanagedLocalIdentity)
+    }
+
+    @Test
+    fun mixedScopesUseEmailLevelForBadge() {
+        val layers = listOf(
+            IdentityLayer(ConfigScope.GLOBAL, null, "work@test"),
+            IdentityLayer(ConfigScope.LOCAL, "Work User", null),
+        )
+
+        val status = buildRepoStatus(binding(), listOf(work), snapshot(layers = layers), installed)
+
+        assertTrue(status.mixedIdentityScopes)
+        assertEquals(ConfigScope.GLOBAL, status.effectiveScope)
+        assertEquals(ConfigScope.GLOBAL, status.effectiveEmailScope)
+        assertEquals(ConfigScope.LOCAL, status.effectiveNameScope)
+    }
+
+    @Test
+    fun globalIdentityIsNotTreatedAsUnmanagedLocal() {
+        val layers = listOf(IdentityLayer(ConfigScope.GLOBAL, "Work User", "work@test"))
+
+        val status = buildRepoStatus(binding(), listOf(work), snapshot(layers = layers), installed)
+
+        assertEquals(ConfigScope.GLOBAL, status.effectiveScope)
+        assertFalse(status.unmanagedLocalIdentity)
+    }
+
+    @Test
+    fun localIdentityWithoutRulesDoesNotWarn() {
+        val layers = listOf(IdentityLayer(ConfigScope.LOCAL, "Repo User", "repo@test"))
+
+        val status = buildRepoStatus(
+            binding().copy(branches = emptyList()),
+            listOf(work),
+            snapshot(name = "Repo User", email = "repo@test", layers = layers),
+            installed,
+        )
+
+        assertFalse(status.unmanagedLocalIdentity)
     }
 }

@@ -1,5 +1,7 @@
 package com.github.howshine.gitjuggler.util
 
+import com.github.howshine.gitjuggler.model.ConfigScope
+import com.github.howshine.gitjuggler.model.IdentityLayer
 import java.io.File
 import java.net.URI
 
@@ -47,7 +49,46 @@ actual object GitRepositoryUtils {
             remoteHost = readRemoteHost(repoPath),
             hooksDir = readHooksDir(repoPath),
             gitVersion = readGitVersion(),
+            identityLayers = readIdentityLayers(repoPath),
+            managedByJuggler = getConfig(repoPath, "git-juggler.managed") == "true",
         )
+    }
+
+    /**
+     * 读取 user.name / user.email 在各层级的取值。
+     *
+     * Git 2.26+ 支持 `--show-scope`；老版本回退为逐层查询（拿不到 origin）。
+     */
+    private fun readIdentityLayers(repoPath: String): List<IdentityLayer> {
+        val (nameCode, nameOutput) = runGit(
+            repoPath, "config", "--show-scope", "--show-origin", "--get-all", "user.name"
+        )
+        val (emailCode, emailOutput) = runGit(
+            repoPath, "config", "--show-scope", "--show-origin", "--get-all", "user.email"
+        )
+
+        if (nameCode == 0 || emailCode == 0) {
+            val layers = parseIdentityLayers(nameOutput, emailOutput)
+            if (layers.isNotEmpty()) return layers
+        }
+        return readIdentityLayersFallback(repoPath)
+    }
+
+    private fun readIdentityLayersFallback(repoPath: String): List<IdentityLayer> {
+        val scopes = listOf(
+            ConfigScope.SYSTEM to "--system",
+            ConfigScope.GLOBAL to "--global",
+            ConfigScope.LOCAL to "--local",
+            ConfigScope.WORKTREE to "--worktree",
+        )
+
+        return scopes.mapNotNull { (scope, flag) ->
+            val (nameCode, nameOutput) = runGit(repoPath, "config", flag, "--get", "user.name")
+            val (emailCode, emailOutput) = runGit(repoPath, "config", flag, "--get", "user.email")
+            val name = nameOutput.takeIf { nameCode == 0 && it.isNotEmpty() }
+            val email = emailOutput.takeIf { emailCode == 0 && it.isNotEmpty() }
+            if (name == null && email == null) null else IdentityLayer(scope, name, email)
+        }
     }
 
     private fun readHooksDir(repoPath: String): String? {

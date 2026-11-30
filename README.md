@@ -68,6 +68,8 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 项目列表支持按路径搜索，并可在「添加顺序 / 名称」之间切换；设置里有「立即同步所有项目」；
 状态卡片的「预检推送」不实际 push 就能列出会被守卫拦下的提交（默认同名远端，可切换目标分支；
 结果基于本地远端跟踪引用，建议先 `git fetch`）；
+身份行会显示配置来源（全局 / 仓库 local / worktree），可展开查看各层级；
+仓库级身份如果不是 Git Juggler 写入的，会提示可能被覆盖；
 诊断弹窗会显示 hooks 目录、Git 版本、配置文件和日志路径。
 
 状态灯：

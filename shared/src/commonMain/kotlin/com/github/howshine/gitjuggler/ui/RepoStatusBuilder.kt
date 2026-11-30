@@ -39,6 +39,8 @@ internal fun buildRepoStatus(
         hookVersion = hooks.version,
         hooksDir = snapshot.hooksDir,
         gitVersion = snapshot.gitVersion,
+        identityLayers = snapshot.identityLayers,
+        managedByJuggler = snapshot.managedByJuggler,
         guardMode = binding.guardMode,
         hasRules = binding.branches.isNotEmpty(),
         ruleBroken = ruleBroken,

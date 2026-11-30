@@ -1,6 +1,7 @@
 package com.github.howshine.gitjuggler.util
 
 import com.github.howshine.gitjuggler.model.BranchRule
+import com.github.howshine.gitjuggler.model.ConfigScope
 import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.Identity
 import com.github.howshine.gitjuggler.model.ProjectBinding
@@ -511,6 +512,29 @@ class GitHookUtilsTest {
         } finally {
             repo.deleteRecursively()
             remote.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun snapshotReportsIdentityScopeAndManagedFlag() = runBlocking {
+        val repo = createRepo()
+        try {
+            val before = GitRepositoryUtils.readSnapshot(repo.absolutePath)
+            val localBefore = before.identityLayers.lastOrNull { it.email != null }
+            assertEquals(ConfigScope.LOCAL, localBefore?.scope)
+            assertEquals("Repo User", localBefore?.name)
+            assertEquals("repo@test", localBefore?.email)
+            assertFalse(before.managedByJuggler)
+
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo)).success)
+
+            val after = GitRepositoryUtils.readSnapshot(repo.absolutePath)
+            val localAfter = after.identityLayers.lastOrNull { it.email != null }
+            assertEquals(ConfigScope.LOCAL, localAfter?.scope)
+            assertEquals("Work User", localAfter?.name)
+            assertTrue(after.managedByJuggler)
+        } finally {
+            repo.deleteRecursively()
         }
     }
 }

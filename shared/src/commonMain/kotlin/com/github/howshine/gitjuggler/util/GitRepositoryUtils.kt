@@ -1,5 +1,8 @@
 package com.github.howshine.gitjuggler.util
 
+import com.github.howshine.gitjuggler.model.ConfigScope
+import com.github.howshine.gitjuggler.model.IdentityLayer
+
 /** 一次仓库读取的原始快照，不包含规则判断。 */
 data class RepoSnapshot(
     val valid: Boolean,
@@ -10,8 +13,69 @@ data class RepoSnapshot(
     /** 实际生效的 hooks 目录（会考虑 core.hooksPath）。 */
     val hooksDir: String? = null,
     val gitVersion: String? = null,
+    /** user.name / user.email 在各配置层级的值，按优先级从低到高。 */
+    val identityLayers: List<IdentityLayer> = emptyList(),
+    /** 仓库是否由 Git Juggler 托管（git-juggler.managed=true）。 */
+    val managedByJuggler: Boolean = false,
     val errorMessage: String? = null,
 )
+
+private class MutableIdentityLayer(
+    var name: String? = null,
+    var email: String? = null,
+    var origin: String? = null,
+)
+
+private fun ConfigScope.priority(): Int = when (this) {
+    ConfigScope.SYSTEM -> 0
+    ConfigScope.GLOBAL -> 1
+    ConfigScope.LOCAL -> 2
+    ConfigScope.WORKTREE -> 3
+    ConfigScope.COMMAND -> 4
+    ConfigScope.UNKNOWN -> 5
+}
+
+private fun scopeOf(raw: String): ConfigScope = when (raw.trim().lowercase()) {
+    "system" -> ConfigScope.SYSTEM
+    "global" -> ConfigScope.GLOBAL
+    "local" -> ConfigScope.LOCAL
+    "worktree" -> ConfigScope.WORKTREE
+    "command" -> ConfigScope.COMMAND
+    else -> ConfigScope.UNKNOWN
+}
+
+/**
+ * 解析 `git config --show-scope --show-origin --get-all <key>` 的输出。
+ *
+ * 每行格式为 `scope<TAB>origin<TAB>value`，两个键分别解析后按层级合并。
+ */
+internal fun parseIdentityLayers(nameOutput: String, emailOutput: String): List<IdentityLayer> {
+    val layers = linkedMapOf<ConfigScope, MutableIdentityLayer>()
+
+    fun feed(output: String, isName: Boolean) {
+        output.lineSequence().filter { it.isNotBlank() }.forEach { line ->
+            val parts = line.split('\t', limit = 3)
+            if (parts.size < 3) return@forEach
+
+            val scope = scopeOf(parts[0])
+            val origin = parts[1].removePrefix("file:").trim().takeIf { it.isNotEmpty() }
+            val value = parts[2].trim().takeIf { it.isNotEmpty() }
+
+            val layer = layers.getOrPut(scope) { MutableIdentityLayer() }
+            if (layer.origin == null && origin != null) layer.origin = origin
+            if (value != null) {
+                if (isName) layer.name = value else layer.email = value
+            }
+        }
+    }
+
+    feed(nameOutput, isName = true)
+    feed(emailOutput, isName = false)
+
+    return layers.entries
+        .sortedBy { it.key.priority() }
+        .map { (scope, layer) -> IdentityLayer(scope, layer.name, layer.email, layer.origin) }
+}
 
 /**
  * 仓库查询工具。

@@ -40,6 +40,22 @@ internal fun DiagnosticsDialog(
         )
         appendLine("实际身份: ${status.actualName ?: "?"} <${status.actualEmail ?: "?"}>")
         appendLine("姓名一致: ${status.nameMatches}（仅提醒，守卫以邮箱为准）")
+        appendLine("托管: ${if (status.managedByJuggler) "是" else "否"}")
+        appendLine("身份层级:")
+        if (status.identityLayers.isEmpty()) {
+            appendLine("  (无)")
+        } else {
+            status.identityLayers.forEach { layer ->
+                val tags = buildList {
+                    if (layer.scope == status.effectiveNameScope) add("姓名")
+                    if (layer.scope == status.effectiveEmailScope) add("邮箱")
+                }
+                appendLine(
+                    "  ${layer.scope.label()}  ${layer.name ?: "—"} <${layer.email ?: "—"}>" +
+                        if (tags.isNotEmpty()) " [${tags.joinToString("+")}生效]" else ""
+                )
+            }
+        }
         appendLine("post-checkout: ${if (status.postCheckoutInstalled) "已安装" else "未安装"}")
         appendLine("pre-push: ${if (status.prePushInstalled) "已安装" else "未安装"}（${status.guardMode.name}）")
         appendLine("钩子版本: ${status.hookVersion ?: "无"}（当前 ${HookScripts.VERSION}）")

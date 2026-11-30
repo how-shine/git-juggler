@@ -1,5 +1,8 @@
 package com.github.howshine.gitjuggler.model
 
+import com.github.howshine.gitjuggler.model.ConfigScope
+import com.github.howshine.gitjuggler.model.IdentityLayer
+
 /** 项目在列表里的健康状态，对应绿 / 灰 / 黄 / 红四种灯。 */
 enum class RepoHealth {
     /** 绿：钩子齐全、当前分支有规则、实际身份一致 */
@@ -37,6 +40,9 @@ data class RepoStatus(
     val hookVersion: Int?,
     val hooksDir: String? = null,
     val gitVersion: String? = null,
+    /** user.name / user.email 各层级的值，按优先级从低到高。 */
+    val identityLayers: List<IdentityLayer> = emptyList(),
+    val managedByJuggler: Boolean = false,
     val guardMode: GuardMode,
     val hasRules: Boolean,
     /** 当前分支有规则，但引用的身份不可用（已删除或已禁用）。 */
@@ -57,6 +63,29 @@ data class RepoStatus(
 
     /** 邮箱一致但姓名不同，仅用于界面提醒。 */
     val nameMismatch: Boolean = expectedIdentity != null && emailMatches && !nameMatches
+
+    /** 姓名最终生效的层级。 */
+    val effectiveNameScope: ConfigScope? = identityLayers.lastOrNull { it.name != null }?.scope
+
+    /** 邮箱最终生效的层级（守卫以邮箱为准）。 */
+    val effectiveEmailScope: ConfigScope? = identityLayers.lastOrNull { it.email != null }?.scope
+
+    /** 紧凑展示时使用的层级：优先邮箱。 */
+    val effectiveScope: ConfigScope? = effectiveEmailScope ?: effectiveNameScope
+
+    /** 姓名和邮箱来自不同层级。 */
+    val mixedIdentityScopes: Boolean = effectiveNameScope != null &&
+        effectiveEmailScope != null &&
+        effectiveNameScope != effectiveEmailScope
+
+    /**
+     * 仓库级身份存在，但不是 Git Juggler 写入的。
+     *
+     * 只有项目已经配置规则时才提示：否则 local 配置本来就是用户自己的选择。
+     */
+    val unmanagedLocalIdentity: Boolean = hasRules &&
+        !managedByJuggler &&
+        (effectiveScope == ConfigScope.LOCAL || effectiveScope == ConfigScope.WORKTREE)
 
     val health: RepoHealth = when {
         !valid -> RepoHealth.INVALID
