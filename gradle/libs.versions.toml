@@ -7,7 +7,6 @@ kotlinx-coroutines = "1.11.0"
 material3 = "1.11.0-alpha07"
 kotlinx-serialization-json = "1.11.0"
 material-icons-extended = "1.7.3"
-jvm-jgit = "7.7.1.202607240634-r"
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
@@ -25,8 +24,6 @@ kotlinx-coroutinesSwing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-s
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization-json" }
 material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "material-icons-extended" }
-
-jvm-jgit = { module = "org.eclipse.jgit:org.eclipse.jgit", version.ref = "jvm-jgit" }
 
 [plugins]
 composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }

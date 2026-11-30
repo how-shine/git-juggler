@@ -1,0 +1,105 @@
+package com.github.howshine.gitjuggler.util
+
+import java.io.File
+import java.net.URI
+
+actual object GitRepositoryUtils {
+
+    actual fun getBranches(projectPath: String): Pair<List<String>, String?> {
+        val repoPath = RepoPathUtils.normalize(projectPath)
+        if (!RepoPathUtils.isValidGitRepo(repoPath)) return Pair(emptyList(), null)
+
+        // 当前分支：--show-current 在分离 HEAD 时输出空
+        val (branchCode, branchOutput) = runGit(repoPath, "branch", "--show-current")
+        val currentBranch = branchOutput.takeIf { branchCode == 0 && it.isNotBlank() }
+
+        val (exitCode, output) = runGit(repoPath, "branch", "--format=%(refname:lstrip=2)")
+        val branches = if (exitCode == 0) {
+            output.lines().filter { it.isNotBlank() }.map { it.trim() }
+        } else {
+            emptyList()
+        }
+
+        return Pair(branches, currentBranch)
+    }
+
+    actual fun readSnapshot(projectPath: String): RepoSnapshot {
+        val repoPath = RepoPathUtils.normalize(projectPath)
+        if (!RepoPathUtils.isValidGitRepo(repoPath)) {
+            return RepoSnapshot(
+                valid = false,
+                currentBranch = null,
+                actualName = null,
+                actualEmail = null,
+                remoteHost = null,
+                errorMessage = "路径不存在或不是 Git 仓库",
+            )
+        }
+
+        val (branchCode, branchOutput) = runGit(repoPath, "symbolic-ref", "--short", "HEAD")
+        val currentBranch = branchOutput.takeIf { branchCode == 0 && it.isNotBlank() }
+
+        return RepoSnapshot(
+            valid = true,
+            currentBranch = currentBranch,
+            actualName = getConfig(repoPath, "user.name"),
+            actualEmail = getConfig(repoPath, "user.email"),
+            remoteHost = readRemoteHost(repoPath),
+        )
+    }
+
+    private fun getConfig(repoPath: String, key: String): String? {
+        val (exitCode, output) = runGit(repoPath, "config", "--get", key)
+        return output.takeIf { exitCode == 0 && it.isNotEmpty() }
+    }
+
+    private fun readRemoteHost(repoPath: String): String? {
+        val origin = runGit(repoPath, "config", "--get", "remote.origin.url")
+        val url = if (origin.first == 0 && origin.second.isNotBlank()) {
+            origin.second
+        } else {
+            val firstRemote = runGit(repoPath, "remote").second
+                .lines()
+                .map { it.trim() }
+                .firstOrNull { it.isNotEmpty() && it != "origin" }
+                ?: return null
+            val remoteUrl = runGit(repoPath, "config", "--get", "remote.$firstRemote.url")
+            if (remoteUrl.first != 0) return null
+            remoteUrl.second
+        }
+        return hostFromUrl(url)
+    }
+
+    private fun hostFromUrl(url: String): String? {
+        val value = url.trim()
+        if (value.isEmpty()) return null
+
+        // 本地路径 / 本地文件远端
+        if (value.startsWith("file://") || value.matches(Regex("^[A-Za-z]:[\\\\/].*")) || value.startsWith("\\\\")) {
+            return "本地"
+        }
+
+        return runCatching {
+            when {
+                value.startsWith("http://") || value.startsWith("https://") || value.startsWith("ssh://") ->
+                    URI(value).host
+                value.contains("@") && value.contains(":") ->
+                    value.substringAfter('@').substringBefore(':')
+                !value.contains("://") && !value.contains("@") -> "本地"
+                else -> null
+            }
+        }.getOrNull()?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+    }
+
+    private fun runGit(repoPath: String, vararg args: String): Pair<Int, String> {
+        return try {
+            val process = ProcessBuilder(listOf("git", "-C", repoPath, *args))
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
+            Pair(process.waitFor(), output)
+        } catch (_: Exception) {
+            Pair(-1, "")
+        }
+    }
+}

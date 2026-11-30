@@ -1,10 +1,20 @@
-"""Generate Git Juggler app icons from the source PNG.
+"""Generate Git Juggler app icons from the SVG source.
 
 Usage:
-    python tools/generate_icons.py <source.png>
+    python tools/generate_icons.py [source.svg]
+
+Default source: desktopApp/icons/app_icon_source.svg
+
+The SVG is first rasterized to desktopApp/icons/app_icon_source.png, using the
+first available rasterizer:
+    1. cairosvg (Python package)
+    2. rsvg-convert
+    3. inkscape
+    4. ImageMagick (magick / convert)
+    5. headless Chrome / Edge / Chromium
 
 Outputs:
-    desktopApp/icons/app_icon_source.png   (copied source)
+    desktopApp/icons/app_icon_source.png   (rasterized source, transparent)
     desktopApp/icons/app_icon_1024.png     (master, transparent)
     desktopApp/icons/app_icon.png          (512, Linux)
     desktopApp/icons/app_icon.ico          (Windows)
@@ -16,9 +26,12 @@ Outputs:
 from __future__ import annotations
 
 import io
+import os
 import shutil
 import struct
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -28,10 +41,155 @@ ICON_DIR = REPO / "desktopApp" / "icons"
 RES_DIR = REPO / "desktopApp" / "src" / "main" / "resources"
 PREVIEW = REPO / "build" / "icon-preview.png"
 
+DEFAULT_SOURCE = ICON_DIR / "app_icon_source.svg"
+SOURCE_PNG = ICON_DIR / "app_icon_source.png"
+
 CANVAS = 1024
+RASTER_SIZE = 1024
 LOGO_HEIGHT = 0.91    # 透明背景，留出适度呼吸边距
 ALPHA_CUTOFF = 32
 
+
+# ----------------------------------------------------------------------
+# SVG 光栅化
+# ----------------------------------------------------------------------
+
+def _run(command: list[str]) -> None:
+    subprocess.run(command, check=True, capture_output=True)
+
+
+def _chrome_candidates() -> list[str]:
+    candidates: list[str] = []
+
+    env = os.environ.get("GJ_CHROME")
+    if env:
+        candidates.append(env)
+
+    if sys.platform.startswith("win"):
+        local = os.environ.get("LOCALAPPDATA", "")
+        candidates += [
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+            os.path.join(local, r"Google\Chrome\Application\chrome.exe"),
+            os.path.join(local, r"Microsoft\Edge\Application\msedge.exe"),
+        ]
+    elif sys.platform == "darwin":
+        candidates += [
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+            "/Applications/Chromium.app/Contents/MacOS/Chromium",
+        ]
+    else:
+        candidates += ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge"]
+
+    return [c for c in candidates if c and (os.path.isabs(c) is False or os.path.exists(c))]
+
+
+def _rasterize_with_browser(svg: Path, out: Path) -> bool:
+    """用无头浏览器把 SVG 渲染成指定尺寸的透明 PNG。"""
+    for browser in _chrome_candidates():
+        html = svg.parent / ".icon-render.html"
+        profile = Path(tempfile.mkdtemp(prefix="gj-icon-"))
+        try:
+            html.write_text(
+                "<!doctype html><meta charset=\"utf-8\">"
+                "<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}"
+                f"img{{display:block;width:{RASTER_SIZE}px;height:{RASTER_SIZE}px}}</style>"
+                f"<img src=\"{svg.name}\" alt=\"\">",
+                encoding="utf-8",
+            )
+            _run([
+                browser,
+                "--headless=new",
+                "--disable-gpu",
+                "--hide-scrollbars",
+                "--no-first-run",
+                "--no-default-browser-check",
+                f"--user-data-dir={profile}",
+                "--force-device-scale-factor=1",
+                "--default-background-color=00000000",
+                f"--window-size={RASTER_SIZE},{RASTER_SIZE}",
+                f"--screenshot={out}",
+                html.resolve().as_uri(),
+            ])
+        except Exception:
+            continue
+        finally:
+            html.unlink(missing_ok=True)
+            shutil.rmtree(profile, ignore_errors=True)
+
+        if out.is_file():
+            return True
+    return False
+
+
+def rasterize_svg(svg: Path, out: Path) -> str:
+    """把 SVG 渲染为 PNG，返回使用的渲染器名称。"""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.unlink(missing_ok=True)
+
+    # 1. cairosvg（纯 Python 调用，质量最好）
+    try:
+        import cairosvg  # type: ignore
+
+        cairosvg.svg2png(
+            url=str(svg),
+            write_to=str(out),
+            output_width=RASTER_SIZE,
+            output_height=RASTER_SIZE,
+        )
+        if out.is_file():
+            return "cairosvg"
+    except Exception:
+        pass
+
+    # 2. rsvg-convert
+    try:
+        _run(["rsvg-convert", "-w", str(RASTER_SIZE), "-h", str(RASTER_SIZE), "-o", str(out), str(svg)])
+        if out.is_file():
+            return "rsvg-convert"
+    except Exception:
+        pass
+
+    # 3. inkscape（新版本 --export-filename，旧版本 --export-png）
+    for args in (
+        ["inkscape", str(svg), "--export-type=png", f"--export-filename={out}",
+         f"--export-width={RASTER_SIZE}", f"--export-height={RASTER_SIZE}"],
+        ["inkscape", str(svg), f"--export-png={out}",
+         f"--export-width={RASTER_SIZE}", f"--export-height={RASTER_SIZE}"],
+    ):
+        try:
+            _run(args)
+            if out.is_file():
+                return "inkscape"
+        except Exception:
+            pass
+
+    # 4. ImageMagick（7 用 magick，6 用 convert）
+    for command in ("magick", "convert"):
+        try:
+            _run([command, "-background", "none", str(svg),
+                  "-resize", f"{RASTER_SIZE}x{RASTER_SIZE}", str(out)])
+            if out.is_file():
+                return command
+        except Exception:
+            pass
+
+    # 5. 无头浏览器
+    if _rasterize_with_browser(svg, out):
+        return "headless browser"
+
+    raise SystemExit(
+        "无法渲染 SVG：请安装 cairosvg（pip install cairosvg）、rsvg-convert、Inkscape，"
+        "或本机的 Chrome / Edge。"
+    )
+
+
+# ----------------------------------------------------------------------
+# 图标生成
+# ----------------------------------------------------------------------
 
 def load_logo(path: Path) -> Image.Image:
     image = Image.open(path).convert("RGBA")
@@ -104,24 +262,28 @@ def make_preview(master: Image.Image, path: Path) -> None:
             icon = master.resize((size, size), Image.LANCZOS)
             y = top + 40 + (256 - size) // 2
             image.paste(icon, (x, y), icon)
-            draw.text((x, top + 310), f"{size}px", fill=text_color, font=font)
+            draw.text((x, top + 310), f"{size}px", font=font, fill=text_color)
             x += size + 55
     path.parent.mkdir(parents=True, exist_ok=True)
     image.save(path)
 
 
 def main() -> None:
-    if len(sys.argv) < 2:
-        raise SystemExit("usage: python tools/generate_icons.py <source.png>")
+    source = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_SOURCE
+    if not source.is_file():
+        raise SystemExit(f"source not found: {source}")
 
-    source = Path(sys.argv[1])
     ICON_DIR.mkdir(parents=True, exist_ok=True)
     RES_DIR.mkdir(parents=True, exist_ok=True)
 
-    shutil_source = ICON_DIR / "app_icon_source.png"
-    if source.resolve() != shutil_source.resolve():
-        shutil.copyfile(source, shutil_source)
-    logo = load_logo(shutil_source)
+    if source.suffix.lower() == ".svg":
+        renderer = rasterize_svg(source, SOURCE_PNG)
+        print("rasterized with:", renderer)
+    else:
+        if source.resolve() != SOURCE_PNG.resolve():
+            shutil.copyfile(source, SOURCE_PNG)
+
+    logo = load_logo(SOURCE_PNG)
     master = make_master(logo)
 
     master.save(ICON_DIR / "app_icon_1024.png", optimize=True)
@@ -136,6 +298,7 @@ def main() -> None:
     make_preview(master, PREVIEW)
 
     print("logo source size:", logo.size)
+    print("wrote:", ICON_DIR / "app_icon_source.png")
     print("wrote:", ICON_DIR / "app_icon_1024.png")
     print("wrote:", ICON_DIR / "app_icon.png")
     print("wrote:", ICON_DIR / "app_icon.ico")

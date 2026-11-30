@@ -41,9 +41,4 @@ actual object DotGitJugglerDirectoryUtils {
     actual fun getSettingsPath(): String {
         return settingsJsonPath.toString()
     }
-
-
-}
-
-fun main() {
 }

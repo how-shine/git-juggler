@@ -1,0 +1,41 @@
+package com.github.howshine.gitjuggler.ui
+
+import com.github.howshine.gitjuggler.model.GuardMode
+import com.github.howshine.gitjuggler.model.Identity
+import com.github.howshine.gitjuggler.model.ProjectBinding
+import com.github.howshine.gitjuggler.model.RepoStatus
+import com.github.howshine.gitjuggler.util.GitHookUtils
+import com.github.howshine.gitjuggler.util.HookInspection
+import com.github.howshine.gitjuggler.util.HookScripts
+import com.github.howshine.gitjuggler.util.RepoSnapshot
+import com.github.howshine.gitjuggler.util.RuleResolver
+
+internal fun buildRepoStatus(
+    binding: ProjectBinding,
+    identities: List<Identity>,
+    snapshot: RepoSnapshot,
+    hooks: HookInspection,
+): RepoStatus {
+    val expected = RuleResolver.resolve(binding, identities, snapshot.currentBranch)
+    val guardEnabled = binding.guardMode != GuardMode.OFF
+    val hooksOk = hooks.postCheckoutInstalled &&
+        hooks.version == HookScripts.VERSION &&
+        (!guardEnabled || hooks.prePushInstalled)
+
+    return RepoStatus(
+        repoPath = binding.repoPath,
+        valid = snapshot.valid,
+        currentBranch = snapshot.currentBranch,
+        remoteHost = snapshot.remoteHost,
+        expectedIdentity = expected,
+        actualName = snapshot.actualName,
+        actualEmail = snapshot.actualEmail,
+        postCheckoutInstalled = hooks.postCheckoutInstalled,
+        prePushInstalled = hooks.prePushInstalled,
+        hookVersion = hooks.version,
+        guardMode = binding.guardMode,
+        hasRules = binding.branches.isNotEmpty(),
+        hooksOk = hooksOk,
+        errorMessage = snapshot.errorMessage,
+    )
+}

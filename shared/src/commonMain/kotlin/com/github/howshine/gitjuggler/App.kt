@@ -15,9 +15,12 @@ import com.github.howshine.gitjuggler.model.Settings
 import com.github.howshine.gitjuggler.ui.MainScreen
 import com.github.howshine.gitjuggler.ui.theme.GitJugglerTheme
 import com.github.howshine.gitjuggler.util.DotGitJugglerDirectoryUtils
+import com.github.howshine.gitjuggler.util.GitHookUtils
 import com.github.howshine.gitjuggler.util.LocalSettings
 import com.github.howshine.gitjuggler.util.SettingsContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 应用根 Composable
@@ -40,7 +43,17 @@ fun App() {
     // 加载配置（仅在首次组合时执行一次）
     LaunchedEffect(Unit) {
         try {
-            settings = DotGitJugglerDirectoryUtils.loadSettings()
+            val loaded = DotGitJugglerDirectoryUtils.loadSettings()
+            settings = loaded
+
+            // 启动即收敛：把每个已配置规则的项目的钩子和身份同步到设置里的期望状态
+            if (loaded.preferences.syncOnLaunch) {
+                withContext(Dispatchers.IO) {
+                    loaded.projectBindings
+                        .filter { it.branches.isNotEmpty() }
+                        .forEach { binding -> GitHookUtils.installHook(binding.repoPath, loaded) }
+                }
+            }
         } catch (e: Exception) {
             e.printStackTrace()
             loadError = e.message ?: "加载配置失败"

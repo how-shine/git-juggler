@@ -1,7 +1,8 @@
 package com.github.howshine.gitjuggler.util
 
-import com.github.howshine.gitjuggler.model.BranchRule
+import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.Identity
+import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -11,194 +12,346 @@ import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermission
 import java.time.LocalDateTime
 
+/**
+ * Git Juggler 的钩子安装器。
+ *
+ * 安装两个钩子：
+ * 1. `post-checkout`：切分支时写入该分支的身份（身份的可靠生效点）；
+ * 2. `pre-push`：推送前校验本次提交的身份（守卫，默认 BLOCK）。
+ *
+ * 为什么没有 pre-commit：git 在进程启动时就会读取 `user.name` / `user.email`，
+ * 在 `pre-commit` / `pre-merge-commit` 里再改配置只能影响**下一次**提交，无法修正当次提交
+ *（用 Git 2.51 实测确认）。
+ *
+ * 安装目录取自 `git rev-parse --git-path hooks`，兼容 worktree 与 core.hooksPath。
+ *
+ * 安全约定：
+ * - 只修改带 [HookScripts.MARKER] 标记的钩子文件；
+ * - 用户已有的同名钩子会先备份为 `*.git-juggler-backup`，由托管钩子链式调用；
+ * - 卸载时恢复备份，并还原安装前的仓库级身份。
+ */
 actual object GitHookUtils {
 
-    actual suspend fun installHook(repoPath: String, settings: Settings): Boolean = withContext(Dispatchers.IO) {
-        // 展开 ~ 为用户主目录
-        val resolvedPath = if (repoPath.startsWith("~")) {
-            System.getProperty("user.home") + repoPath.substring(1)
-        } else {
-            repoPath
-        }
+    private const val MANAGED_KEY = "git-juggler.managed"
+    private const val ORIGINAL_NAME_KEY = "git-juggler.original.userName"
+    private const val ORIGINAL_EMAIL_KEY = "git-juggler.original.userEmail"
 
-        val gitDir = File(resolvedPath, ".git")
-        if (!gitDir.exists() || !gitDir.isDirectory) {
+    private const val CONFIG_SCOPE_LOCAL = "--local"
+    private const val CONFIG_SCOPE_WORKTREE = "--worktree"
+
+    private const val POST_CHECKOUT = "post-checkout"
+    private const val PRE_PUSH = "pre-push"
+
+    private val HOOK_VERSION_REGEX = Regex("""git-juggler:managed v(\d+)""")
+
+    actual suspend fun installHook(repoPath: String, settings: Settings): Boolean = withContext(Dispatchers.IO) {
+        val resolvedPath = RepoPathUtils.normalize(repoPath)
+        if (!RepoPathUtils.isValidGitRepo(resolvedPath)) {
             println("[GitHook] Error: [$resolvedPath] is not a valid Git repository.")
             return@withContext false
         }
 
-        val hooksDir = File(gitDir, "hooks")
-        if (!hooksDir.exists()) {
-            hooksDir.mkdirs()
+        val binding = settings.projectBindings.find { RepoPathUtils.matches(it.repoPath, resolvedPath) }
+        if (binding == null) {
+            println("[GitHook] Error: project [$resolvedPath] is not bound to Git Juggler.")
+            return@withContext false
+        }
+        if (binding.branches.isEmpty()) {
+            println("[GitHook] Error: project [$resolvedPath] has no branch rules.")
+            return@withContext false
         }
 
-        // 获取该仓库适用的分支规则
-        val projectBinding = settings.projectBindings.find { it.repoPath == resolvedPath }
-        val applicableRules = projectBinding?.branches ?: emptyList()
+        val hooksDir = resolveHooksDir(resolvedPath)
+        if (!hooksDir.exists() && !hooksDir.mkdirs()) {
+            println("[GitHook] Error: cannot create hooks directory [${hooksDir.absolutePath}].")
+            return@withContext false
+        }
 
-        // 生成 pre-commit 和 post-checkout 钩子
-        val preCommitScript = generatePreCommitScript(applicableRules, settings.identities)
-        val postCheckoutScript = generatePostCheckoutScript(applicableRules, settings.identities)
+        // 判断当前是否已经由 Git Juggler 托管：避免把上一次写入的身份误记成“用户原有身份”
+        val alreadyManaged = getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, MANAGED_KEY) == "true"
+        val hasManagedHook = listOf(POST_CHECKOUT, PRE_PUSH).any { isManagedHook(File(hooksDir, it)) }
 
-        // 写入两个钩子文件（强制使用 LF 换行符）
-        val preCommitFile = File(hooksDir, "pre-commit")
-        preCommitFile.writeText(preCommitScript.replace("\r\n", "\n"), StandardCharsets.UTF_8)
-        val postCheckoutFile = File(hooksDir, "post-checkout")
-        postCheckoutFile.writeText(postCheckoutScript.replace("\r\n", "\n"), StandardCharsets.UTF_8)
+        val guardEnabled = binding.guardMode != GuardMode.OFF
+        val managedHooks = if (guardEnabled) listOf(POST_CHECKOUT, PRE_PUSH) else listOf(POST_CHECKOUT)
 
-        // 设置可执行权限（Unix/Linux/macOS）
-        try {
-            listOf(preCommitFile, postCheckoutFile).forEach { file ->
-                val path = file.toPath()
-                val permissions = Files.getPosixFilePermissions(path)
-                permissions.add(PosixFilePermission.OWNER_EXECUTE)
-                permissions.add(PosixFilePermission.GROUP_EXECUTE)
-                permissions.add(PosixFilePermission.OTHERS_EXECUTE)
-                Files.setPosixFilePermissions(path, permissions)
+        managedHooks.forEach { name -> backupExistingHook(hooksDir, name) }
+        // 守卫关闭时，把之前装过的 pre-push 撤掉（并恢复用户备份）
+        if (!guardEnabled) {
+            removeManagedHook(hooksDir, PRE_PUSH)
+        }
+
+        val generatedAt = LocalDateTime.now().toString()
+        managedHooks.forEach { name ->
+            val script = if (name == PRE_PUSH) {
+                HookScripts.prePushHook(binding.branches, settings.identities, generatedAt, binding.guardMode)
+            } else {
+                HookScripts.identityHook(name, binding.branches, settings.identities, generatedAt)
             }
-        } catch (_: Exception) {
-            // Windows 不支持 POSIX 权限，忽略
-            println("[GitHook] Warning: Executable permissions not set (ignored on Windows).")
+            writeHook(File(hooksDir, name), script)
         }
 
-        println("[GitHook] The hook has been installed to the following locations: [${preCommitFile.absolutePath}] and [${postCheckoutFile.absolutePath}].")
-        return@withContext true
-    }
-
-    /**
-     * 生成 pre-commit 钩子脚本（使用 git config --local 设置身份，立即生效）
-     */
-    private fun generatePreCommitScript(rules: List<BranchRule>, identities: List<Identity>): String {
-        val ruleLines = rules.mapIndexed { index, rule ->
-            val identity = identities.find { it.id == rule.identityId }
-            if (identity == null || !identity.enable) return@mapIndexed null
-            val userName = identity.userName
-            val userEmail = identity.userEmail
-            $$"""
-# Rule $${index + 1}: $${rule.branchName} -> $$userName <$$userEmail>
-if [ "$branch" = "$${rule.branchName}" ]; then
-    git config --local user.name "$$userName"
-    git config --local user.email "$$userEmail"
-    echo "Git Juggler: 切换到身份 '$$userName <$$userEmail>'"
-    exit 0
-fi
-""".trimIndent()
-        }.filterNotNull()
-
-        val ruleBlock = if (ruleLines.isEmpty()) {
-            """
-# 没有匹配的分支规则
-echo "Git Juggler: 未配置分支规则，使用默认身份"
-""".trimIndent()
-        } else {
-            ruleLines.joinToString("\n\n")
+        if (!alreadyManaged && !hasManagedHook) {
+            recordOriginalIdentity(resolvedPath)
         }
+        setConfig(resolvedPath, CONFIG_SCOPE_LOCAL, MANAGED_KEY, "true")
+        enableWorktreeConfigIfNeeded(resolvedPath)
 
-        return $$"""
-#!/bin/sh
-# Git Juggler 自动生成的 pre-commit 钩子
-# 根据分支自动切换提交人身份
-# 生成时间: $${LocalDateTime.now()}
+        // 规则刚改完时立即生效，不必等到下一次 checkout / commit
+        applyCurrentIdentity(resolvedPath, binding, settings.identities)
 
-# 获取当前分支名
-branch=$(git symbolic-ref --short HEAD 2>/dev/null)
-if [ -z "$branch" ]; then
-    echo "Git Juggler: 当前不在分支上，跳过身份切换"
-    exit 0
-fi
-
-echo "Git Juggler: 当前分支: $branch"
-
-$$ruleBlock
-
-# 未匹配任何规则，清除本地配置以使用全局身份
-git config --local --unset user.name 2>/dev/null
-git config --local --unset user.email 2>/dev/null
-echo "Git Juggler: 未匹配到规则，恢复全局身份"
-exit 0
-""".trimIndent()
-    }
-
-    /**
-     * 生成 post-checkout 钩子脚本（切换分支时立即调整身份）
-     */
-    private fun generatePostCheckoutScript(rules: List<BranchRule>, identities: List<Identity>): String {
-        val ruleLines = rules.mapIndexed { index, rule ->
-            val identity = identities.find { it.id == rule.identityId }
-            if (identity == null || !identity.enable) return@mapIndexed null
-            val userName = identity.userName
-            val userEmail = identity.userEmail
-            $$"""
-# Rule $${index + 1}: $${rule.branchName} -> $$userName <$$userEmail>
-if [ "$new_branch" = "$${rule.branchName}" ]; then
-    git config --local user.name "$$userName"
-    git config --local user.email "$$userEmail"
-    echo "Git Juggler: 切换到身份 '$$userName <$$userEmail>'"
-    exit 0
-fi
-""".trimIndent()
-        }.filterNotNull()
-
-        val ruleBlock = if (ruleLines.isEmpty()) {
-            """
-# 没有匹配的分支规则
-echo "Git Juggler: 未配置分支规则，使用默认身份"
-""".trimIndent()
-        } else {
-            ruleLines.joinToString("\n\n")
-        }
-
-        return $$"""
-#!/bin/sh
-# Git Juggler 自动生成的 post-checkout 钩子
-# 在切换分支后立即设置提交人身份
-# 生成时间: $${LocalDateTime.now()}
-
-# 获取新切换到的分支名
-new_branch=$(git symbolic-ref --short HEAD 2>/dev/null)
-if [ -z "$new_branch" ]; then
-    echo "Git Juggler: 当前不在分支上，跳过身份切换"
-    exit 0
-fi
-
-echo "Git Juggler: 切换到分支: $new_branch"
-
-$$ruleBlock
-
-# 未匹配任何规则，清除本地配置以使用全局身份
-git config --local --unset user.name 2>/dev/null
-git config --local --unset user.email 2>/dev/null
-echo "Git Juggler: 未匹配到规则，恢复全局身份"
-exit 0
-""".trimIndent()
+        println("[GitHook] Installed hooks into [${hooksDir.absolutePath}] for [$resolvedPath].")
+        true
     }
 
     actual suspend fun isHookInstalled(repoPath: String): Boolean = withContext(Dispatchers.IO) {
-        val resolvedPath = if (repoPath.startsWith("~")) {
-            System.getProperty("user.home") + repoPath.substring(1)
-        } else {
-            repoPath
+        val resolvedPath = RepoPathUtils.normalize(repoPath)
+        if (!RepoPathUtils.isValidGitRepo(resolvedPath)) return@withContext false
+        isManagedHook(File(resolveHooksDir(resolvedPath), POST_CHECKOUT))
+    }
+
+    actual suspend fun inspectHooks(repoPath: String): HookInspection = withContext(Dispatchers.IO) {
+        val resolvedPath = RepoPathUtils.normalize(repoPath)
+        if (!RepoPathUtils.isValidGitRepo(resolvedPath)) {
+            return@withContext HookInspection(false, false, null)
         }
-        val preCommitFile = File(resolvedPath, ".git/hooks/pre-commit")
-        if (!preCommitFile.exists()) return@withContext false
-        return@withContext preCommitFile.readText().contains("Git Juggler")
+
+        val hooksDir = resolveHooksDir(resolvedPath)
+        val postCheckout = File(hooksDir, POST_CHECKOUT)
+        val prePush = File(hooksDir, PRE_PUSH)
+        HookInspection(
+            postCheckoutInstalled = isManagedHook(postCheckout),
+            prePushInstalled = isManagedHook(prePush),
+            version = readHookVersion(postCheckout) ?: readHookVersion(prePush),
+        )
     }
 
     actual suspend fun uninstallHook(repoPath: String): Boolean = withContext(Dispatchers.IO) {
-        val resolvedPath = if (repoPath.startsWith("~")) {
-            System.getProperty("user.home") + repoPath.substring(1)
-        } else {
-            repoPath
+        val resolvedPath = RepoPathUtils.normalize(repoPath)
+        if (!RepoPathUtils.isValidGitRepo(resolvedPath)) return@withContext false
+
+        val hooksDir = resolveHooksDir(resolvedPath)
+        var changed = false
+
+        listOf(POST_CHECKOUT, PRE_PUSH).forEach { name ->
+            if (removeManagedHook(hooksDir, name)) changed = true
         }
-        val preCommitFile = File(resolvedPath, ".git/hooks/pre-commit")
-        val postCheckoutFile = File(resolvedPath, ".git/hooks/post-checkout")
-        var deleted = false
-        if (preCommitFile.exists()) {
-            deleted = preCommitFile.delete()
+
+        val managed = getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, MANAGED_KEY) == "true"
+        val recordedOriginal = getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, ORIGINAL_NAME_KEY) != null ||
+            getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, ORIGINAL_EMAIL_KEY) != null
+
+        if (managed || recordedOriginal) {
+            if (configScope(resolvedPath) == CONFIG_SCOPE_WORKTREE) {
+                // 清掉 worktree 级残留，否则它会继续覆盖 local 配置
+                unsetConfig(resolvedPath, CONFIG_SCOPE_WORKTREE, "user.name")
+                unsetConfig(resolvedPath, CONFIG_SCOPE_WORKTREE, "user.email")
+            }
+            restoreOriginalIdentity(resolvedPath, CONFIG_SCOPE_LOCAL)
+            listOf(MANAGED_KEY, ORIGINAL_NAME_KEY, ORIGINAL_EMAIL_KEY).forEach { key ->
+                unsetConfig(resolvedPath, CONFIG_SCOPE_LOCAL, key)
+            }
+            changed = true
         }
-        if (postCheckoutFile.exists()) {
-            postCheckoutFile.delete()
-        }
-        return@withContext deleted
+
+        println("[GitHook] Removed Git Juggler hooks from [${hooksDir.absolutePath}].")
+        changed
     }
+
+    // ------------------------------------------------------------------
+    // 身份解析与应用
+    // ------------------------------------------------------------------
+
+    private fun applyCurrentIdentity(
+        repoPath: String,
+        binding: ProjectBinding,
+        identities: List<Identity>,
+    ) {
+        val branch = runGit(repoPath, "symbolic-ref", "--short", "HEAD")
+            .takeIf { it.exitCode == 0 }
+            ?.output
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: return
+
+        val identity = RuleResolver.resolve(binding, identities, branch)
+
+        val scope = configScope(repoPath)
+        if (identity != null) {
+            setConfig(repoPath, scope, "user.name", identity.userName)
+            setConfig(repoPath, scope, "user.email", identity.userEmail)
+        } else {
+            restoreOriginalIdentity(repoPath, scope)
+        }
+    }
+
+    private fun recordOriginalIdentity(repoPath: String) {
+        getConfig(repoPath, CONFIG_SCOPE_LOCAL, "user.name")?.let {
+            setConfig(repoPath, CONFIG_SCOPE_LOCAL, ORIGINAL_NAME_KEY, it)
+        }
+        getConfig(repoPath, CONFIG_SCOPE_LOCAL, "user.email")?.let {
+            setConfig(repoPath, CONFIG_SCOPE_LOCAL, ORIGINAL_EMAIL_KEY, it)
+        }
+    }
+
+    private fun restoreOriginalIdentity(repoPath: String, scope: String) {
+        val originalName = getConfig(repoPath, CONFIG_SCOPE_LOCAL, ORIGINAL_NAME_KEY)
+        val originalEmail = getConfig(repoPath, CONFIG_SCOPE_LOCAL, ORIGINAL_EMAIL_KEY)
+
+        if (originalName != null) {
+            setConfig(repoPath, scope, "user.name", originalName)
+        } else {
+            unsetConfig(repoPath, scope, "user.name")
+        }
+        if (originalEmail != null) {
+            setConfig(repoPath, scope, "user.email", originalEmail)
+        } else {
+            unsetConfig(repoPath, scope, "user.email")
+        }
+    }
+
+    /**
+     * 同一仓库存在多个 worktree 时，local 配置会被共享，必须启用 worktree 级配置，
+     * 钩子才会写入 `config.worktree` 而不是共享的 `config`。
+     */
+    private fun enableWorktreeConfigIfNeeded(repoPath: String) {
+        val list = runGit(repoPath, "worktree", "list", "--porcelain")
+        if (list.exitCode != 0) return
+
+        val worktreeCount = list.output.lineSequence().count { it.startsWith("worktree ") }
+        if (worktreeCount > 1 && getConfig(repoPath, CONFIG_SCOPE_LOCAL, "extensions.worktreeConfig") != "true") {
+            setConfig(repoPath, CONFIG_SCOPE_LOCAL, "extensions.worktreeConfig", "true")
+            println("[GitHook] Enabled extensions.worktreeConfig for multi-worktree repository.")
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 钩子文件
+    // ------------------------------------------------------------------
+
+    private fun resolveHooksDir(repoPath: String): File {
+        val absolute = runGit(repoPath, "rev-parse", "--path-format=absolute", "--git-path", "hooks")
+        if (absolute.exitCode == 0 && absolute.output.isNotBlank()) {
+            val dir = File(absolute.output)
+            if (dir.isAbsolute) return dir
+        }
+
+        val relative = runGit(repoPath, "rev-parse", "--git-path", "hooks")
+        if (relative.exitCode == 0 && relative.output.isNotBlank()) {
+            val dir = File(relative.output)
+            return if (dir.isAbsolute) dir else File(repoPath, relative.output)
+        }
+
+        return File(repoPath, ".git").let { dotGit ->
+            if (dotGit.isDirectory) File(dotGit, "hooks") else File(repoPath, "hooks")
+        }
+    }
+
+    private fun backupExistingHook(hooksDir: File, name: String) {
+        val target = File(hooksDir, name)
+        if (!target.isFile || isManagedHook(target)) return
+
+        val backup = File(hooksDir, name + HookScripts.BACKUP_SUFFIX)
+        runCatching {
+            if (backup.exists()) backup.delete()
+            if (!target.renameTo(backup)) {
+                target.copyTo(backup, overwrite = true)
+                target.delete()
+            }
+            makeExecutable(backup)
+            println("[GitHook] Backed up existing hook [$name] to [${backup.name}].")
+        }.onFailure {
+            println("[GitHook] Warning: failed to back up hook [$name]: ${it.message}")
+        }
+    }
+
+    private fun writeHook(file: File, script: String) {
+        file.writeText(script.replace("\r\n", "\n"), StandardCharsets.UTF_8)
+        makeExecutable(file)
+    }
+
+    /**
+     * 删除 Git Juggler 托管的钩子，并恢复安装前的用户钩子备份。
+     *
+     * @return 是否发生了改动
+     */
+    private fun removeManagedHook(hooksDir: File, name: String): Boolean {
+        val target = File(hooksDir, name)
+        var changed = false
+
+        if (isManagedHook(target) && target.delete()) {
+            changed = true
+        }
+
+        val backup = File(hooksDir, name + HookScripts.BACKUP_SUFFIX)
+        if (backup.isFile && !target.exists() && backup.renameTo(target)) {
+            makeExecutable(target)
+            changed = true
+        }
+
+        return changed
+    }
+
+    private fun isManagedHook(file: File): Boolean {
+        if (!file.isFile) return false
+        val text = runCatching { file.readText(StandardCharsets.UTF_8) }.getOrNull() ?: return false
+        return text.contains(HookScripts.MARKER)
+    }
+
+    private fun readHookVersion(file: File): Int? {
+        if (!file.isFile) return null
+        val text = runCatching { file.readText(StandardCharsets.UTF_8) }.getOrNull() ?: return null
+        return HOOK_VERSION_REGEX.find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
+    }
+
+    private fun makeExecutable(file: File) {
+        try {
+            val path = file.toPath()
+            val permissions = Files.getPosixFilePermissions(path)
+            permissions.add(PosixFilePermission.OWNER_EXECUTE)
+            permissions.add(PosixFilePermission.GROUP_EXECUTE)
+            permissions.add(PosixFilePermission.OTHERS_EXECUTE)
+            Files.setPosixFilePermissions(path, permissions)
+        } catch (_: Exception) {
+            // Windows 不支持 POSIX 权限，忽略
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // git 命令与配置
+    // ------------------------------------------------------------------
+
+    private fun configScope(repoPath: String): String =
+        if (getConfig(repoPath, CONFIG_SCOPE_LOCAL, "extensions.worktreeConfig") == "true") {
+            CONFIG_SCOPE_WORKTREE
+        } else {
+            CONFIG_SCOPE_LOCAL
+        }
+
+    private fun getConfig(repoPath: String, scope: String, key: String): String? {
+        val result = runGit(repoPath, "config", scope, "--get", key)
+        return result.output.takeIf { result.exitCode == 0 && it.isNotEmpty() }
+    }
+
+    private fun setConfig(repoPath: String, scope: String, key: String, value: String) {
+        runGit(repoPath, "config", scope, key, value)
+    }
+
+    private fun unsetConfig(repoPath: String, scope: String, key: String) {
+        runGit(repoPath, "config", scope, "--unset-all", key)
+    }
+
+    private fun runGit(repoPath: String, vararg args: String): GitResult {
+        return try {
+            val process = ProcessBuilder(listOf("git", "-C", repoPath, *args))
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
+            // 先读完 stdout 再 waitFor，避免缓冲区写满导致死锁
+            val output = process.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }.trim()
+            GitResult(process.waitFor(), output)
+        } catch (exception: Exception) {
+            GitResult(-1, "")
+        }
+    }
+
+    private data class GitResult(val exitCode: Int, val output: String)
 }
