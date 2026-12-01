@@ -10,6 +10,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
+import com.github.howshine.gitjuggler.i18n.LocalStrings
+import com.github.howshine.gitjuggler.i18n.Strings
 import com.github.howshine.gitjuggler.model.BranchRule
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.RepoStatus
@@ -19,6 +21,7 @@ import com.github.howshine.gitjuggler.util.DesktopUtils
 import com.github.howshine.gitjuggler.util.DotGitJugglerDirectoryUtils
 import com.github.howshine.gitjuggler.util.GitHookUtils
 import com.github.howshine.gitjuggler.util.GitRepositoryUtils
+import com.github.howshine.gitjuggler.util.HookResult
 import com.github.howshine.gitjuggler.util.IdGeneratorUtils
 import com.github.howshine.gitjuggler.util.LocalSettings
 import com.github.howshine.gitjuggler.util.RepoPathUtils
@@ -37,17 +40,21 @@ private data class RuleRequest(
     val rule: BranchRule?,
 )
 
+private fun Strings.hookMessage(result: HookResult): String =
+    result.error?.let { hookError(it) } ?: common.notSet
+
 /**
  * 单窗口主界面：左边项目列表，右边项目详情。
  *
  * 所有会失败的操作（保存配置、装/卸钩子、刷新状态）都通过 Snackbar 提示，
- * 同时写入 [AppLog]，避免打包后“点了没反应”。
+ * 同时写入 AppLog，避免打包后“点了没反应”。
  */
 @Composable
 fun MainScreen(
     startupWarnings: List<String> = emptyList(),
     onStartupWarningsShown: () -> Unit = {},
 ) {
+    val strings = LocalStrings.current
     val settingsContext = LocalSettings.current
     val settings = settingsContext.settings
     val saveSettings = settingsContext.saveSettings
@@ -100,7 +107,7 @@ fun MainScreen(
             lastRefreshMark = TimeSource.Monotonic.markNow()
         } catch (e: Exception) {
             AppLog.write("刷新仓库状态失败: ${e.message}")
-            notify("刷新失败：${e.message ?: "未知错误"}")
+            notify(strings.refreshFailed(e.message ?: strings.common.notSet))
         } finally {
             refreshing = false
         }
@@ -137,7 +144,7 @@ fun MainScreen(
                     // 项目已被移除：尽力卸载，失败只记日志，避免“移除一个已删除的目录”还弹错误
                     val result = GitHookUtils.uninstallHook(repoPath)
                     if (!result.success) {
-                        AppLog.write("移除项目时卸载钩子失败：${result.message} [$repoPath]")
+                        AppLog.write("移除项目时卸载钩子失败：${result.error} [$repoPath]")
                     }
                     return@withContext emptyList()
                 }
@@ -146,7 +153,7 @@ fun MainScreen(
                 } else {
                     GitHookUtils.installHook(repoPath, updated)
                 }
-                if (result.success) emptyList() else listOf(result.message ?: "钩子同步失败")
+                if (result.success) emptyList() else listOf(strings.hookMessage(result))
             } else {
                 updated.projectBindings
                     .filter { it.branches.isNotEmpty() }
@@ -155,7 +162,7 @@ fun MainScreen(
                         if (result.success) {
                             null
                         } else {
-                            val message = "${binding.repoPath}: ${result.message}"
+                            val message = "${binding.repoPath}: ${strings.hookMessage(result)}"
                             AppLog.write(message)
                             message
                         }
@@ -167,7 +174,7 @@ fun MainScreen(
         scope.launch {
             val saved = saveSettings(updated)
             if (saved.isFailure) {
-                notify("保存失败：${saved.exceptionOrNull()?.message ?: "未知错误"}")
+                notify(strings.saveFailed(saved.exceptionOrNull()?.message ?: strings.common.notSet))
                 return@launch
             }
             syncHooks(updated, syncRepo).firstOrNull()?.let { notify(it) }
@@ -227,7 +234,7 @@ fun MainScreen(
                             scope.launch {
                                 val result = GitHookUtils.installHook(selectedBinding.repoPath, settings)
                                 if (!result.success) {
-                                    notify(result.message ?: "修复失败")
+                                    notify(strings.hookMessage(result))
                                 }
                                 refresh(settings)
                             }
@@ -262,7 +269,7 @@ fun MainScreen(
                 )
                 val saved = saveSettings(updated)
                 if (saved.isFailure) {
-                    "保存失败：${saved.exceptionOrNull()?.message ?: "未知错误"}"
+                    strings.saveFailed(saved.exceptionOrNull()?.message ?: strings.common.notSet)
                 } else {
                     selectedPath = path
                     refresh(updated)
@@ -321,7 +328,7 @@ fun MainScreen(
                 val updated = settings.copy(identities = updatedIdentities)
                 val saved = saveSettings(updated)
                 if (saved.isFailure) {
-                    "保存失败：${saved.exceptionOrNull()?.message ?: "未知错误"}"
+                    strings.saveFailed(saved.exceptionOrNull()?.message ?: strings.common.notSet)
                 } else {
                     val errors = syncHooks(updated, null)
                     refresh(updated, showSpinner = false)
@@ -340,7 +347,7 @@ fun MainScreen(
                 val errors = syncHooks(settings, null)
                 refresh(settings, showSpinner = false)
                 if (errors.isEmpty()) {
-                    "已同步 ${settings.projectBindings.count { it.branches.isNotEmpty() }} 个项目"
+                    strings.syncedProjects(settings.projectBindings.count { it.branches.isNotEmpty() })
                 } else {
                     errors.first()
                 }
@@ -348,7 +355,7 @@ fun MainScreen(
             onSave = { preferences ->
                 val saved = saveSettings(settings.copy(preferences = preferences))
                 if (saved.isFailure) {
-                    "保存失败：${saved.exceptionOrNull()?.message ?: "未知错误"}"
+                    strings.saveFailed(saved.exceptionOrNull()?.message ?: strings.common.notSet)
                 } else {
                     null
                 }
@@ -381,8 +388,8 @@ fun MainScreen(
                 .map { it.repoPath }
                 .filterNot { RepoPathUtils.matches(it, binding.repoPath) },
             initialPath = binding.repoPath,
-            title = "修改项目路径",
-            confirmLabel = "保存",
+            title = strings.addProject.editTitle,
+            confirmLabel = strings.addProject.confirmSave,
             onDismiss = { editPathBinding = null },
             onConfirm = { newPath ->
                 val updated = settings.copy(
@@ -392,7 +399,7 @@ fun MainScreen(
                 )
                 val saved = saveSettings(updated)
                 if (saved.isFailure) {
-                    "保存失败：${saved.exceptionOrNull()?.message ?: "未知错误"}"
+                    strings.saveFailed(saved.exceptionOrNull()?.message ?: strings.common.notSet)
                 } else {
                     if (!RepoPathUtils.matches(binding.repoPath, newPath)) {
                         withContext(Dispatchers.IO) { GitHookUtils.uninstallHook(binding.repoPath) }
@@ -410,8 +417,8 @@ fun MainScreen(
     pendingDeleteRule?.let { (binding, rule) ->
         AlertDialog(
             onDismissRequest = { pendingDeleteRule = null },
-            title = { Text("删除分支规则") },
-            text = { Text("删除「${rule.branchName}」的规则吗？该分支会回退到仓库原有或全局身份。") },
+            title = { Text(strings.detail.branchRules) },
+            text = { Text(strings.ruleDeleteConfirm(rule.branchName)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -431,11 +438,11 @@ fun MainScreen(
                         containerColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text("删除")
+                    Text(strings.common.delete)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDeleteRule = null }) { Text("取消") }
+                TextButton(onClick = { pendingDeleteRule = null }) { Text(strings.common.cancel) }
             }
         )
     }
@@ -444,8 +451,8 @@ fun MainScreen(
         selectedBinding?.let { binding ->
             AlertDialog(
                 onDismissRequest = { pendingUninstall = false },
-                title = { Text("卸载钩子") },
-                text = { Text("卸载后该仓库不再自动切换身份，推送守卫也会移除。确定吗？") },
+                title = { Text(strings.detail.uninstallHooks) },
+                text = { Text(strings.detail.uninstallConfirm) },
                 confirmButton = {
                     Button(
                         onClick = {
@@ -453,9 +460,9 @@ fun MainScreen(
                             scope.launch {
                                 val result = GitHookUtils.uninstallHook(binding.repoPath)
                                 if (result.success) {
-                                    notify("已卸载 Git Juggler 钩子")
+                                    notify(strings.errors.uninstallSuccess)
                                 } else {
-                                    notify(result.message ?: "卸载失败")
+                                    notify(strings.hookMessage(result))
                                 }
                                 refresh(settings)
                             }
@@ -464,11 +471,11 @@ fun MainScreen(
                             containerColor = MaterialTheme.colorScheme.error
                         )
                     ) {
-                        Text("卸载")
+                        Text(strings.common.uninstall)
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pendingUninstall = false }) { Text("取消") }
+                    TextButton(onClick = { pendingUninstall = false }) { Text(strings.common.cancel) }
                 }
             )
         }
@@ -477,8 +484,8 @@ fun MainScreen(
     pendingRemove?.let { binding ->
         AlertDialog(
             onDismissRequest = { pendingRemove = null },
-            title = { Text("移除项目") },
-            text = { Text("从 Git Juggler 移除「${binding.repoPath}」并卸载钩子吗？\n仓库本身不会被删除。") },
+            title = { Text(strings.detail.removeProject) },
+            text = { Text(strings.projectRemoveConfirm(binding.repoPath)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -497,11 +504,11 @@ fun MainScreen(
                         containerColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text("移除")
+                    Text(strings.common.remove)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingRemove = null }) { Text("取消") }
+                TextButton(onClick = { pendingRemove = null }) { Text(strings.common.cancel) }
             }
         )
     }
@@ -513,6 +520,7 @@ private fun EmptyState(
     onAddProject: () -> Unit,
     onManageIdentities: () -> Unit,
 ) {
+    val strings = LocalStrings.current
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -524,15 +532,15 @@ private fun EmptyState(
                 modifier = Modifier.size(56.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
             )
-            Text("还没有项目", style = MaterialTheme.typography.titleMedium)
+            Text(strings.sidebar.empty, style = MaterialTheme.typography.titleMedium)
             Text(
-                "添加一个 Git 仓库，为不同分支绑定身份",
+                strings.sidebar.emptyHint,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Button(onClick = onAddProject) { Text("添加项目") }
+            Button(onClick = onAddProject) { Text(strings.common.addProject) }
             if (!hasIdentities) {
-                TextButton(onClick = onManageIdentities) { Text("第一步：创建一个身份") }
+                TextButton(onClick = onManageIdentities) { Text(strings.sidebar.firstIdentityHint) }
             }
         }
     }

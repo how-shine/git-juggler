@@ -36,7 +36,10 @@ class PushGuardTest {
             identities,
         )
         assertEquals(1, result.violations.size)
-        assertEquals(listOf("作者", "提交者"), result.violations.single().kinds)
+        assertEquals(
+            listOf(PushGuardViolationKind.AUTHOR, PushGuardViolationKind.COMMITTER),
+            result.violations.single().kinds
+        )
     }
 
     @Test
@@ -75,6 +78,6 @@ class PushGuardTest {
             work,
             identities,
         )
-        assertEquals(listOf("提交者"), result.violations.single().kinds)
+        assertEquals(listOf(PushGuardViolationKind.COMMITTER), result.violations.single().kinds)
     }
 }

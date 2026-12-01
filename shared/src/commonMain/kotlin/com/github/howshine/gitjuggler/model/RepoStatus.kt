@@ -2,6 +2,7 @@ package com.github.howshine.gitjuggler.model
 
 import com.github.howshine.gitjuggler.model.ConfigScope
 import com.github.howshine.gitjuggler.model.IdentityLayer
+import com.github.howshine.gitjuggler.util.RepoError
 
 /** 项目在列表里的健康状态，对应绿 / 灰 / 黄 / 红四种灯。 */
 enum class RepoHealth {
@@ -49,7 +50,7 @@ data class RepoStatus(
     val ruleBroken: Boolean = false,
     /** 两个托管钩子是否都按当前版本装好（守卫关闭时只要求 post-checkout）。 */
     val hooksOk: Boolean,
-    val errorMessage: String? = null,
+    val error: RepoError? = null,
 ) {
     val emailMatches: Boolean = expectedIdentity != null &&
         actualEmail != null &&

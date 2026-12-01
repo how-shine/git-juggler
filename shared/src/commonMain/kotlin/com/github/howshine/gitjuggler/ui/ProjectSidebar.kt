@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.github.howshine.gitjuggler.i18n.LocalStrings
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.model.RepoStatus
@@ -39,6 +40,7 @@ internal fun ProjectSidebar(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val strings = LocalStrings.current
     var query by rememberSaveable { mutableStateOf("") }
     var sortByName by rememberSaveable { mutableStateOf(false) }
     val filtered = bindings
@@ -57,13 +59,17 @@ internal fun ProjectSidebar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "项目",
+                text = strings.sidebar.title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
             )
             IconButton(onClick = onAddProject, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.Add, contentDescription = "添加项目", modifier = Modifier.size(18.dp))
+                Icon(
+                    Icons.Default.Add,
+                    contentDescription = strings.sidebar.addProject,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
         HorizontalDivider()
@@ -78,7 +84,7 @@ internal fun ProjectSidebar(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("搜索项目") },
+                    placeholder = { Text(strings.sidebar.searchPlaceholder) },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f)
@@ -88,7 +94,7 @@ internal fun ProjectSidebar(
                     contentPadding = PaddingValues(horizontal = 8.dp)
                 ) {
                     Text(
-                        if (sortByName) "排序：名称" else "排序：添加",
+                        if (sortByName) strings.common.sortName else strings.common.sortAdded,
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
@@ -103,7 +109,7 @@ internal fun ProjectSidebar(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    "还没有项目",
+                    strings.sidebar.empty,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -116,7 +122,7 @@ internal fun ProjectSidebar(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    "没有匹配的项目",
+                    strings.sidebar.noMatches,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -148,12 +154,12 @@ internal fun ProjectSidebar(
             TextButton(onClick = onManageIdentities, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("身份")
+                Text(strings.common.identities)
             }
             TextButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("设置")
+                Text(strings.common.settings)
             }
         }
     }
@@ -166,11 +172,12 @@ private fun SidebarItem(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val strings = LocalStrings.current
     val health = status?.health ?: RepoHealth.NO_RULE
     val name = binding.displayName()
     val branch = status?.currentBranch ?: "—"
-    val identity = status?.expectedIdentity?.name ?: "未配置"
-    val host = status?.remoteHost ?: "无远端"
+    val identity = status?.expectedIdentity?.name ?: strings.sidebar.notConfigured
+    val host = status?.remoteHost ?: strings.sidebar.noRemote
 
     Row(
         modifier = Modifier

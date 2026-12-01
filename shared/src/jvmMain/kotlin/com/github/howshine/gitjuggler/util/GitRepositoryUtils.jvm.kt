@@ -37,7 +37,7 @@ actual object GitRepositoryUtils {
                 actualName = null,
                 actualEmail = null,
                 remoteHost = null,
-                errorMessage = "路径不存在或不是 Git 仓库",
+                error = RepoError.InvalidRepo,
             )
         }
 
@@ -114,12 +114,12 @@ actual object GitRepositoryUtils {
     actual fun previewPush(projectPath: String, targetBranch: String): PushPreview {
         val repoPath = RepoPathUtils.normalize(projectPath)
         if (!RepoPathUtils.isValidGitRepo(repoPath)) {
-            return PushPreview(emptyList(), false, "路径不存在或不是 Git 仓库")
+            return PushPreview(emptyList(), false, RepoError.InvalidRepo)
         }
 
         val (branchCode, branchOutput) = runGit(repoPath, "symbolic-ref", "--short", "HEAD")
         val currentBranch = branchOutput.takeIf { branchCode == 0 && it.isNotBlank() }
-            ?: return PushPreview(emptyList(), false, "处于分离 HEAD，无法确定要推送的分支")
+            ?: return PushPreview(emptyList(), false, RepoError.DetachedHead)
 
         val remote = runGit(repoPath, "config", "--get", "branch.$currentBranch.remote")
             .let { (code, output) -> output.takeIf { code == 0 && it.isNotBlank() } }
@@ -153,7 +153,7 @@ actual object GitRepositoryUtils {
             *range,
         )
         if (logCode != 0) {
-            return PushPreview(emptyList(), usedRemoteRef, "读取待推送提交失败")
+            return PushPreview(emptyList(), usedRemoteRef, RepoError.ReadFailed)
         }
 
         val commits = logOutput.lines()

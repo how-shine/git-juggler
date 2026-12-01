@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.github.howshine.gitjuggler.i18n.LocalStrings
 import com.github.howshine.gitjuggler.model.Identity
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.util.IdGeneratorUtils
@@ -26,6 +27,7 @@ internal fun IdentitiesDialog(
     onUpdate: suspend (List<Identity>) -> String?,
     onDismiss: () -> Unit,
 ) {
+    val strings = LocalStrings.current
     var adding by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Identity?>(null) }
     var deleting by remember { mutableStateOf<Identity?>(null) }
@@ -64,7 +66,7 @@ internal fun IdentitiesDialog(
     } else {
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("身份") },
+            title = { Text(strings.identityDialog.title) },
             text = {
                 Column(
                     Modifier
@@ -82,7 +84,7 @@ internal fun IdentitiesDialog(
                     }
                     if (identities.isEmpty()) {
                         Text(
-                            "还没有身份。创建一个「工作」或「个人」身份，再给分支绑定。",
+                            strings.ruleDialog.noIdentities,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -105,7 +107,7 @@ internal fun IdentitiesDialog(
                                         if (!identity.enable) {
                                             Spacer(Modifier.width(8.dp))
                                             Text(
-                                                "已禁用",
+                                                strings.identityDialog.disabled,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.error
                                             )
@@ -119,7 +121,7 @@ internal fun IdentitiesDialog(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        if (usage == 0) "未使用" else "被 $usage 条规则使用",
+                                        strings.rulesUsage(usage),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -142,7 +144,7 @@ internal fun IdentitiesDialog(
                                 ) {
                                     Icon(
                                         Icons.Default.Edit,
-                                        contentDescription = "编辑",
+                                        contentDescription = strings.common.edit,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -153,7 +155,7 @@ internal fun IdentitiesDialog(
                                 ) {
                                     Icon(
                                         Icons.Default.Delete,
-                                        contentDescription = "删除",
+                                        contentDescription = strings.common.delete,
                                         modifier = Modifier.size(16.dp),
                                         tint = MaterialTheme.colorScheme.error
                                     )
@@ -165,10 +167,12 @@ internal fun IdentitiesDialog(
                 }
             },
             confirmButton = {
-                Button(onClick = { adding = true }) { Text("添加身份") }
+                Button(onClick = { adding = true }, enabled = !saving) {
+                    Text(strings.identityDialog.add)
+                }
             },
             dismissButton = {
-                TextButton(onClick = onDismiss) { Text("关闭") }
+                TextButton(onClick = onDismiss) { Text(strings.common.close) }
             }
         )
     }
@@ -179,16 +183,8 @@ internal fun IdentitiesDialog(
         }
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("删除身份") },
-            text = {
-                Text(
-                    if (usage == 0) {
-                        "确定删除「${target.name}」吗？"
-                    } else {
-                        "确定删除「${target.name}」吗？它正被 $usage 条规则使用，删除后这些规则会显示「身份已失效」。"
-                    }
-                )
-            },
+            title = { Text(strings.identityDialog.deleteTitle) },
+            text = { Text(strings.identityDeleteConfirm(target.name, usage)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -199,11 +195,11 @@ internal fun IdentitiesDialog(
                         containerColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text("删除")
+                    Text(strings.common.delete)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleting = null }) { Text("取消") }
+                TextButton(onClick = { deleting = null }) { Text(strings.common.cancel) }
             }
         )
     }
@@ -215,6 +211,7 @@ private fun IdentityForm(
     onDismiss: () -> Unit,
     onSave: (Identity) -> Unit,
 ) {
+    val strings = LocalStrings.current
     var name by remember(identity) { mutableStateOf(identity?.name ?: "") }
     var userName by remember(identity) { mutableStateOf(identity?.userName ?: "") }
     var userEmail by remember(identity) { mutableStateOf(identity?.userEmail ?: "") }
@@ -226,35 +223,39 @@ private fun IdentityForm(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (identity == null) "添加身份" else "编辑身份") },
+        title = {
+            Text(
+                if (identity == null) strings.identityDialog.formAddTitle else strings.identityDialog.formEditTitle
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it; error = null },
-                    label = { Text("显示名称") },
-                    placeholder = { Text("如：工作 / 个人") },
+                    label = { Text(strings.identityDialog.displayName) },
+                    placeholder = { Text(strings.identityDialog.displayNamePlaceholder) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = userName,
                     onValueChange = { userName = it; error = null },
-                    label = { Text("user.name") },
+                    label = { Text(strings.identityDialog.userName) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = userEmail,
                     onValueChange = { userEmail = it; error = null },
-                    label = { Text("user.email") },
+                    label = { Text(strings.identityDialog.userEmail) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = enabled, onCheckedChange = { enabled = it })
                     Spacer(Modifier.width(8.dp))
-                    Text("启用")
+                    Text(strings.identityDialog.enable)
                 }
                 error?.let {
                     Text(
@@ -269,7 +270,7 @@ private fun IdentityForm(
             Button(
                 onClick = {
                     if (invalid(name) || invalid(userName) || invalid(userEmail)) {
-                        error = "三项都必填，且不能包含换行等控制字符"
+                        error = strings.identityDialog.validationError
                         return@Button
                     }
                     onSave(
@@ -283,11 +284,11 @@ private fun IdentityForm(
                     )
                 }
             ) {
-                Text("保存")
+                Text(strings.common.save)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(strings.common.cancel) }
         }
     )
 }

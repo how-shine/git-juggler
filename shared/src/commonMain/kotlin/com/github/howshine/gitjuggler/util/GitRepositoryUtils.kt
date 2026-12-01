@@ -17,7 +17,7 @@ data class RepoSnapshot(
     val identityLayers: List<IdentityLayer> = emptyList(),
     /** 仓库是否由 Git Juggler 托管（git-juggler.managed=true）。 */
     val managedByJuggler: Boolean = false,
-    val errorMessage: String? = null,
+    val error: RepoError? = null,
 )
 
 private class MutableIdentityLayer(
@@ -98,7 +98,7 @@ data class PushPreview(
     val commits: List<CommitIdentity>,
     /** 是否找到了目标分支的远端跟踪引用；false 表示按“所有远端都没有的提交”估算。 */
     val usedRemoteRef: Boolean,
-    val errorMessage: String? = null,
+    val error: RepoError? = null,
 )
 
 expect object GitRepositoryUtils {

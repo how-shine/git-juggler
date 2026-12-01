@@ -455,7 +455,7 @@ class GitHookUtilsTest {
 
             val result = GitHookUtils.installHook(repo.absolutePath, settingsFor(repo))
             assertFalse(result.success)
-            assertContains(result.message ?: "", "core.hooksPath")
+            assertTrue(result.error is HookError.HooksPathOutside)
             assertFalse(File(shared, "post-checkout").exists(), "共享目录里不应写入钩子")
         } finally {
             repo.deleteRecursively()

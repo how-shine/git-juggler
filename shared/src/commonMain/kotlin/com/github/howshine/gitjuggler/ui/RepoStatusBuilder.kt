@@ -45,6 +45,6 @@ internal fun buildRepoStatus(
         hasRules = binding.branches.isNotEmpty(),
         ruleBroken = ruleBroken,
         hooksOk = hooksOk,
-        errorMessage = snapshot.errorMessage,
+        error = snapshot.error,
     )
 }

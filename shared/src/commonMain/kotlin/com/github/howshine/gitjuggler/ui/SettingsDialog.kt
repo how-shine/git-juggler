@@ -6,6 +6,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.github.howshine.gitjuggler.i18n.AppLanguage
+import com.github.howshine.gitjuggler.i18n.LocalStrings
 import com.github.howshine.gitjuggler.model.Preferences
 import kotlinx.coroutines.launch
 
@@ -19,7 +21,9 @@ internal fun SettingsDialog(
     onSave: suspend (Preferences) -> String?,
     onDismiss: () -> Unit,
 ) {
+    val strings = LocalStrings.current
     var theme by remember(preferences) { mutableStateOf(preferences.theme) }
+    var language by remember(preferences) { mutableStateOf(preferences.language) }
     var syncOnLaunch by remember(preferences) { mutableStateOf(preferences.syncOnLaunch) }
     var saving by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
@@ -29,20 +33,38 @@ internal fun SettingsDialog(
 
     AlertDialog(
         onDismissRequest = { if (!saving && !syncing) onDismiss() },
-        title = { Text("设置") },
+        title = { Text(strings.settings.title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("主题", style = MaterialTheme.typography.labelMedium)
+                Text(strings.settings.theme, style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     listOf(
-                        "system" to "跟随系统",
-                        "light" to "亮色",
-                        "dark" to "暗色"
+                        "system" to strings.settings.themeSystem,
+                        "light" to strings.settings.themeLight,
+                        "dark" to strings.settings.themeDark
                     ).forEach { (value, label) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(
                                 selected = theme == value,
                                 onClick = { theme = value },
+                                enabled = !saving
+                            )
+                            Text(label)
+                        }
+                    }
+                }
+
+                Text(strings.settings.language, style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    listOf(
+                        AppLanguage.SYSTEM to strings.settings.languageSystem,
+                        AppLanguage.ZH to strings.settings.languageZh,
+                        AppLanguage.EN to strings.settings.languageEn
+                    ).forEach { (value, label) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = language == value,
+                                onClick = { language = value },
                                 enabled = !saving
                             )
                             Text(label)
@@ -58,16 +80,16 @@ internal fun SettingsDialog(
                     )
                     Spacer(Modifier.width(8.dp))
                     Column {
-                        Text("启动时自动同步")
+                        Text(strings.settings.syncOnLaunch)
                         Text(
-                            "重新安装钩子并应用当前分支身份",
+                            strings.settings.syncOnLaunchHint,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
-                Text("配置文件", style = MaterialTheme.typography.labelMedium)
+                Text(strings.settings.configFile, style = MaterialTheme.typography.labelMedium)
                 Text(
                     settingsPath,
                     style = MaterialTheme.typography.bodySmall,
@@ -75,7 +97,7 @@ internal fun SettingsDialog(
                 )
 
                 HorizontalDivider()
-                Text("维护", style = MaterialTheme.typography.labelMedium)
+                Text(strings.settings.maintenance, style = MaterialTheme.typography.labelMedium)
                 TextButton(
                     onClick = {
                         scope.launch {
@@ -91,7 +113,7 @@ internal fun SettingsDialog(
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
                     }
-                    Text(if (syncing) "同步中…" else "立即同步所有项目")
+                    Text(if (syncing) strings.settings.syncing else strings.settings.syncAll)
                 }
                 syncMessage?.let {
                     Text(
@@ -116,7 +138,13 @@ internal fun SettingsDialog(
                     scope.launch {
                         saving = true
                         saveError = null
-                        val failure = onSave(preferences.copy(theme = theme, syncOnLaunch = syncOnLaunch))
+                        val failure = onSave(
+                            preferences.copy(
+                                theme = theme,
+                                language = language,
+                                syncOnLaunch = syncOnLaunch
+                            )
+                        )
                         saving = false
                         if (failure == null) {
                             onDismiss()
@@ -131,11 +159,13 @@ internal fun SettingsDialog(
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
                 }
-                Text("保存")
+                Text(strings.common.save)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving && !syncing) { Text("取消") }
+            TextButton(onClick = onDismiss, enabled = !saving && !syncing) {
+                Text(strings.common.cancel)
+            }
         }
     )
 }

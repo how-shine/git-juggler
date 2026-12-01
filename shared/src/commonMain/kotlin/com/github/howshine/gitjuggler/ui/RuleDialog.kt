@@ -9,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.github.howshine.gitjuggler.i18n.LocalStrings
 import com.github.howshine.gitjuggler.model.BranchRule
 import com.github.howshine.gitjuggler.model.Identity
 import com.github.howshine.gitjuggler.util.GitRepositoryUtils
@@ -25,6 +26,7 @@ internal fun RuleDialog(
     onSave: (branchName: String, identityId: String) -> Unit,
     onDelete: (() -> Unit)?,
 ) {
+    val strings = LocalStrings.current
     var branch by remember(existingRule) { mutableStateOf(existingRule?.branchName ?: "") }
     var identityId by remember(existingRule) { mutableStateOf(existingRule?.identityId) }
     var branches by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -48,12 +50,18 @@ internal fun RuleDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (existingRule == null) "添加分支规则" else "编辑规则") },
+        title = {
+            Text(
+                if (existingRule == null) strings.ruleDialog.addTitle else strings.ruleDialog.editTitle
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 DropdownField(
-                    label = "分支",
-                    value = branch.ifBlank { if (loading) "加载中…" else "选择分支" },
+                    label = strings.ruleDialog.branch,
+                    value = branch.ifBlank {
+                        if (loading) strings.ruleDialog.loading else strings.ruleDialog.selectBranch
+                    },
                     enabled = !loading && branches.isNotEmpty(),
                     expanded = branchMenu,
                     onExpandedChange = { branchMenu = it }
@@ -72,7 +80,7 @@ internal fun RuleDialog(
 
                 if (!loading && branches.isEmpty()) {
                     Text(
-                        "没有可配置的本地分支。",
+                        strings.ruleDialog.noBranches,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -80,15 +88,15 @@ internal fun RuleDialog(
 
                 if (existingRule != null) {
                     Text(
-                        "修改分支后，旧分支的规则会在保存时一并更新。",
+                        strings.ruleDialog.editHint,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
                 DropdownField(
-                    label = "身份",
-                    value = selectedIdentity?.name ?: "选择身份",
+                    label = strings.ruleDialog.identity,
+                    value = selectedIdentity?.name ?: strings.ruleDialog.selectIdentity,
                     enabled = selectableIdentities.isNotEmpty(),
                     expanded = identityMenu,
                     onExpandedChange = { identityMenu = it }
@@ -98,7 +106,7 @@ internal fun RuleDialog(
                             text = {
                                 Text(
                                     "${identity.name} (${identity.userEmail})" +
-                                        if (identity.enable) "" else "（已禁用）"
+                                        if (identity.enable) "" else " (${strings.common.disabled})"
                                 )
                             },
                             onClick = {
@@ -112,7 +120,7 @@ internal fun RuleDialog(
 
                 if (selectableIdentities.isEmpty()) {
                     Text(
-                        "还没有可用身份，请先在「身份」里创建。",
+                        strings.ruleDialog.noIdentities,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -133,15 +141,15 @@ internal fun RuleDialog(
                 onClick = {
                     val name = branch.trim()
                     when {
-                        name.isEmpty() -> error = "请选择分支"
-                        selected == null -> error = "请选择一个身份"
-                        existingRule == null && usedBranches.contains(name) -> error = "该分支已有规则"
+                        name.isEmpty() -> error = strings.ruleDialog.errorSelectBranch
+                        selected == null -> error = strings.ruleDialog.errorSelectIdentity
+                        existingRule == null && usedBranches.contains(name) -> error = strings.ruleDialog.errorDuplicate
                         else -> onSave(name, selected)
                     }
                 },
                 enabled = branch.isNotBlank() && selected != null
             ) {
-                Text("保存")
+                Text(strings.common.save)
             }
         },
         dismissButton = {
@@ -153,10 +161,10 @@ internal fun RuleDialog(
                             contentColor = MaterialTheme.colorScheme.error
                         )
                     ) {
-                        Text("删除规则")
+                        Text(strings.ruleDialog.deleteRule)
                     }
                 }
-                TextButton(onClick = onDismiss) { Text("取消") }
+                TextButton(onClick = onDismiss) { Text(strings.common.cancel) }
             }
         }
     )

@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.github.howshine.gitjuggler.i18n.LocalStrings
 import com.github.howshine.gitjuggler.model.BranchRule
 import com.github.howshine.gitjuggler.model.ConfigScope
 import com.github.howshine.gitjuggler.model.GuardMode
@@ -28,6 +29,7 @@ import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.model.RepoStatus
 import com.github.howshine.gitjuggler.util.HookScripts
+import com.github.howshine.gitjuggler.util.RepoError
 import kotlin.time.TimeMark
 
 @Composable
@@ -111,6 +113,7 @@ private fun DetailHeader(
     onUninstallHooks: () -> Unit,
     onRemoveProject: () -> Unit,
 ) {
+    val strings = LocalStrings.current
     var menuExpanded by remember { mutableStateOf(false) }
     val name = binding.repoPath.substringAfterLast('/').substringAfterLast('\\').ifBlank { binding.repoPath }
 
@@ -137,28 +140,33 @@ private fun DetailHeader(
                 Spacer(Modifier.width(8.dp))
             }
             IconButton(onClick = onRefresh) {
-                Icon(Icons.Default.Refresh, contentDescription = "刷新")
+                Icon(Icons.Default.Refresh, contentDescription = strings.detail.refresh)
             }
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "更多")
+                    Icon(Icons.Default.MoreVert, contentDescription = strings.detail.more)
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     DropdownMenuItem(
-                        text = { Text("修改路径") },
+                        text = { Text(strings.detail.editPath) },
                         onClick = { menuExpanded = false; onEditPath() }
                     )
                     DropdownMenuItem(
-                        text = { Text("打开目录") },
+                        text = { Text(strings.detail.openFolder) },
                         onClick = { menuExpanded = false; onOpenFolder() }
                     )
                     DropdownMenuItem(
-                        text = { Text("卸载钩子") },
+                        text = { Text(strings.detail.uninstallHooks) },
                         onClick = { menuExpanded = false; onUninstallHooks() }
                     )
                     HorizontalDivider()
                     DropdownMenuItem(
-                        text = { Text("移除项目", color = MaterialTheme.colorScheme.error) },
+                        text = {
+                            Text(
+                                strings.detail.removeProject,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        },
                         onClick = { menuExpanded = false; onRemoveProject() }
                     )
                 }
@@ -166,7 +174,7 @@ private fun DetailHeader(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "当前分支",
+                strings.detail.currentBranch,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -179,21 +187,11 @@ private fun DetailHeader(
         }
         lastRefresh?.let {
             Text(
-                "更新于 ${formatElapsed(it)}",
+                strings.updatedAgo(it.elapsedNow().inWholeSeconds),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-    }
-}
-
-private fun formatElapsed(mark: TimeMark): String {
-    val seconds = mark.elapsedNow().inWholeSeconds
-    return when {
-        seconds < 5 -> "刚刚"
-        seconds < 60 -> "${seconds} 秒前"
-        seconds < 3600 -> "${seconds / 60} 分钟前"
-        else -> "${seconds / 3600} 小时前"
     }
 }
 
@@ -204,21 +202,22 @@ private fun StatusCard(
     onDiagnostics: () -> Unit,
     onPreviewPush: () -> Unit,
 ) {
+    val strings = LocalStrings.current
     val health = status.health
     val statusColor = health.statusColor()
     var layersExpanded by remember(status.repoPath) { mutableStateOf(false) }
     val expectedText = when {
-        status.ruleBroken -> "规则引用的身份不可用"
+        status.ruleBroken -> strings.detail.expectedUnavailable
         status.expectedIdentity != null -> {
             val identity = status.expectedIdentity
             "${identity.name} · ${identity.userName} <${identity.userEmail}>"
         }
-        else -> "未匹配规则（使用全局身份）"
+        else -> strings.detail.expectedNoRule
     }
     val actualText = listOfNotNull(
         status.actualName,
         status.actualEmail?.let { "<$it>" }
-    ).joinToString(" ").ifBlank { "未设置" }
+    ).joinToString(" ").ifBlank { strings.common.notSet }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -236,7 +235,7 @@ private fun StatusCard(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    health.title(),
+                    strings.healthTitle(health),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = statusColor
@@ -245,16 +244,16 @@ private fun StatusCard(
 
             if (health == RepoHealth.INVALID) {
                 Text(
-                    status.errorMessage ?: "路径不可用",
+                    strings.repoError(status.error ?: RepoError.ReadFailed),
                     style = MaterialTheme.typography.bodySmall,
                     color = statusColor
                 )
             } else {
-                InfoLine("期望", expectedText)
-                InfoLine("实际", actualText)
+                InfoLine(strings.detail.expected, expectedText)
+                InfoLine(strings.detail.actual, actualText)
                 if (status.nameMismatch) {
                     Text(
-                        "姓名与规则不一致（仅提醒，推送守卫以邮箱为准）",
+                        strings.detail.nameMismatchHint,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -263,7 +262,7 @@ private fun StatusCard(
                 IdentitySourceRow(status)
                 if (status.unmanagedLocalIdentity) {
                     Text(
-                        "⚠ 仓库级身份不是 Git Juggler 写入的，切换分支时可能被覆盖。",
+                        strings.detail.unmanagedLocalWarning,
                         style = MaterialTheme.typography.bodySmall,
                         color = RepoHealth.HOOK_MISSING.statusColor()
                     )
@@ -273,14 +272,14 @@ private fun StatusCard(
                     contentPadding = PaddingValues(0.dp)
                 ) {
                     Text(
-                        if (layersExpanded) "收起配置层级" else "查看配置层级",
+                        if (layersExpanded) strings.detail.hideLayers else strings.detail.showLayers,
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
                 if (layersExpanded) {
                     if (status.identityLayers.isEmpty()) {
                         Text(
-                            "无法读取配置层级（Git 版本可能过旧）。",
+                            strings.detail.layersUnavailable,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -288,25 +287,28 @@ private fun StatusCard(
                         IdentityLayers(status)
                     }
                 }
-                InfoLine("当前分支", status.currentBranch ?: "分离 HEAD")
-                InfoLine("远端", status.remoteHost ?: "无")
+                InfoLine(
+                    strings.detail.currentBranch,
+                    status.currentBranch ?: strings.detail.detachedHead
+                )
+                InfoLine(strings.detail.remote, status.remoteHost ?: strings.detail.noRemote)
                 val postCheckout = if (status.postCheckoutInstalled) "✓" else "✗"
                 val prePush = when {
-                    status.guardMode == GuardMode.OFF -> "关闭"
+                    status.guardMode == GuardMode.OFF -> strings.detail.guardOff
                     status.prePushInstalled -> "✓"
                     else -> "✗"
                 }
-                InfoLine("钩子", "post-checkout $postCheckout · pre-push $prePush")
+                InfoLine(strings.detail.hooks, "post-checkout $postCheckout · pre-push $prePush")
                 if (status.hookVersion != null && status.hookVersion != HookScripts.VERSION) {
                     Text(
-                        "钩子版本 ${status.hookVersion}，当前版本 ${HookScripts.VERSION}",
+                        strings.hookVersionMismatch(status.hookVersion, HookScripts.VERSION),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
                 }
                 if (status.ruleBroken) {
                     Text(
-                        "请在下方「分支规则」里为当前分支重新选择一个有效身份。",
+                        strings.detail.ruleBrokenHint,
                         style = MaterialTheme.typography.bodySmall,
                         color = statusColor
                     )
@@ -315,12 +317,12 @@ private fun StatusCard(
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (health == RepoHealth.DRIFT || health == RepoHealth.HOOK_MISSING) {
-                    Button(onClick = onRepair) { Text("修复") }
+                    Button(onClick = onRepair) { Text(strings.common.repair) }
                 }
                 TextButton(onClick = onPreviewPush, enabled = health != RepoHealth.INVALID) {
-                    Text("预检推送")
+                    Text(strings.detail.previewPush)
                 }
-                TextButton(onClick = onDiagnostics) { Text("诊断") }
+                TextButton(onClick = onDiagnostics) { Text(strings.common.diagnostics) }
             }
         }
     }
@@ -331,7 +333,7 @@ private fun InfoLine(label: String, value: String) {
     Row(verticalAlignment = Alignment.Top) {
         Text(
             label,
-            modifier = Modifier.width(96.dp),
+            modifier = Modifier.width(110.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -348,6 +350,7 @@ private fun RulesSection(
     onEditRule: (BranchRule) -> Unit,
     onDeleteRule: (BranchRule) -> Unit,
 ) {
+    val strings = LocalStrings.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -357,7 +360,7 @@ private fun RulesSection(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "分支规则",
+                    strings.detail.branchRules,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
@@ -365,17 +368,17 @@ private fun RulesSection(
                 TextButton(onClick = onAddRule) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("添加")
+                    Text(strings.detail.addRule)
                 }
             }
 
             if (binding.branches.isEmpty()) {
                 Text(
-                    "还没有规则。当前分支会使用全局身份。",
+                    strings.detail.noRulesHint,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                TextButton(onClick = onAddRule) { Text("为当前分支添加规则") }
+                TextButton(onClick = onAddRule) { Text(strings.detail.addRuleForCurrent) }
             } else {
                 RulesHeader()
                 HorizontalDivider()
@@ -396,10 +399,11 @@ private fun RulesSection(
 
 @Composable
 private fun RulesHeader() {
+    val strings = LocalStrings.current
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("分支", Modifier.weight(1.2f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("身份", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("状态", Modifier.weight(0.8f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(strings.detail.columnBranch, Modifier.weight(1.2f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(strings.detail.columnIdentity, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(strings.detail.columnState, Modifier.weight(0.8f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(64.dp))
     }
 }
@@ -412,13 +416,14 @@ private fun RuleRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val strings = LocalStrings.current
     val identity = identities.find { it.id == rule.identityId }
     val state = when {
-        rule.identityId == null -> "未设置身份"
-        identity == null -> "身份已失效"
-        !identity.enable -> "身份已禁用"
-        rule.branchName == currentBranch -> "当前"
-        else -> "生效"
+        rule.identityId == null -> strings.detail.stateNoIdentity
+        identity == null -> strings.detail.stateIdentityMissing
+        !identity.enable -> strings.detail.stateIdentityDisabled
+        rule.branchName == currentBranch -> strings.detail.stateCurrent
+        else -> strings.detail.stateEffective
     }
     val stateColor = when {
         rule.identityId == null || identity == null || !identity.enable -> MaterialTheme.colorScheme.error
@@ -452,12 +457,16 @@ private fun RuleRow(
         Text(state, Modifier.weight(0.8f), style = MaterialTheme.typography.labelSmall, color = stateColor)
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
-                Icon(Icons.Default.Edit, contentDescription = "编辑", modifier = Modifier.size(14.dp))
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = strings.common.edit,
+                    modifier = Modifier.size(14.dp)
+                )
             }
             IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
                 Icon(
                     Icons.Default.Delete,
-                    contentDescription = "删除",
+                    contentDescription = strings.common.delete,
                     modifier = Modifier.size(14.dp),
                     tint = MaterialTheme.colorScheme.error
                 )
@@ -471,6 +480,7 @@ private fun GuardSection(
     binding: ProjectBinding,
     onGuardModeChange: (GuardMode) -> Unit,
 ) {
+    val strings = LocalStrings.current
     val enabled = binding.branches.isNotEmpty()
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -480,7 +490,7 @@ private fun GuardSection(
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                "推送守卫",
+                strings.detail.guardTitle,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -495,18 +505,18 @@ private fun GuardSection(
                             onClick = { onGuardModeChange(mode) },
                             enabled = enabled
                         )
-                        Text(mode.label(), style = MaterialTheme.typography.bodyMedium)
+                        Text(strings.guardModeLabel(mode), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
             Text(
-                "推送前检查本次提交的作者/提交者，不符则中止推送。绕过：git push --no-verify",
+                strings.detail.guardDescription,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (!enabled) {
                 Text(
-                    "先给分支配规则，守卫才有意义。",
+                    strings.detail.guardNeedsRules,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -515,18 +525,20 @@ private fun GuardSection(
     }
 }
 
-private fun GuardMode.label(): String = when (this) {
-    GuardMode.BLOCK -> "阻止"
-    GuardMode.WARN -> "仅警告"
-    GuardMode.OFF -> "关闭"
-}
+private fun com.github.howshine.gitjuggler.i18n.Strings.guardModeLabel(mode: GuardMode): String =
+    when (mode) {
+        GuardMode.BLOCK -> detail.guardBlock
+        GuardMode.WARN -> detail.guardWarn
+        GuardMode.OFF -> detail.guardOffLabel
+    }
 
 @Composable
 private fun IdentitySourceRow(status: RepoStatus) {
+    val strings = LocalStrings.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            "来源",
-            modifier = Modifier.width(96.dp),
+            strings.detail.source,
+            modifier = Modifier.width(110.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -548,22 +560,9 @@ private fun IdentitySourceRow(status: RepoStatus) {
 
 @Composable
 private fun IdentityScopeBadge(status: RepoStatus) {
+    val strings = LocalStrings.current
     val scope = status.effectiveScope
-    val managed = status.managedByJuggler
     val isRepoSpecific = scope == ConfigScope.LOCAL || scope == ConfigScope.WORKTREE
-
-    val label = buildString {
-        append(
-            when {
-                status.mixedIdentityScopes -> "混合层级"
-                scope == null -> "未设置"
-                else -> scope.label()
-            }
-        )
-        if (!status.mixedIdentityScopes && isRepoSpecific) {
-            append(if (managed) " · 托管" else " · 手动")
-        }
-    }
 
     val container = when {
         status.mixedIdentityScopes -> MaterialTheme.colorScheme.tertiaryContainer
@@ -578,7 +577,7 @@ private fun IdentityScopeBadge(status: RepoStatus) {
 
     Surface(color = container, contentColor = content, shape = RoundedCornerShape(6.dp)) {
         Text(
-            label,
+            strings.scopeBadge(scope, status.managedByJuggler, status.mixedIdentityScopes),
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
             style = MaterialTheme.typography.labelSmall
         )
@@ -587,6 +586,7 @@ private fun IdentityScopeBadge(status: RepoStatus) {
 
 @Composable
 private fun IdentityLayers(status: RepoStatus) {
+    val strings = LocalStrings.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         status.identityLayers.forEach { layer ->
             val nameEffective = layer.scope == status.effectiveNameScope
@@ -594,8 +594,8 @@ private fun IdentityLayers(status: RepoStatus) {
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Text(
-                    layer.scope.label(),
-                    modifier = Modifier.width(96.dp),
+                    strings.scopeLabel(layer.scope),
+                    modifier = Modifier.width(110.dp),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -608,9 +608,9 @@ private fun IdentityLayers(status: RepoStatus) {
                     )
                 }
                 val tag = when {
-                    nameEffective && emailEffective -> "生效"
-                    emailEffective -> "邮箱生效"
-                    nameEffective -> "姓名生效"
+                    nameEffective && emailEffective -> strings.detail.effective
+                    emailEffective -> strings.detail.emailEffective
+                    nameEffective -> strings.detail.nameEffective
                     else -> null
                 }
                 if (tag != null) {

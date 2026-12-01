@@ -17,6 +17,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.github.howshine.gitjuggler.i18n.AppLanguage
+import com.github.howshine.gitjuggler.i18n.LocalStrings
+import com.github.howshine.gitjuggler.i18n.Strings
+import com.github.howshine.gitjuggler.i18n.stringsFor
+import com.github.howshine.gitjuggler.i18n.stringsForSystem
 import com.github.howshine.gitjuggler.model.Settings
 import com.github.howshine.gitjuggler.ui.MainScreen
 import com.github.howshine.gitjuggler.ui.theme.GitJugglerTheme
@@ -44,6 +49,9 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun App() {
+    // 语言未加载前用系统语言
+    val systemStrings = remember { stringsForSystem() }
+
     // 状态：配置数据
     var settings by remember { mutableStateOf<Settings?>(null) }
     // 状态：加载中的错误信息
@@ -59,11 +67,12 @@ fun App() {
             withContext(Dispatchers.IO) { DotGitJugglerDirectoryUtils.loadSettings() }
         } catch (e: Exception) {
             AppLog.write("加载配置失败: ${e.message}")
-            loadError = e.message ?: "加载配置失败"
+            loadError = e.message ?: "?"
             return@LaunchedEffect
         }
 
         settings = loaded
+        val strings = stringsFor(AppLanguage.resolve(loaded.preferences.language))
 
         // 启动即收敛：把每个已配置规则的项目的钩子和身份同步到设置里的期望状态
         if (loaded.preferences.syncOnLaunch) {
@@ -75,7 +84,8 @@ fun App() {
                         if (result.success) {
                             null
                         } else {
-                            val message = "启动同步失败：${binding.repoPath} — ${result.message}"
+                            val reason = result.error?.let { strings.hookError(it) } ?: strings.common.notSet
+                            val message = "${strings.app.startupSyncFailed}: ${binding.repoPath} — $reason"
                             AppLog.write(message)
                             message
                         }
@@ -99,13 +109,13 @@ fun App() {
         loadError = null
     }.onFailure {
         AppLog.write("重新加载配置失败: ${it.message}")
-        loadError = it.message ?: "重新加载失败"
+        loadError = it.message ?: "?"
     }
 
-    suspend fun resetSettings() {
+    suspend fun resetSettings(strings: Strings) {
         val result = DotGitJugglerDirectoryUtils.backupAndReset()
         if (result.isFailure) {
-            val message = "重置失败：${result.exceptionOrNull()?.message ?: "未知错误"}"
+            val message = strings.saveFailed(result.exceptionOrNull()?.message ?: strings.common.notSet)
             AppLog.write(message)
             loadError = message
             return
@@ -120,6 +130,11 @@ fun App() {
         "light" -> false
         else -> isSystemInDarkTheme()
     }
+    val strings = if (settings != null) {
+        stringsFor(AppLanguage.resolve(settings!!.preferences.language))
+    } else {
+        systemStrings
+    }
 
     // 渲染 UI
     if (loadError != null) {
@@ -129,26 +144,26 @@ fun App() {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(24.dp)
             ) {
-                Text("⚠️ 配置文件加载失败", style = MaterialTheme.typography.headlineSmall)
-                Text("错误: $loadError", style = MaterialTheme.typography.bodyMedium)
+                Text(systemStrings.app.loadFailedTitle, style = MaterialTheme.typography.headlineSmall)
+                Text(systemStrings.loadFailedBody(loadError!!), style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "日志: ${AppLog.path()}",
+                    systemStrings.logPath(AppLog.path()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    "重置会把损坏的文件备份为 settings.json.bak-<时间戳>，再写入一份空配置。",
+                    systemStrings.app.resetHint,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp)
                 )
                 Row(modifier = Modifier.padding(top = 12.dp)) {
                     Button(onClick = { coroutineScope.launch { reloadSettings() } }) {
-                        Text("重试")
+                        Text(systemStrings.common.retry)
                     }
                     Spacer(Modifier.width(8.dp))
-                    OutlinedButton(onClick = { coroutineScope.launch { resetSettings() } }) {
-                        Text("备份并重置")
+                    OutlinedButton(onClick = { coroutineScope.launch { resetSettings(systemStrings) } }) {
+                        Text(systemStrings.app.resetButton)
                     }
                 }
             }
@@ -161,6 +176,7 @@ fun App() {
     } else {
         // 使用 CompositionLocalProvider 包裹 MainScreen
         CompositionLocalProvider(
+            LocalStrings provides strings,
             LocalSettings provides SettingsContext(
                 settings = settings!!,
                 saveSettings = { newSettings -> saveSettings(newSettings) },

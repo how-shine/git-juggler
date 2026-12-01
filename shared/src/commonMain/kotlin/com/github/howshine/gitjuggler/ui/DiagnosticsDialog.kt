@@ -11,6 +11,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
+import com.github.howshine.gitjuggler.i18n.LocalStrings
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.RepoStatus
 import com.github.howshine.gitjuggler.util.AppLog
@@ -23,53 +24,55 @@ internal fun DiagnosticsDialog(
     status: RepoStatus?,
     onDismiss: () -> Unit,
 ) {
+    val strings = LocalStrings.current
+    val d = strings.diagnostics
     val text = buildString {
-        appendLine("项目: ${binding.repoPath}")
+        appendLine("${d.project}: ${binding.repoPath}")
         if (status == null) {
-            appendLine("状态: 读取中")
+            appendLine(d.statusLoading)
             return@buildString
         }
-        appendLine("路径有效: ${status.valid}")
-        appendLine("当前分支: ${status.currentBranch ?: "分离 HEAD"}")
-        appendLine("远端: ${status.remoteHost ?: "无"}")
+        appendLine("${d.validPath}: ${status.valid}")
+        appendLine("${d.currentBranch}: ${status.currentBranch ?: d.detachedHead}")
+        appendLine("${d.remote}: ${status.remoteHost ?: d.none}")
         appendLine(
-            "期望身份: " + (
+            "${d.expectedIdentity}: " + (
                 status.expectedIdentity?.let { "${it.name} / ${it.userName} <${it.userEmail}>" }
-                    ?: "无规则"
+                    ?: d.noRule
                 )
         )
-        appendLine("实际身份: ${status.actualName ?: "?"} <${status.actualEmail ?: "?"}>")
-        appendLine("姓名一致: ${status.nameMatches}（仅提醒，守卫以邮箱为准）")
-        appendLine("托管: ${if (status.managedByJuggler) "是" else "否"}")
-        appendLine("身份层级:")
+        appendLine("${d.actualIdentity}: ${status.actualName ?: "?"} <${status.actualEmail ?: "?"}>")
+        appendLine("${d.nameMatches}: ${status.nameMatches} (${d.nameMatchesHint})")
+        appendLine("${d.managed}: ${if (status.managedByJuggler) strings.common.yes else strings.common.no}")
+        appendLine("${d.identityLayers}:")
         if (status.identityLayers.isEmpty()) {
-            appendLine("  (无)")
+            appendLine("  ${d.emptyLayers}")
         } else {
             status.identityLayers.forEach { layer ->
                 val tags = buildList {
-                    if (layer.scope == status.effectiveNameScope) add("姓名")
-                    if (layer.scope == status.effectiveEmailScope) add("邮箱")
+                    if (layer.scope == status.effectiveNameScope) add(d.effectiveName)
+                    if (layer.scope == status.effectiveEmailScope) add(d.effectiveEmail)
                 }
                 appendLine(
-                    "  ${layer.scope.label()}  ${layer.name ?: "—"} <${layer.email ?: "—"}>" +
-                        if (tags.isNotEmpty()) " [${tags.joinToString("+")}生效]" else ""
+                    "  ${strings.scopeLabel(layer.scope)}  ${layer.name ?: "—"} <${layer.email ?: "—"}>" +
+                        if (tags.isNotEmpty()) " [${tags.joinToString("+")}]" else ""
                 )
             }
         }
-        appendLine("post-checkout: ${if (status.postCheckoutInstalled) "已安装" else "未安装"}")
-        appendLine("pre-push: ${if (status.prePushInstalled) "已安装" else "未安装"}（${status.guardMode.name}）")
-        appendLine("钩子版本: ${status.hookVersion ?: "无"}（当前 ${HookScripts.VERSION}）")
-        appendLine("钩子目录: ${status.hooksDir ?: "?"}")
-        appendLine("Git 版本: ${status.gitVersion ?: "?"}")
-        appendLine("规则状态: ${if (status.ruleBroken) "身份不可用" else "正常"}")
-        appendLine("健康状态: ${status.health.name}")
-        appendLine("配置文件: ${DotGitJugglerDirectoryUtils.getSettingsPath()}")
-        appendLine("日志: ${AppLog.path()}")
+        appendLine("${d.postCheckout}: ${if (status.postCheckoutInstalled) d.installed else d.notInstalled}")
+        appendLine("${d.prePush}: ${if (status.prePushInstalled) d.installed else d.notInstalled} (${status.guardMode.name})")
+        appendLine("${d.hookVersion}: ${status.hookVersion ?: d.none} (${HookScripts.VERSION})")
+        appendLine("${d.hooksDir}: ${status.hooksDir ?: "?"}")
+        appendLine("${d.gitVersion}: ${status.gitVersion ?: "?"}")
+        appendLine("${d.ruleStatus}: ${if (status.ruleBroken) d.broken else d.normal}")
+        appendLine("${d.health}: ${status.health.name}")
+        appendLine("${d.configFile}: ${DotGitJugglerDirectoryUtils.getSettingsPath()}")
+        appendLine("${d.log}: ${AppLog.path()}")
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("诊断") },
+        title = { Text(d.title) },
         text = {
             Column(
                 Modifier
@@ -84,7 +87,7 @@ internal fun DiagnosticsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭") }
+            TextButton(onClick = onDismiss) { Text(strings.common.close) }
         }
     )
 }

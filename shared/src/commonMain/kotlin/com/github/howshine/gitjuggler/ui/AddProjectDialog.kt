@@ -5,6 +5,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.github.howshine.gitjuggler.i18n.LocalStrings
 import com.github.howshine.gitjuggler.util.DesktopUtils
 import com.github.howshine.gitjuggler.util.RepoPathUtils
 import kotlinx.coroutines.Dispatchers
@@ -15,12 +16,15 @@ import kotlinx.coroutines.withContext
 internal fun AddProjectDialog(
     existingPaths: List<String>,
     initialPath: String = "",
-    title: String = "添加项目",
-    confirmLabel: String = "添加",
+    title: String? = null,
+    confirmLabel: String? = null,
     onDismiss: () -> Unit,
     /** 返回 null 表示成功；返回字符串表示失败原因。 */
     onConfirm: suspend (String) -> String?,
 ) {
+    val strings = LocalStrings.current
+    val dialogTitle = title ?: strings.addProject.addTitle
+    val confirmText = confirmLabel ?: strings.addProject.confirmAdd
     var path by remember(initialPath) { mutableStateOf(initialPath) }
     var error by remember(initialPath) { mutableStateOf<String?>(null) }
     var saving by remember(initialPath) { mutableStateOf(false) }
@@ -29,9 +33,9 @@ internal fun AddProjectDialog(
     fun submit() {
         val normalized = RepoPathUtils.normalize(path)
         when {
-            normalized.isBlank() -> error = "路径不能为空"
-            !RepoPathUtils.isValidGitRepo(normalized) -> error = "该目录不是有效的 Git 仓库"
-            existingPaths.any { RepoPathUtils.matches(it, normalized) } -> error = "项目已存在"
+            normalized.isBlank() -> error = strings.addProject.pathRequired
+            !RepoPathUtils.isValidGitRepo(normalized) -> error = strings.addProject.invalidRepo
+            existingPaths.any { RepoPathUtils.matches(it, normalized) } -> error = strings.addProject.alreadyExists
             else -> scope.launch {
                 saving = true
                 val failure = onConfirm(normalized)
@@ -47,7 +51,7 @@ internal fun AddProjectDialog(
 
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text(title) },
+        title = { Text(dialogTitle) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -56,8 +60,8 @@ internal fun AddProjectDialog(
                         path = it
                         error = null
                     },
-                    label = { Text("仓库路径") },
-                    placeholder = { Text("D:\\projects\\my-repo 或 ~/projects/my-repo") },
+                    label = { Text(strings.addProject.pathLabel) },
+                    placeholder = { Text(strings.addProject.pathPlaceholder) },
                     isError = error != null,
                     supportingText = {
                         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -70,7 +74,7 @@ internal fun AddProjectDialog(
                     onClick = {
                         scope.launch {
                             val picked = withContext(Dispatchers.IO) {
-                                DesktopUtils.pickDirectory("选择 Git 仓库")
+                                DesktopUtils.pickDirectory(strings.addProject.pickerTitle)
                             }
                             if (picked != null) {
                                 path = picked
@@ -80,7 +84,7 @@ internal fun AddProjectDialog(
                     },
                     enabled = !saving
                 ) {
-                    Text("选择文件夹…")
+                    Text(strings.addProject.pickFolder)
                 }
             }
         },
@@ -90,11 +94,11 @@ internal fun AddProjectDialog(
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
                 }
-                Text(confirmLabel)
+                Text(confirmText)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !saving) { Text("取消") }
+            TextButton(onClick = onDismiss, enabled = !saving) { Text(strings.common.cancel) }
         }
     )
 }

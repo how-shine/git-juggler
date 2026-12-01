@@ -11,10 +11,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.github.howshine.gitjuggler.i18n.LocalStrings
 import com.github.howshine.gitjuggler.model.Identity
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.util.GitRepositoryUtils
 import com.github.howshine.gitjuggler.util.PushGuard
+import com.github.howshine.gitjuggler.util.PushGuardViolationKind
 import com.github.howshine.gitjuggler.util.PushPreview
 import com.github.howshine.gitjuggler.util.RuleResolver
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +36,8 @@ internal fun PushPreviewDialog(
     currentBranch: String?,
     onDismiss: () -> Unit,
 ) {
+    val strings = LocalStrings.current
+    val p = strings.pushPreview
     var target by remember { mutableStateOf(currentBranch.orEmpty()) }
     var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     var preview by remember { mutableStateOf<PushPreview?>(null) }
@@ -69,7 +73,7 @@ internal fun PushPreviewDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("预检推送") },
+        title = { Text(p.title) },
         text = {
             Column(
                 Modifier
@@ -81,7 +85,7 @@ internal fun PushPreviewDialog(
                 OutlinedTextField(
                     value = target,
                     onValueChange = { target = it },
-                    label = { Text("目标分支") },
+                    label = { Text(p.targetBranch) },
                     placeholder = { Text("master") },
                     singleLine = true,
                     trailingIcon = {
@@ -90,7 +94,7 @@ internal fun PushPreviewDialog(
                                 onClick = { menuExpanded = true },
                                 enabled = suggestions.isNotEmpty()
                             ) {
-                                Icon(Icons.Default.ArrowDropDown, contentDescription = "选择分支")
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = p.selectBranch)
                             }
                             DropdownMenu(
                                 expanded = menuExpanded,
@@ -111,7 +115,7 @@ internal fun PushPreviewDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    "默认检查当前分支的同名远端；也可以改成实际要推送的目标分支。",
+                    p.hint,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -120,75 +124,77 @@ internal fun PushPreviewDialog(
                     loading -> Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("读取提交…", style = MaterialTheme.typography.bodySmall)
+                        Text(p.loading, style = MaterialTheme.typography.bodySmall)
                     }
 
-                    preview?.errorMessage != null -> Text(
-                        preview!!.errorMessage!!,
+                    preview?.error != null -> Text(
+                        strings.repoError(preview!!.error!!),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
 
                     preview != null && evaluation != null -> {
                         HorizontalDivider()
-                        Text("期望身份", style = MaterialTheme.typography.labelMedium)
+                        Text(p.expectedIdentity, style = MaterialTheme.typography.labelMedium)
                         Text(
                             expected?.let { "${it.name} · ${it.userName} <${it.userEmail}>" }
-                                ?: "无规则（守卫会跳过）",
+                                ?: p.noRule,
                             style = MaterialTheme.typography.bodySmall
                         )
                         Text(
-                            if (preview!!.usedRemoteRef) {
-                                "检查范围：目标分支远端引用之后的提交"
-                            } else {
-                                "检查范围：所有远端都没有的提交（按新分支处理）"
-                            },
+                            if (preview!!.usedRemoteRef) p.scopeRemote else p.scopeNewBranch,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            "待检查提交：${evaluation.checkedCount} 条",
+                            strings.checkedCommits(evaluation.checkedCount),
                             style = MaterialTheme.typography.bodySmall
                         )
                         Text(
-                            "基于本地远端跟踪引用，结果可能过期；预检前建议先 git fetch。",
+                            p.fetchHint,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         when {
                             !evaluation.hasRule -> Text(
-                                "目标分支没有可用规则，推送守卫不会检查这些提交。",
+                                p.noRuleNotice,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
                             evaluation.violations.isEmpty() -> Text(
-                                "没有发现身份不符的提交。",
+                                p.noViolations,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
 
                             else -> {
                                 Text(
-                                    "发现 ${evaluation.violations.size} 条不符：",
+                                    strings.violationCount(evaluation.violations.size),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.error
                                 )
                                 evaluation.violations.take(10).forEach { violation ->
                                     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                                         Text(
-                                            "${violation.commit.hash.take(7)}  ${violation.kinds.joinToString(" + ")}",
+                                            "${violation.commit.hash.take(7)}  " +
+                                                violation.kinds.joinToString(" + ") { kind ->
+                                                    when (kind) {
+                                                        PushGuardViolationKind.AUTHOR -> p.author
+                                                        PushGuardViolationKind.COMMITTER -> p.committer
+                                                    }
+                                                },
                                             style = MaterialTheme.typography.bodySmall,
                                             fontFamily = FontFamily.Monospace
                                         )
                                         Text(
-                                            "作者 ${violation.commit.authorName} <${violation.commit.authorEmail}>",
+                                            "${p.author} ${violation.commit.authorName} <${violation.commit.authorEmail}>",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         Text(
-                                            "提交者 ${violation.commit.committerName} <${violation.commit.committerEmail}>",
+                                            "${p.committer} ${violation.commit.committerName} <${violation.commit.committerEmail}>",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -197,14 +203,14 @@ internal fun PushPreviewDialog(
                                 val remaining = evaluation.violations.size - 10
                                 if (remaining > 0) {
                                     Text(
-                                        "还有 $remaining 条未显示。",
+                                        strings.remainingViolations(remaining),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
 
                                 HorizontalDivider()
-                                Text("修复", style = MaterialTheme.typography.labelMedium)
+                                Text(p.fixTitle, style = MaterialTheme.typography.labelMedium)
                                 Text(
                                     "git commit --amend --reset-author",
                                     style = MaterialTheme.typography.bodySmall,
@@ -216,7 +222,7 @@ internal fun PushPreviewDialog(
                                     fontFamily = FontFamily.Monospace
                                 )
                                 Text(
-                                    "确认要推：git push --no-verify",
+                                    "${p.bypassHint} git push --no-verify",
                                     style = MaterialTheme.typography.bodySmall,
                                     fontFamily = FontFamily.Monospace
                                 )
@@ -225,7 +231,7 @@ internal fun PushPreviewDialog(
 
                         if (evaluation.nameWarnings.isNotEmpty()) {
                             Text(
-                                "有 ${evaluation.nameWarnings.size} 条提交姓名不一致（仅提醒，守卫以邮箱为准）。",
+                                strings.nameWarningCount(evaluation.nameWarnings.size),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -235,10 +241,10 @@ internal fun PushPreviewDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭") }
+            TextButton(onClick = onDismiss) { Text(strings.common.close) }
         },
         dismissButton = {
-            TextButton(onClick = { reloadKey++ }) { Text("重新检查") }
+            TextButton(onClick = { reloadKey++ }) { Text(p.recheck) }
         }
     )
 }

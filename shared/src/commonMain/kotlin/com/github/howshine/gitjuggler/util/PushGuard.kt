@@ -2,10 +2,16 @@ package com.github.howshine.gitjuggler.util
 
 import com.github.howshine.gitjuggler.model.Identity
 
+/** 身份不符的角色。 */
+enum class PushGuardViolationKind {
+    AUTHOR,
+    COMMITTER,
+}
+
 /** 一条身份不符的提交，[kinds] 说明是作者、提交者还是两者。 */
 data class PushGuardViolation(
     val commit: CommitIdentity,
-    val kinds: List<String>,
+    val kinds: List<PushGuardViolationKind>,
 )
 
 /** 推送守卫的本地预检结果（不实际 push）。 */
@@ -57,8 +63,12 @@ object PushGuard {
             val authorEmail = commit.authorEmail.trim().lowercase()
             val committerEmail = commit.committerEmail.trim().lowercase()
             val kinds = buildList {
-                if (authorEmail in knownEmails && authorEmail != expectedEmail) add("作者")
-                if (committerEmail in knownEmails && committerEmail != expectedEmail) add("提交者")
+                if (authorEmail in knownEmails && authorEmail != expectedEmail) {
+                    add(PushGuardViolationKind.AUTHOR)
+                }
+                if (committerEmail in knownEmails && committerEmail != expectedEmail) {
+                    add(PushGuardViolationKind.COMMITTER)
+                }
             }
 
             when {

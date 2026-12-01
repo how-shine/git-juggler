@@ -13,15 +13,15 @@ data class HookInspection(
 /**
  * 钩子安装 / 卸载结果。
  *
- * 失败时 [message] 可以直接展示给用户；调用方不再需要靠布尔值猜原因。
+ * 失败时 [error] 是类型化原因，由 UI 按当前语言展示。
  */
 data class HookResult(
     val success: Boolean,
-    val message: String? = null,
+    val error: HookError? = null,
 ) {
     companion object {
         fun ok(): HookResult = HookResult(true)
-        fun fail(message: String): HookResult = HookResult(false, message)
+        fun fail(error: HookError): HookResult = HookResult(false, error)
     }
 }
 

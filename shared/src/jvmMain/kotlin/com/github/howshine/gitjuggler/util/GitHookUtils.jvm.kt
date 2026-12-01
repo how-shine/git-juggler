@@ -54,29 +54,29 @@ actual object GitHookUtils {
             try {
                 installHookInternal(repoPath, settings)
             } catch (exception: Exception) {
-                val message = "安装钩子失败：${exception.message ?: exception::class.simpleName ?: "未知错误"}"
-                AppLog.write("$message [$repoPath]")
-                HookResult.fail(message)
+                val detail = exception.message ?: exception::class.simpleName ?: "unknown"
+                AppLog.write("安装钩子失败：$detail [$repoPath]")
+                HookResult.fail(HookError.Unexpected(detail))
             }
         }
 
     private fun installHookInternal(repoPath: String, settings: Settings): HookResult {
         val resolvedPath = RepoPathUtils.normalize(repoPath)
         if (!RepoPathUtils.isValidGitRepo(resolvedPath)) {
-            return HookResult.fail("路径不存在或不是 Git 仓库：$resolvedPath")
+            return HookResult.fail(HookError.InvalidRepo)
         }
 
         hooksPathProblem(resolvedPath)?.let { return HookResult.fail(it) }
 
         val binding = settings.projectBindings.find { RepoPathUtils.matches(it.repoPath, resolvedPath) }
-            ?: return HookResult.fail("项目未绑定到 Git Juggler：$resolvedPath")
+            ?: return HookResult.fail(HookError.NotBound)
         if (binding.branches.isEmpty()) {
-            return HookResult.fail("项目还没有分支规则：$resolvedPath")
+            return HookResult.fail(HookError.NoRules)
         }
 
         val hooksDir = resolveHooksDir(resolvedPath)
         if (!hooksDir.exists() && !hooksDir.mkdirs()) {
-            return HookResult.fail("无法创建 hooks 目录：${hooksDir.absolutePath}")
+            return HookResult.fail(HookError.CannotCreateHooksDir(hooksDir.absolutePath))
         }
 
         // 判断当前是否已经由 Git Juggler 托管：避免把上一次写入的身份误记成“用户原有身份”
@@ -148,16 +148,16 @@ actual object GitHookUtils {
         try {
             uninstallHookInternal(repoPath)
         } catch (exception: Exception) {
-            val message = "卸载钩子失败：${exception.message ?: exception::class.simpleName ?: "未知错误"}"
-            AppLog.write("$message [$repoPath]")
-            HookResult.fail(message)
+            val detail = exception.message ?: exception::class.simpleName ?: "unknown"
+            AppLog.write("卸载钩子失败：$detail [$repoPath]")
+            HookResult.fail(HookError.Unexpected(detail))
         }
     }
 
     private fun uninstallHookInternal(repoPath: String): HookResult {
         val resolvedPath = RepoPathUtils.normalize(repoPath)
         if (!RepoPathUtils.isValidGitRepo(resolvedPath)) {
-            return HookResult.fail("路径不存在或不是 Git 仓库：$resolvedPath")
+            return HookResult.fail(HookError.InvalidRepo)
         }
 
         val hooksDir = resolveHooksDir(resolvedPath)
@@ -279,7 +279,7 @@ actual object GitHookUtils {
      * `core.hooksPath` 如果指向仓库外，很可能被多个仓库共用。
      * 此时每个仓库安装都会覆盖同名钩子，规则会串仓，因此直接拒绝安装并提示。
      */
-    private fun hooksPathProblem(repoPath: String): String? {
+    private fun hooksPathProblem(repoPath: String): HookError? {
         val configured = runGit(repoPath, "config", "--get", "core.hooksPath")
         if (configured.exitCode != 0 || configured.output.isBlank()) return null
 
@@ -304,8 +304,7 @@ actual object GitHookUtils {
         }
         if (insideRepo) return null
 
-        return "core.hooksPath 指向仓库外（${hooksPath.path}）。多个仓库共用同一 hooks 目录时会互相覆盖，" +
-            "请改成仓库内的目录，或先取消 core.hooksPath。"
+        return HookError.HooksPathOutside(hooksPath.path)
     }
 
     private fun resolveHooksDir(repoPath: String): File {
