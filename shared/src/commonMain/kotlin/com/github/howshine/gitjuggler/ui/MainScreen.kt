@@ -170,25 +170,34 @@ fun MainScreen(
             }
         }
 
-    fun persist(updated: Settings, syncRepo: String? = null) {
+    fun persist(updated: Settings, syncRepo: String? = null, successMessage: String? = null) {
         scope.launch {
             val saved = saveSettings(updated)
             if (saved.isFailure) {
                 notify(strings.saveFailed(saved.exceptionOrNull()?.message ?: strings.common.notSet))
                 return@launch
             }
-            syncHooks(updated, syncRepo).firstOrNull()?.let { notify(it) }
+            val hookError = syncHooks(updated, syncRepo).firstOrNull()
+            if (hookError != null) {
+                notify(hookError)
+            } else if (successMessage != null) {
+                notify(successMessage)
+            }
             refresh(updated, showSpinner = false)
         }
     }
 
-    fun updateProject(binding: ProjectBinding, transform: (ProjectBinding) -> ProjectBinding) {
+    fun updateProject(
+        binding: ProjectBinding,
+        successMessage: String? = null,
+        transform: (ProjectBinding) -> ProjectBinding,
+    ) {
         val updated = settings.copy(
             projectBindings = settings.projectBindings.map {
                 if (it.repoPath == binding.repoPath) transform(it) else it
             }
         )
-        persist(updated, binding.repoPath)
+        persist(updated, binding.repoPath, successMessage)
     }
 
     val selectedBinding = settings.projectBindings.find {
@@ -250,7 +259,10 @@ fun MainScreen(
                             updateProject(selectedBinding) { it.copy(guardMode = mode) }
                         },
                         onIdentityModeChange = { mode ->
-                            updateProject(selectedBinding) { it.copy(identityMode = mode) }
+                            updateProject(
+                                selectedBinding,
+                                successMessage = strings.identityModeSwitched(mode)
+                            ) { it.copy(identityMode = mode) }
                         },
                         onOpenFolder = { DesktopUtils.openDirectory(selectedBinding.repoPath) },
                         onEditPath = { editPathBinding = selectedBinding },

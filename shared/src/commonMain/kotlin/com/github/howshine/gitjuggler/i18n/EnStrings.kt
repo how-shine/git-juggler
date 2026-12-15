@@ -1,6 +1,7 @@
 package com.github.howshine.gitjuggler.i18n
 
 import com.github.howshine.gitjuggler.model.ConfigScope
+import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.util.HookError
 import com.github.howshine.gitjuggler.util.RepoError
@@ -267,6 +268,9 @@ object EnStrings : Strings() {
         uninstallSuccess = "Git Juggler hooks removed",
         repairFailed = "Repair failed",
     )
+
+    override fun identityModeSwitched(mode: IdentityMode) =
+        "Switched to ${identityModeLabel(mode)}"
 
     override fun loadFailedBody(error: String) = "Error: $error"
 

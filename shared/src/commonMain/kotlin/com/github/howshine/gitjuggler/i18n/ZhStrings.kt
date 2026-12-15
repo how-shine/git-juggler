@@ -1,6 +1,7 @@
 package com.github.howshine.gitjuggler.i18n
 
 import com.github.howshine.gitjuggler.model.ConfigScope
+import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.util.HookError
 import com.github.howshine.gitjuggler.util.RepoError
@@ -267,6 +268,9 @@ object ZhStrings : Strings() {
         uninstallSuccess = "已卸载 Git Juggler 钩子",
         repairFailed = "修复失败",
     )
+
+    override fun identityModeSwitched(mode: IdentityMode) =
+        "已切换到「${identityModeLabel(mode)}」模式"
 
     override fun loadFailedBody(error: String) = "错误: $error"
 

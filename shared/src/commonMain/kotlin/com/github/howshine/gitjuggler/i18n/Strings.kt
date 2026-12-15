@@ -22,6 +22,7 @@ abstract class Strings {
     abstract val pushPreview: PushPreviewStrings
     abstract val errors: ErrorStrings
 
+    abstract fun identityModeSwitched(mode: IdentityMode): String
     abstract fun loadFailedBody(error: String): String
     abstract fun logPath(path: String): String
     abstract fun crashMessage(logPath: String, message: String?): String

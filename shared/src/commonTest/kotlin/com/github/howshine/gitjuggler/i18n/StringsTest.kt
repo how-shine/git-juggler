@@ -1,6 +1,7 @@
 package com.github.howshine.gitjuggler.i18n
 
 import com.github.howshine.gitjuggler.model.ConfigScope
+import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.util.HookError
 import kotlin.test.Test
@@ -61,6 +62,14 @@ class StringsTest {
         assertTrue(zh.contains("/tmp/hooks"))
         assertTrue(en.contains("/tmp/hooks"))
         assertTrue(zh != en)
+    }
+
+    @Test
+    fun identityModeSwitchMessages() {
+        assertTrue(ZhStrings.identityModeSwitched(IdentityMode.INCLUDE_IF).contains("includeIf"))
+        assertTrue(ZhStrings.identityModeSwitched(IdentityMode.HOOK).contains("Git 钩子"))
+        assertTrue(EnStrings.identityModeSwitched(IdentityMode.HOOK).contains("Git hooks"))
+        assertTrue(EnStrings.identityModeSwitched(IdentityMode.INCLUDE_IF).contains("includeIf"))
     }
 
     @Test
