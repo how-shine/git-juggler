@@ -18,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -30,6 +31,8 @@ import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.model.RepoStatus
+import com.github.howshine.gitjuggler.model.RemoteUrlRule
+import com.github.howshine.gitjuggler.model.hasIdentityConfig
 import com.github.howshine.gitjuggler.util.HookScripts
 import com.github.howshine.gitjuggler.util.RepoError
 import com.github.howshine.gitjuggler.util.gitSupportsIncludeIf
@@ -49,6 +52,9 @@ internal fun ProjectDetail(
     onEditRule: (BranchRule) -> Unit,
     onDeleteRule: (BranchRule) -> Unit,
     onFallbackIdentityChange: (String?) -> Unit,
+    onAddRemoteRule: () -> Unit,
+    onEditRemoteRule: (RemoteUrlRule) -> Unit,
+    onDeleteRemoteRule: (RemoteUrlRule) -> Unit,
     onGuardModeChange: (GuardMode) -> Unit,
     onIdentityModeChange: (IdentityMode) -> Unit,
     onOpenFolder: () -> Unit,
@@ -105,6 +111,14 @@ internal fun ProjectDetail(
                 onEditRule = onEditRule,
                 onDeleteRule = onDeleteRule,
                 onFallbackIdentityChange = onFallbackIdentityChange
+            )
+            RemoteRulesSection(
+                binding = binding,
+                identities = identities,
+                nativeMode = binding.identityMode == IdentityMode.INCLUDE_IF,
+                onAdd = onAddRemoteRule,
+                onEdit = onEditRemoteRule,
+                onDelete = onDeleteRemoteRule
             )
             GuardSection(binding = binding, onGuardModeChange = onGuardModeChange)
         }
@@ -619,12 +633,131 @@ private fun RuleRow(
 }
 
 @Composable
+private fun RemoteRulesSection(
+    binding: ProjectBinding,
+    identities: List<Identity>,
+    nativeMode: Boolean,
+    onAdd: () -> Unit,
+    onEdit: (RemoteUrlRule) -> Unit,
+    onDelete: (RemoteUrlRule) -> Unit,
+) {
+    val strings = LocalStrings.current
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    strings.detail.remoteRules,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onAdd, enabled = nativeMode) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(strings.detail.addRule)
+                }
+            }
+
+            Text(
+                if (nativeMode) strings.detail.remoteRulesHint else strings.detail.remoteRulesNativeOnly,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (nativeMode) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.error
+                }
+            )
+
+            if (binding.remoteRules.isEmpty()) {
+                Text(
+                    strings.detail.noRemoteRulesHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                HorizontalDivider()
+                binding.remoteRules.forEach { rule ->
+                    val identity = identities.find { it.id == rule.identityId }
+                    val state = when {
+                        rule.identityId == null -> strings.detail.stateNoIdentity
+                        identity == null -> strings.detail.stateIdentityMissing
+                        !identity.enable -> strings.detail.stateIdentityDisabled
+                        else -> strings.detail.stateEffective
+                    }
+                    val stateColor = when {
+                        rule.identityId == null || identity == null || !identity.enable ->
+                            MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                rule.urlPattern,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                identity?.name ?: "—",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            state,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = stateColor
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            IconButton(
+                                onClick = { onEdit(rule) },
+                                enabled = nativeMode,
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Edit,
+                                    contentDescription = strings.common.edit,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { onDelete(rule) },
+                                enabled = nativeMode,
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = strings.common.delete,
+                                    modifier = Modifier.size(14.dp),
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider()
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun GuardSection(
     binding: ProjectBinding,
     onGuardModeChange: (GuardMode) -> Unit,
 ) {
     val strings = LocalStrings.current
-    val enabled = binding.branches.isNotEmpty() || binding.fallbackIdentityId != null
+    val enabled = binding.hasIdentityConfig()
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

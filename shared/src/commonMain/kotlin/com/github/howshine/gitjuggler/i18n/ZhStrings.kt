@@ -124,6 +124,22 @@ object ZhStrings : Strings() {
         fallbackIdentity = "兜底身份",
         fallbackHint = "未在下方列出的分支使用这个身份；不设置则回退仓库原有 / 全局身份。",
         fallbackSaved = "兜底身份已更新",
+        remoteRules = "远端 URL 规则",
+        remoteRulesNativeOnly = "远端 URL 规则仅在原生 includeIf 模式下生效；请先在上方切换「身份切换方式」。",
+        remoteRulesHint = "按 remote URL 匹配；多条规则同时匹配时靠后的覆盖靠前；分支规则优先。",
+        noRemoteRulesHint = "还没有远端规则。",
+        remoteRuleSaved = "远端规则已保存",
+        remoteRuleDeleted = "远端规则已删除",
+        remoteRuleTitleAdd = "添加远端 URL 规则",
+        remoteRuleTitleEdit = "编辑远端 URL 规则",
+        remoteRulePattern = "URL 匹配模式",
+        remoteRulePatternPlaceholder = "git@github.com:my-company/**",
+        remoteRulePatternHint = "支持 Git glob：*、?、**/、/**；SSH 和 HTTPS 是不同 URL。",
+        remoteRuleDuplicate = "该模式已有规则",
+        remoteRulePatternRequired = "请输入匹配模式",
+        remoteRuleUseUrl = "使用当前仓库远端 URL",
+        remoteRuleNoUrls = "当前仓库没有远端 URL",
+        remoteRuleDeleteTitle = "删除远端规则",
         projectAdded = "项目已添加",
         projectPathUpdated = "项目路径已更新",
         projectRemoved = "项目已移除",
@@ -258,6 +274,7 @@ object ZhStrings : Strings() {
         gitVersion = "Git 版本",
         identityMode = "身份模式",
         includeIf = "includeIf 配置",
+        remoteUrls = "远端 URL",
     )
 
     override val pushPreview = PushPreviewStrings(
@@ -340,6 +357,9 @@ object ZhStrings : Strings() {
 
     override fun ruleDeleteConfirm(branch: String) =
         "删除「$branch」的规则吗？该分支会回退到仓库原有或全局身份。"
+
+    override fun remoteRuleDeleteConfirm(pattern: String) =
+        "删除远端规则「$pattern」吗？"
 
     override fun identityDeleteConfirm(name: String, usage: Int): String =
         if (usage == 0) {

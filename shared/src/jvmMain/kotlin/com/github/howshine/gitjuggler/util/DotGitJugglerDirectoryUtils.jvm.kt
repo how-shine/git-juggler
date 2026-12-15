@@ -127,6 +127,14 @@ actual object DotGitJugglerDirectoryUtils {
             if (ruleIds.any { it.isBlank() } || ruleIds.size != ruleIds.toSet().size) {
                 return ImportError.InvalidContent
             }
+            val remotePatterns = bindings[i].remoteRules.map { it.urlPattern.trim() }
+            if (remotePatterns.any { it.isEmpty() } || remotePatterns.size != remotePatterns.toSet().size) {
+                return ImportError.InvalidContent
+            }
+            val remoteIds = bindings[i].remoteRules.map { it.id }
+            if (remoteIds.any { it.isBlank() } || remoteIds.size != remoteIds.toSet().size) {
+                return ImportError.InvalidContent
+            }
         }
 
         return null

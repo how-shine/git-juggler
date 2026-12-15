@@ -53,8 +53,21 @@ actual object GitRepositoryUtils {
             hooksDir = readHooksDir(repoPath),
             gitVersion = cachedGitVersion,
             identityLayers = readIdentityLayers(repoPath),
+            remoteUrls = readRemoteUrls(repoPath),
             managedByJuggler = getConfig(repoPath, "git-juggler.managed") == "true",
         )
+    }
+
+    /** 读取所有 `remote.<name>.url` 的值（hasconfig 只看 remote URL，不看 pushurl）。 */
+    private fun readRemoteUrls(repoPath: String): List<String> {
+        val (exitCode, output) = runGit(repoPath, "config", "--get-regexp", """^remote\..*\.url$""")
+        if (exitCode != 0 || output.isBlank()) return emptyList()
+        return output.lines()
+            .mapNotNull { line ->
+                val value = line.substringAfter(' ', "").trim()
+                value.takeIf { it.isNotEmpty() }
+            }
+            .distinct()
     }
 
     /**

@@ -6,6 +6,7 @@ import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.Identity
 import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.ProjectBinding
+import com.github.howshine.gitjuggler.model.RemoteUrlRule
 import com.github.howshine.gitjuggler.model.Settings
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -510,6 +511,7 @@ class GitHookUtilsTest {
         val (repo, remote) = setupRepoWithRemote()
         try {
             commitAs(repo, "Work User", "work@test", "new commit")
+            assertTrue(GitRepositoryUtils.readSnapshot(repo.absolutePath).remoteUrls.isNotEmpty())
 
             val preview = GitRepositoryUtils.previewPush(repo.absolutePath, "master")
 
@@ -760,6 +762,53 @@ class GitHookUtilsTest {
             assertEquals("Work User", git(repo, "config", "user.name").trim())
         } finally {
             repo.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun nativeModeMatchesRemoteUrlRulesAndGuards() = runBlocking {
+        val (repo, remote) = setupRepoWithRemote()
+        try {
+            // 用正斜杠路径作为 remote URL，避免 Windows 反斜杠在 glob 里转义
+            val originUrl = remote.absolutePath.replace('\\', '/')
+            git(repo, "remote", "set-url", "origin", originUrl)
+
+            val work = Identity(id = "work", name = "工作", userName = "Work User", userEmail = "work@test")
+            val personal = Identity(id = "personal", name = "个人", userName = "Personal", userEmail = "personal@test")
+            val settings = Settings(
+                identities = listOf(work, personal),
+                projectBindings = listOf(
+                    ProjectBinding(
+                        repoPath = repo.absolutePath,
+                        guardMode = GuardMode.BLOCK,
+                        identityMode = IdentityMode.INCLUDE_IF,
+                        fallbackIdentityId = personal.id,
+                        remoteRules = listOf(
+                            RemoteUrlRule(id = "rr1", urlPattern = originUrl, identityId = work.id)
+                        )
+                    )
+                )
+            )
+
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, settings).success)
+
+            val configText = File(repo, ".git/config").readText()
+            assertTrue(configText.contains("hasconfig:remote.*.url:"), "应写入 hasconfig includeIf")
+            assertEquals("Work User", git(repo, "config", "user.name").trim())
+            assertEquals("work@test", git(repo, "config", "user.email").trim())
+
+            // 未匹配分支也应用远端规则身份
+            git(repo, "checkout", "-q", "-b", "feature/x")
+            assertEquals("Work User", git(repo, "config", "user.name").trim())
+
+            // 守卫按远端规则检查：错误身份提交被拦截
+            commitAs(repo, "Personal User", "personal@test", "wrong identity on remote-rule branch")
+            val (exitCode, output) = gitResult(repo, "push", "-u", "origin", "feature/x")
+            assertTrue(exitCode != 0, "远端规则身份应被守卫检查: $output")
+            assertContains(output, "Git Juggler")
+        } finally {
+            repo.deleteRecursively()
+            remote.deleteRecursively()
         }
     }
 }

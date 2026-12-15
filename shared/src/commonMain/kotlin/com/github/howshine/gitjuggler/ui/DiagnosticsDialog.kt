@@ -44,6 +44,7 @@ internal fun DiagnosticsDialog(
         appendLine("${d.validPath}: ${status.valid}")
         appendLine("${d.currentBranch}: ${status.currentBranch ?: d.detachedHead}")
         appendLine("${d.remote}: ${status.remoteHost ?: d.none}")
+        appendLine("${d.remoteUrls}: ${status.remoteUrls.joinToString(", ").ifBlank { d.none }}")
         appendLine(
             "${d.expectedIdentity}: " + (
                 status.expectedIdentity?.let { "${it.name} / ${it.userName} <${it.userEmail}>" }

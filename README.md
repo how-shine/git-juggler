@@ -69,9 +69,18 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 - **原生 includeIf（需要 Git 2.36+）**：在仓库 local 配置末尾写入托管块，用
   `includeIf "onbranch:<branch>"` 指向 `~/.git-juggler/include/<repo-id>/` 下的身份片段；
   不再安装 `post-checkout`，推送守卫仍使用 `pre-push`。
-  - 未匹配规则的分支和分离 HEAD 回退到安装前的原有 local 身份（没有则回退全局）；
+  - 未匹配规则的分支和分离 HEAD 回退到兜底身份或安装前的原有 local 身份（都没有则回退全局）；
   - 托管块以 `# >>> git-juggler:includeIf (managed) >>>` 起止，切换回钩子模式或卸载时自动移除；
   - 片段包含兜底身份或原有 local 身份（`default.gitconfig`，优先项目兜底身份）和各分支规则（`rule-N.gitconfig`）。
+
+#### 远端 URL 规则（仅原生 includeIf 模式）
+
+- 项目可配置「远端 URL 规则」：把 Git 的 `hasconfig:remote.*.url:<pattern>` 写进 local includeIf 块；
+- URL 匹配模式支持 Git glob（`*`、`?`、`**`），例如 `git@github.com:my-company/**`；
+  弹窗里可从当前仓库的 remote URL 快捷填入；
+- 优先级：分支规则 > 远端 URL 规则（多条同时匹配时靠后的覆盖靠前）> 兜底身份 > 原有 local / 全局身份；
+- 匹配到的远端规则同样参与期望身份展示、推送预检和 `pre-push` 守卫；
+- 切换回 Git 钩子模式后，远端规则保留但不生效。
 
 ### 界面
 

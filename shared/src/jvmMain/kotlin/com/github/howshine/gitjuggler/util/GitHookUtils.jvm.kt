@@ -5,6 +5,7 @@ import com.github.howshine.gitjuggler.model.Identity
 import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.Settings
+import com.github.howshine.gitjuggler.model.hasIdentityConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -75,16 +76,27 @@ actual object GitHookUtils {
 
         val binding = settings.projectBindings.find { RepoPathUtils.matches(it.repoPath, resolvedPath) }
             ?: return HookResult.fail(HookError.NotBound)
-        if (binding.branches.isEmpty() && binding.fallbackIdentityId == null) {
+        if (!binding.hasIdentityConfig()) {
             return HookResult.fail(HookError.NoRules)
         }
-
-        val fallback = RuleResolver.resolveFallback(binding, settings.identities)
 
         val native = binding.identityMode == IdentityMode.INCLUDE_IF
         if (native && !gitSupportsIncludeIf(GitRepositoryUtils.gitVersion())) {
             return HookResult.fail(HookError.IncludeIfUnsupported)
         }
+
+        // 远端规则只在原生模式下生效；它高于兜底身份、低于分支规则，守卫的期望身份同样按此取值
+        val remoteUrls = if (native) {
+            GitRepositoryUtils.readSnapshot(resolvedPath).remoteUrls
+        } else {
+            emptyList()
+        }
+        val matchedRemote = if (native) {
+            RuleResolver.resolveRemote(binding, settings.identities, remoteUrls)
+        } else {
+            null
+        }
+        val fallback = matchedRemote ?: RuleResolver.resolveFallback(binding, settings.identities)
 
         val guardEnabled = binding.guardMode != GuardMode.OFF
         val desiredHooks = buildList {
@@ -145,7 +157,7 @@ actual object GitHookUtils {
             // 先把 local 基线还原成安装前的原有身份，未匹配分支 / 分离 HEAD 就回退到它
             restoreOriginalIdentity(resolvedPath, CONFIG_SCOPE_LOCAL)
             clearWorktreeOverrides(resolvedPath)
-            writeIncludeIfConfig(resolvedPath, binding, settings.identities)
+            writeIncludeIfConfig(resolvedPath, binding, settings.identities, remoteUrls)
             setConfig(resolvedPath, CONFIG_SCOPE_LOCAL, IDENTITY_MODE_KEY, "includeIf")
         } else {
             removeIncludeIfConfig(resolvedPath)
@@ -358,6 +370,7 @@ actual object GitHookUtils {
         repoPath: String,
         binding: ProjectBinding,
         identities: List<Identity>,
+        remoteUrls: List<String>,
     ) {
         val includeDir = includeDirFor(repoPath)
         if (includeDir.exists()) {
@@ -383,6 +396,17 @@ actual object GitHookUtils {
             writeIdentityFragment(defaultFile, defaultName, defaultEmail)
             lines += "[include]"
             lines += "\tpath = ${quoteConfigValue(defaultFile.absolutePath.replace('\\', '/'))}"
+        }
+
+        // 远端规则：后添加的覆盖先添加的；放在分支规则之前，所以分支规则仍然优先
+        binding.remoteRules.forEachIndexed { index, rule ->
+            val identity = identities.firstOrNull { it.id == rule.identityId && it.enable }
+                ?: return@forEachIndexed
+            if (rule.urlPattern.isBlank()) return@forEachIndexed
+            val fragment = File(includeDir, "remote-${index + 1}.gitconfig")
+            writeIdentityFragment(fragment, identity.userName, identity.userEmail)
+            lines += "[includeIf ${quoteConfigSubsection("hasconfig:remote.*.url:${rule.urlPattern}")}]"
+            lines += "\tpath = ${quoteConfigValue(fragment.absolutePath.replace('\\', '/'))}"
         }
 
         HookScripts.resolveEffectiveRules(binding.branches, identities).forEachIndexed { index, (rule, identity) ->

@@ -124,6 +124,22 @@ object EnStrings : Strings() {
         fallbackIdentity = "Fallback identity",
         fallbackHint = "Branches not listed below use this identity; leave unset to fall back to the repository/global identity.",
         fallbackSaved = "Fallback identity updated",
+        remoteRules = "Remote URL rules",
+        remoteRulesNativeOnly = "Remote URL rules only apply in native includeIf mode; switch \"Identity switching\" above first.",
+        remoteRulesHint = "Matched against remote URLs; if several rules match, later ones win; branch rules take precedence.",
+        noRemoteRulesHint = "No remote URL rules yet.",
+        remoteRuleSaved = "Remote URL rule saved",
+        remoteRuleDeleted = "Remote URL rule deleted",
+        remoteRuleTitleAdd = "Add remote URL rule",
+        remoteRuleTitleEdit = "Edit remote URL rule",
+        remoteRulePattern = "URL pattern",
+        remoteRulePatternPlaceholder = "git@github.com:my-company/**",
+        remoteRulePatternHint = "Supports Git glob: *, ?, **/, /**; SSH and HTTPS are different URLs.",
+        remoteRuleDuplicate = "A rule with this pattern already exists",
+        remoteRulePatternRequired = "Pattern is required",
+        remoteRuleUseUrl = "Use current remote URL",
+        remoteRuleNoUrls = "This repository has no remote URLs",
+        remoteRuleDeleteTitle = "Delete remote URL rule",
         projectAdded = "Project added",
         projectPathUpdated = "Project path updated",
         projectRemoved = "Project removed",
@@ -258,6 +274,7 @@ object EnStrings : Strings() {
         gitVersion = "Git version",
         identityMode = "Identity mode",
         includeIf = "includeIf config",
+        remoteUrls = "Remote URLs",
     )
 
     override val pushPreview = PushPreviewStrings(
@@ -357,6 +374,9 @@ object EnStrings : Strings() {
 
     override fun ruleDeleteConfirm(branch: String) =
         "Delete the rule for \"$branch\"? The branch will fall back to the repository or global identity."
+
+    override fun remoteRuleDeleteConfirm(pattern: String) =
+        "Delete remote URL rule \"$pattern\"?"
 
     override fun identityDeleteConfirm(name: String, usage: Int): String =
         if (usage == 0) {

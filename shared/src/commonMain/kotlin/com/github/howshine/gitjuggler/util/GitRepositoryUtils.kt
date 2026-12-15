@@ -15,6 +15,8 @@ data class RepoSnapshot(
     val gitVersion: String? = null,
     /** user.name / user.email 在各配置层级的值，按优先级从低到高。 */
     val identityLayers: List<IdentityLayer> = emptyList(),
+    /** 仓库所有 remote 的 URL，用于匹配 hasconfig 远端规则。 */
+    val remoteUrls: List<String> = emptyList(),
     /** 仓库是否由 Git Juggler 托管（git-juggler.managed=true）。 */
     val managedByJuggler: Boolean = false,
     val error: RepoError? = null,

@@ -39,6 +39,7 @@ abstract class Strings {
     abstract fun remainingViolations(count: Int): String
     abstract fun projectRemoveConfirm(path: String): String
     abstract fun ruleDeleteConfirm(branch: String): String
+    abstract fun remoteRuleDeleteConfirm(pattern: String): String
     abstract fun identityDeleteConfirm(name: String, usage: Int): String
     abstract fun saveFailed(detail: String): String
     abstract fun refreshFailed(detail: String): String
@@ -194,6 +195,22 @@ data class DetailStrings(
     val fallbackIdentity: String,
     val fallbackHint: String,
     val fallbackSaved: String,
+    val remoteRules: String,
+    val remoteRulesNativeOnly: String,
+    val remoteRulesHint: String,
+    val noRemoteRulesHint: String,
+    val remoteRuleSaved: String,
+    val remoteRuleDeleted: String,
+    val remoteRuleTitleAdd: String,
+    val remoteRuleTitleEdit: String,
+    val remoteRulePattern: String,
+    val remoteRulePatternPlaceholder: String,
+    val remoteRulePatternHint: String,
+    val remoteRuleDuplicate: String,
+    val remoteRulePatternRequired: String,
+    val remoteRuleUseUrl: String,
+    val remoteRuleNoUrls: String,
+    val remoteRuleDeleteTitle: String,
     val projectAdded: String,
     val projectPathUpdated: String,
     val projectRemoved: String,
@@ -328,6 +345,7 @@ data class DiagnosticsStrings(
     val gitVersion: String,
     val identityMode: String,
     val includeIf: String,
+    val remoteUrls: String,
 )
 
 data class PushPreviewStrings(

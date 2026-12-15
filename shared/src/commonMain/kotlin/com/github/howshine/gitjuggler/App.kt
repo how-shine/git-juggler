@@ -23,6 +23,7 @@ import com.github.howshine.gitjuggler.i18n.Strings
 import com.github.howshine.gitjuggler.i18n.stringsFor
 import com.github.howshine.gitjuggler.i18n.stringsForSystem
 import com.github.howshine.gitjuggler.model.Settings
+import com.github.howshine.gitjuggler.model.hasIdentityConfig
 import com.github.howshine.gitjuggler.ui.MainScreen
 import com.github.howshine.gitjuggler.ui.theme.GitJugglerTheme
 import com.github.howshine.gitjuggler.util.AppLog
@@ -78,7 +79,7 @@ fun App() {
         if (loaded.preferences.syncOnLaunch) {
             startupWarnings = withContext(Dispatchers.IO) {
                 loaded.projectBindings
-                    .filter { it.branches.isNotEmpty() || it.fallbackIdentityId != null }
+                    .filter { it.hasIdentityConfig() }
                     .mapNotNull { binding ->
                         val result = GitHookUtils.installHook(binding.repoPath, loaded)
                         if (result.success) {

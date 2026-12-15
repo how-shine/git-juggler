@@ -14,8 +14,10 @@ import com.github.howshine.gitjuggler.i18n.LocalStrings
 import com.github.howshine.gitjuggler.i18n.Strings
 import com.github.howshine.gitjuggler.model.BranchRule
 import com.github.howshine.gitjuggler.model.ProjectBinding
+import com.github.howshine.gitjuggler.model.RemoteUrlRule
 import com.github.howshine.gitjuggler.model.RepoStatus
 import com.github.howshine.gitjuggler.model.Settings
+import com.github.howshine.gitjuggler.model.hasIdentityConfig
 import com.github.howshine.gitjuggler.util.AppLog
 import com.github.howshine.gitjuggler.util.DesktopUtils
 import com.github.howshine.gitjuggler.util.DotGitJugglerDirectoryUtils
@@ -41,6 +43,11 @@ import kotlin.time.TimeSource
 private data class RuleRequest(
     val projectPath: String,
     val rule: BranchRule?,
+)
+
+private data class RemoteRuleRequest(
+    val projectPath: String,
+    val rule: RemoteUrlRule?,
 )
 
 private fun Strings.hookMessage(result: HookResult): String =
@@ -71,12 +78,14 @@ fun MainScreen(
     }
     var showAddProject by remember { mutableStateOf(false) }
     var ruleRequest by remember { mutableStateOf<RuleRequest?>(null) }
+    var remoteRuleRequest by remember { mutableStateOf<RemoteRuleRequest?>(null) }
     var showIdentities by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showDiagnostics by remember { mutableStateOf(false) }
     var showPreviewPush by remember { mutableStateOf(false) }
     var pendingRemove by remember { mutableStateOf<ProjectBinding?>(null) }
     var pendingDeleteRule by remember { mutableStateOf<Pair<ProjectBinding, BranchRule>?>(null) }
+    var pendingDeleteRemoteRule by remember { mutableStateOf<Pair<ProjectBinding, RemoteUrlRule>?>(null) }
     var pendingUninstall by remember { mutableStateOf(false) }
     var editPathBinding by remember { mutableStateOf<ProjectBinding?>(null) }
     var lastRefreshMark by remember { mutableStateOf<TimeMark?>(null) }
@@ -190,7 +199,7 @@ fun MainScreen(
                     }
                     return@withContext emptyList()
                 }
-                val result = if (binding.branches.isEmpty() && binding.fallbackIdentityId == null) {
+                val result = if (!binding.hasIdentityConfig()) {
                     GitHookUtils.uninstallHook(repoPath)
                 } else {
                     GitHookUtils.installHook(repoPath, updated)
@@ -198,7 +207,7 @@ fun MainScreen(
                 if (result.success) emptyList() else listOf(strings.hookMessage(result))
             } else {
                 updated.projectBindings
-                    .filter { it.branches.isNotEmpty() || it.fallbackIdentityId != null }
+                    .filter { it.hasIdentityConfig() }
                     .mapNotNull { binding ->
                         val result = GitHookUtils.installHook(binding.repoPath, updated)
                         if (result.success) {
@@ -305,6 +314,15 @@ fun MainScreen(
                                 successMessage = strings.detail.fallbackSaved
                             ) { it.copy(fallbackIdentityId = identityId) }
                         },
+                        onAddRemoteRule = {
+                            remoteRuleRequest = RemoteRuleRequest(selectedBinding.repoPath, null)
+                        },
+                        onEditRemoteRule = { rule ->
+                            remoteRuleRequest = RemoteRuleRequest(selectedBinding.repoPath, rule)
+                        },
+                        onDeleteRemoteRule = { rule ->
+                            pendingDeleteRemoteRule = selectedBinding to rule
+                        },
                         onGuardModeChange = { mode ->
                             updateProject(
                                 selectedBinding,
@@ -392,6 +410,50 @@ fun MainScreen(
         )
     }
 
+    remoteRuleRequest?.let { request ->
+        val targetBinding = settings.projectBindings.find { it.repoPath == request.projectPath }
+        val existingRule = request.rule
+        RemoteRuleDialog(
+            existingRule = existingRule,
+            usedPatterns = targetBinding?.remoteRules?.map { it.urlPattern } ?: emptyList(),
+            identities = settings.identities,
+            remoteUrls = selectedStatus?.remoteUrls ?: emptyList(),
+            onDismiss = { remoteRuleRequest = null },
+            onSave = { urlPattern, identityId ->
+                if (targetBinding != null) {
+                    val updatedRules = if (existingRule == null) {
+                        targetBinding.remoteRules + RemoteUrlRule(
+                            id = IdGeneratorUtils.generateId(),
+                            urlPattern = urlPattern,
+                            identityId = identityId
+                        )
+                    } else {
+                        targetBinding.remoteRules.map {
+                            if (it.id == existingRule.id) {
+                                it.copy(urlPattern = urlPattern, identityId = identityId)
+                            } else {
+                                it
+                            }
+                        }
+                    }
+                    updateProject(
+                        targetBinding,
+                        successMessage = strings.detail.remoteRuleSaved
+                    ) { it.copy(remoteRules = updatedRules) }
+                }
+                remoteRuleRequest = null
+            },
+            onDelete = if (existingRule != null && targetBinding != null) {
+                {
+                    pendingDeleteRemoteRule = targetBinding to existingRule
+                    remoteRuleRequest = null
+                }
+            } else {
+                null
+            }
+        )
+    }
+
     if (showIdentities) {
         IdentitiesDialog(
             identities = settings.identities,
@@ -421,9 +483,7 @@ fun MainScreen(
                 if (errors.isEmpty()) {
                     Notice(
                         strings.syncedProjects(
-                            settings.projectBindings.count {
-                                it.branches.isNotEmpty() || it.fallbackIdentityId != null
-                            }
+                            settings.projectBindings.count { it.hasIdentityConfig() }
                         ),
                         NoticeLevel.SUCCESS
                     )
@@ -555,6 +615,7 @@ fun MainScreen(
             binding = selectedBinding,
             identities = settings.identities,
             currentBranch = selectedStatus?.currentBranch,
+            remoteUrls = selectedStatus?.remoteUrls ?: emptyList(),
             onDismiss = { showPreviewPush = false }
         )
     }
@@ -625,6 +686,39 @@ fun MainScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteRule = null }) { Text(strings.common.cancel) }
+            }
+        )
+    }
+
+    pendingDeleteRemoteRule?.let { (binding, rule) ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteRemoteRule = null },
+            title = { Text(strings.detail.remoteRuleDeleteTitle) },
+            text = { Text(strings.remoteRuleDeleteConfirm(rule.urlPattern)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val updated = settings.copy(
+                            projectBindings = settings.projectBindings.map {
+                                if (it.repoPath == binding.repoPath) {
+                                    it.copy(remoteRules = it.remoteRules.filterNot { r -> r.id == rule.id })
+                                } else {
+                                    it
+                                }
+                            }
+                        )
+                        pendingDeleteRemoteRule = null
+                        persist(updated, binding.repoPath, successMessage = strings.detail.remoteRuleDeleted)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text(strings.common.delete)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteRemoteRule = null }) { Text(strings.common.cancel) }
             }
         )
     }

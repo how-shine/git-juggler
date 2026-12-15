@@ -3,6 +3,7 @@ package com.github.howshine.gitjuggler.util
 import com.github.howshine.gitjuggler.model.BranchRule
 import com.github.howshine.gitjuggler.model.Identity
 import com.github.howshine.gitjuggler.model.ProjectBinding
+import com.github.howshine.gitjuggler.model.RemoteUrlRule
 import com.github.howshine.gitjuggler.model.Settings
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
@@ -23,6 +24,9 @@ class SettingsImportExportTest {
                 repoPath = "/tmp/repo",
                 branches = listOf(BranchRule(id = "r1", branchName = "master", identityId = "work")),
                 fallbackIdentityId = "work",
+                remoteRules = listOf(
+                    RemoteUrlRule(id = "rr1", urlPattern = "git@github.com:org/**", identityId = "work")
+                ),
             )
         )
     )
