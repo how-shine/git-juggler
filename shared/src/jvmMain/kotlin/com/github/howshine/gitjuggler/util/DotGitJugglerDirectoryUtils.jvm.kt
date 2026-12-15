@@ -42,7 +42,7 @@ actual object DotGitJugglerDirectoryUtils {
     actual suspend fun saveSettings(settings: Settings) {
         writeMutex.withLock {
             withContext(Dispatchers.IO) {
-                writeAtomic(settings)
+                writeAtomic(settingsJsonPath, json.encodeToString(settings))
             }
         }
     }
@@ -55,26 +55,99 @@ actual object DotGitJugglerDirectoryUtils {
                     val backup = dotGitJugglerPath.resolve("settings.json.bak-${System.currentTimeMillis()}")
                     Files.copy(settingsJsonPath, backup, StandardCopyOption.REPLACE_EXISTING)
                 }
-                writeAtomic(Settings())
+                writeAtomic(settingsJsonPath, json.encodeToString(Settings()))
             }
         }
     }
 
+    actual suspend fun backupCurrent(): Result<Unit> = runCatching {
+        writeMutex.withLock {
+            withContext(Dispatchers.IO) {
+                if (Files.exists(settingsJsonPath)) {
+                    val backup = dotGitJugglerPath.resolve("settings.json.bak-${System.currentTimeMillis()}")
+                    Files.copy(settingsJsonPath, backup, StandardCopyOption.REPLACE_EXISTING)
+                }
+            }
+        }
+    }
+
+    actual suspend fun exportSettings(settings: Settings, destination: String): Result<Unit> =
+        runCatching {
+            withContext(Dispatchers.IO) {
+                val target = Path.of(destination).toAbsolutePath()
+                target.parent?.let { Files.createDirectories(it) }
+                writeAtomic(target, json.encodeToString(settings))
+            }
+        }
+
+    actual suspend fun importSettings(source: String): ImportResult = withContext(Dispatchers.IO) {
+        val text = try {
+            Files.readString(Path.of(source))
+        } catch (_: Exception) {
+            return@withContext ImportResult(error = ImportError.Unreadable)
+        }
+
+        val settings = try {
+            json.decodeFromString<Settings>(text)
+        } catch (_: Exception) {
+            return@withContext ImportResult(error = ImportError.InvalidJson)
+        }
+
+        val error = validateImported(settings)
+        if (error != null) ImportResult(error = error) else ImportResult(settings = settings)
+    }
+
+    private fun validateImported(settings: Settings): ImportError? {
+        if (settings.schemaVersion > CURRENT_SETTINGS_SCHEMA_VERSION) {
+            return ImportError.UnsupportedVersion(settings.schemaVersion)
+        }
+        if (settings.schemaVersion < 1) return ImportError.InvalidContent
+
+        val identityIds = settings.identities.map { it.id }
+        if (identityIds.any { it.isBlank() }) return ImportError.InvalidContent
+        val duplicateIdentity = identityIds.firstOrNull { id -> identityIds.count { it == id } > 1 }
+        if (duplicateIdentity != null) return ImportError.DuplicateIdentity(duplicateIdentity)
+        if (settings.identities.any { it.name.isBlank() || it.userName.isBlank() || it.userEmail.isBlank() }) {
+            return ImportError.InvalidContent
+        }
+
+        val bindings = settings.projectBindings
+        for (i in bindings.indices) {
+            if (bindings[i].repoPath.isBlank()) return ImportError.InvalidContent
+            for (j in i + 1 until bindings.size) {
+                if (RepoPathUtils.matches(bindings[i].repoPath, bindings[j].repoPath)) {
+                    return ImportError.DuplicateProject(bindings[j].repoPath)
+                }
+            }
+            val branchNames = bindings[i].branches.map { it.branchName.trim() }
+            if (branchNames.any { it.isEmpty() } || branchNames.size != branchNames.toSet().size) {
+                return ImportError.InvalidContent
+            }
+            val ruleIds = bindings[i].branches.map { it.id }
+            if (ruleIds.any { it.isBlank() } || ruleIds.size != ruleIds.toSet().size) {
+                return ImportError.InvalidContent
+            }
+        }
+
+        return null
+    }
+
     /** 先写临时文件再原子替换：进程崩溃时不会留下半截 JSON。 */
-    private fun writeAtomic(settings: Settings) {
-        Files.createDirectories(dotGitJugglerPath)
-        val temp = Files.createTempFile(dotGitJugglerPath, "settings", ".tmp")
+    private fun writeAtomic(target: Path, content: String) {
+        val directory = target.parent ?: dotGitJugglerPath
+        Files.createDirectories(directory)
+        val temp = Files.createTempFile(directory, "settings", ".tmp")
         try {
-            Files.writeString(temp, json.encodeToString(settings))
+            Files.writeString(temp, content)
             try {
                 Files.move(
                     temp,
-                    settingsJsonPath,
+                    target,
                     StandardCopyOption.ATOMIC_MOVE,
                     StandardCopyOption.REPLACE_EXISTING,
                 )
             } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(temp, settingsJsonPath, StandardCopyOption.REPLACE_EXISTING)
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING)
             }
         } finally {
             Files.deleteIfExists(temp)
@@ -83,5 +156,9 @@ actual object DotGitJugglerDirectoryUtils {
 
     actual fun getSettingsPath(): String {
         return settingsJsonPath.toString()
+    }
+
+    actual fun getConfigDirPath(): String {
+        return dotGitJugglerPath.toString()
     }
 }

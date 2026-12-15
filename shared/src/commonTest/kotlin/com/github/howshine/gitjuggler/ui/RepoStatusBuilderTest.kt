@@ -250,4 +250,40 @@ class RepoStatusBuilderTest {
         )
         assertEquals(RepoHealth.HOOK_MISSING, status.health)
     }
+
+    @Test
+    fun fallbackIdentityIsExpectedForUnmatchedBranch() {
+        val status = buildRepoStatus(
+            binding().copy(fallbackIdentityId = personal.id),
+            listOf(work, personal),
+            snapshot(branch = "feature", name = "Personal", email = "personal@test"),
+            installed,
+        )
+        assertEquals(personal, status.expectedIdentity)
+        assertEquals(RepoHealth.OK, status.health)
+    }
+
+    @Test
+    fun fallbackOnlyProjectStillRequiresSync() {
+        val status = buildRepoStatus(
+            binding().copy(branches = emptyList(), fallbackIdentityId = personal.id),
+            listOf(personal),
+            snapshot(branch = "feature", name = "Personal", email = "personal@test"),
+            installed.copy(postCheckoutInstalled = false),
+        )
+        assertEquals(RepoHealth.HOOK_MISSING, status.health)
+        assertTrue(status.hasRules)
+    }
+
+    @Test
+    fun brokenFallbackIsReported() {
+        val status = buildRepoStatus(
+            binding().copy(fallbackIdentityId = "missing"),
+            listOf(work),
+            snapshot(branch = "feature", name = "Someone", email = "someone@test"),
+            installed,
+        )
+        assertEquals(RepoHealth.BROKEN_RULE, status.health)
+        assertTrue(status.ruleBroken)
+    }
 }

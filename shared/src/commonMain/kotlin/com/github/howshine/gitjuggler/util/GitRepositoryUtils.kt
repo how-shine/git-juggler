@@ -99,6 +99,8 @@ data class PushPreview(
     /** 是否找到了目标分支的远端跟踪引用；false 表示按“所有远端都没有的提交”估算。 */
     val usedRemoteRef: Boolean,
     val error: RepoError? = null,
+    /** 实际比较的基线（如 `origin/main` 或 `origin/master`）；新分支没有远端引用时为 null。 */
+    val baseRef: String? = null,
 )
 
 expect object GitRepositoryUtils {

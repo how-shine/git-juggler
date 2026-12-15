@@ -5,6 +5,7 @@ import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.util.HookError
+import com.github.howshine.gitjuggler.util.ImportError
 import com.github.howshine.gitjuggler.util.RepoError
 
 object ZhStrings : Strings() {
@@ -37,6 +38,8 @@ object ZhStrings : Strings() {
         search = "搜索",
         sortAdded = "排序：添加",
         sortName = "排序：名称",
+        copy = "复制",
+        copied = "已复制",
         managedSuffix = " · 托管",
         manualSuffix = " · 手动",
     )
@@ -72,7 +75,7 @@ object ZhStrings : Strings() {
         removeProject = "移除项目",
         expected = "期望",
         actual = "实际",
-        expectedUnavailable = "规则引用的身份不可用",
+        expectedUnavailable = "规则或兜底身份不可用",
         expectedNoRule = "未匹配规则（使用全局身份）",
         identity = "身份",
         source = "来源",
@@ -89,11 +92,11 @@ object ZhStrings : Strings() {
         noRemote = "无",
         hooks = "钩子",
         guardOff = "关闭",
-        ruleBrokenHint = "请在下方「分支规则」里为当前分支重新选择一个有效身份。",
+        ruleBrokenHint = "请在下方「分支规则」里重新选择有效身份（分支规则或兜底身份）。",
         previewPush = "预检推送",
         branchRules = "分支规则",
         addRule = "添加",
-        noRulesHint = "还没有规则。当前分支会使用全局身份。",
+        noRulesHint = "还没有分支规则。未列出的分支使用兜底身份；未设置兜底时回退原有 / 全局身份。",
         addRuleForCurrent = "为当前分支添加规则",
         columnBranch = "分支",
         columnIdentity = "身份",
@@ -118,6 +121,9 @@ object ZhStrings : Strings() {
         notApplicable = "不适用",
         ruleSaved = "规则已保存",
         ruleDeleted = "规则已删除",
+        fallbackIdentity = "兜底身份",
+        fallbackHint = "未在下方列出的分支使用这个身份；不设置则回退仓库原有 / 全局身份。",
+        fallbackSaved = "兜底身份已更新",
         projectAdded = "项目已添加",
         projectPathUpdated = "项目路径已更新",
         projectRemoved = "项目已移除",
@@ -127,7 +133,7 @@ object ZhStrings : Strings() {
     override val status = StatusStrings(
         ok = "一切正常",
         noRule = "当前分支没有规则，会使用全局身份",
-        brokenRule = "当前分支的规则引用了已删除或已禁用的身份",
+        brokenRule = "当前分支的规则或兜底身份引用了已删除或已禁用的身份",
         hookMissing = "同步未完成：钩子或 includeIf 配置缺失或过旧",
         drift = "实际身份和规则不一致",
         invalid = "路径不存在或不是 Git 仓库",
@@ -201,6 +207,14 @@ object ZhStrings : Strings() {
         maintenance = "维护",
         syncAll = "立即同步所有项目",
         syncing = "同步中…",
+        exportConfig = "导出配置…",
+        importConfig = "导入配置…",
+        openConfigDir = "打开配置目录",
+        openLog = "打开日志",
+        exportTitle = "导出配置",
+        importTitle = "选择要导入的配置",
+        importConfirmTitle = "确认导入配置",
+        importConfirmButton = "导入并替换",
         language = "语言",
         languageSystem = "跟随系统",
         languageZh = "简体中文",
@@ -252,7 +266,7 @@ object ZhStrings : Strings() {
         loading = "读取提交…",
         expectedIdentity = "期望身份",
         noRule = "无规则（守卫会跳过）",
-        scopeRemote = "检查范围：目标分支远端引用之后的提交",
+        baseRef = "对比基线",
         scopeNewBranch = "检查范围：所有远端都没有的提交（按新分支处理）",
         fetchHint = "基于本地远端跟踪引用，结果可能过期；预检前建议先 git fetch。",
         noRuleNotice = "目标分支没有可用规则，推送守卫不会检查这些提交。",
@@ -267,7 +281,7 @@ object ZhStrings : Strings() {
     override val errors = ErrorStrings(
         hookInvalidRepo = "路径不存在或不是 Git 仓库",
         hookNotBound = "项目未绑定到 Git Juggler",
-        hookNoRules = "项目还没有分支规则",
+        hookNoRules = "项目还没有分支规则或兜底身份",
         hookCannotCreateDir = "无法创建 hooks 目录",
         hookIncludeIfUnsupported = "当前 Git 版本不支持 includeIf onbranch（需要 2.36+）",
         hookUnexpected = "安装/卸载钩子失败",
@@ -276,6 +290,12 @@ object ZhStrings : Strings() {
         repoDetachedHead = "处于分离 HEAD，无法确定当前分支",
         uninstallSuccess = "已卸载 Git Juggler 钩子",
         repairFailed = "修复失败",
+        importUnreadable = "无法读取所选文件",
+        importInvalidJson = "不是有效的 JSON 配置",
+        importUnsupportedVersion = "配置来自更新版本，当前版本无法导入",
+        importDuplicateProject = "配置中包含重复的项目路径",
+        importDuplicateIdentity = "配置中包含重复的身份 ID",
+        importInvalidContent = "配置内容不完整或格式不正确",
     )
 
     override fun identityModeSwitched(mode: IdentityMode) =
@@ -347,6 +367,30 @@ object ZhStrings : Strings() {
         RepoError.ReadFailed -> errors.repoReadFailed
         RepoError.DetachedHead -> errors.repoDetachedHead
     }
+
+    override fun importError(error: ImportError): String = when (error) {
+        ImportError.Unreadable -> errors.importUnreadable
+        ImportError.InvalidJson -> errors.importInvalidJson
+        is ImportError.UnsupportedVersion -> "${errors.importUnsupportedVersion}（${error.version}）"
+        is ImportError.DuplicateProject -> "${errors.importDuplicateProject}：${error.path}"
+        is ImportError.DuplicateIdentity -> "${errors.importDuplicateIdentity}：${error.id}"
+        ImportError.InvalidContent -> errors.importInvalidContent
+    }
+
+    override fun exportSuccess(path: String) = "已导出到：$path"
+
+    override fun exportFailed(detail: String) = "导出失败：$detail"
+
+    override fun importConfirmBody(identities: Int, projects: Int, rules: Int) =
+        "将导入 $identities 个身份、$projects 个项目、$rules 条规则。\n" +
+            "当前配置会先备份为 settings.json.bak-<时间戳>，然后被替换。"
+
+    override fun importSuccess(identities: Int, projects: Int) =
+        "已导入 $identities 个身份、$projects 个项目"
+
+    override fun importFailed(detail: String) = "导入失败：$detail"
+
+    override fun openFailed(path: String) = "无法打开：$path"
 
     override fun scopeLabel(scope: ConfigScope): String = when (scope) {
         ConfigScope.SYSTEM -> status.scopeSystem

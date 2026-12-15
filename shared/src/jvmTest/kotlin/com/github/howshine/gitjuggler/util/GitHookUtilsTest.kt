@@ -16,6 +16,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -513,6 +514,7 @@ class GitHookUtilsTest {
             val preview = GitRepositoryUtils.previewPush(repo.absolutePath, "master")
 
             assertTrue(preview.usedRemoteRef)
+            assertEquals("origin/master", preview.baseRef)
             assertEquals(1, preview.commits.size)
             assertEquals("Work User", preview.commits.single().authorName)
             assertEquals("work@test", preview.commits.single().authorEmail)
@@ -531,6 +533,7 @@ class GitHookUtilsTest {
             val preview = GitRepositoryUtils.previewPush(repo.absolutePath, "release")
 
             assertFalse(preview.usedRemoteRef)
+            assertNull(preview.baseRef)
             assertEquals(1, preview.commits.size)
             assertEquals("personal@test", preview.commits.single().authorEmail)
         } finally {
@@ -703,6 +706,60 @@ class GitHookUtilsTest {
         } finally {
             repo.deleteRecursively()
             worktree.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun fallbackIdentityAppliesAndGuardsUnmatchedBranches() = runBlocking {
+        val (repo, remote) = setupRepoWithRemote()
+        try {
+            val work = Identity(id = "work", name = "工作", userName = "Work User", userEmail = "work@test")
+            val personal = Identity(id = "personal", name = "个人", userName = "Personal", userEmail = "personal@test")
+            val settings = Settings(
+                identities = listOf(work, personal),
+                projectBindings = listOf(
+                    ProjectBinding(
+                        repoPath = repo.absolutePath,
+                        branches = emptyList(),
+                        fallbackIdentityId = work.id
+                    )
+                )
+            )
+
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, settings).success)
+            assertEquals("Work User", git(repo, "config", "--local", "--get", "user.name").trim())
+
+            git(repo, "checkout", "-q", "-b", "feature/x")
+            assertEquals("Work User", git(repo, "config", "--local", "--get", "user.name").trim())
+
+            commitAs(repo, "Personal User", "personal@test", "wrong identity on fallback branch")
+            val (exitCode, output) = gitResult(repo, "push", "-u", "origin", "feature/x")
+            assertTrue(exitCode != 0, "未匹配分支也应按兜底身份被拦截: $output")
+            assertContains(output, "Git Juggler")
+        } finally {
+            repo.deleteRecursively()
+            remote.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun nativeModeUsesFallbackIdentity() = runBlocking {
+        val repo = createRepo()
+        try {
+            val base = nativeSettingsFor(repo)
+            val settings = base.copy(
+                projectBindings = base.projectBindings.map {
+                    it.copy(branches = emptyList(), fallbackIdentityId = "work")
+                }
+            )
+
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, settings).success)
+            assertEquals("Work User", git(repo, "config", "user.name").trim())
+
+            git(repo, "checkout", "-q", "-b", "develop")
+            assertEquals("Work User", git(repo, "config", "user.name").trim())
+        } finally {
+            repo.deleteRecursively()
         }
     }
 }

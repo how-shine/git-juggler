@@ -1,6 +1,7 @@
 package com.github.howshine.gitjuggler.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -9,7 +10,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import com.github.howshine.gitjuggler.i18n.LocalStrings
 import com.github.howshine.gitjuggler.model.ProjectBinding
@@ -26,6 +33,8 @@ internal fun DiagnosticsDialog(
 ) {
     val strings = LocalStrings.current
     val d = strings.diagnostics
+    val clipboard = LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
     val text = buildString {
         appendLine("${d.project}: ${binding.repoPath}")
         if (status == null) {
@@ -89,7 +98,17 @@ internal fun DiagnosticsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(strings.common.close) }
+            Row {
+                TextButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(text))
+                        copied = true
+                    }
+                ) {
+                    Text(if (copied) strings.common.copied else strings.common.copy)
+                }
+                TextButton(onClick = onDismiss) { Text(strings.common.close) }
+            }
         }
     )
 }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
@@ -48,6 +49,7 @@ internal fun ProjectDetail(
     onAddRule: () -> Unit,
     onEditRule: (BranchRule) -> Unit,
     onDeleteRule: (BranchRule) -> Unit,
+    onFallbackIdentityChange: (String?) -> Unit,
     onGuardModeChange: (GuardMode) -> Unit,
     onIdentityModeChange: (IdentityMode) -> Unit,
     onOpenFolder: () -> Unit,
@@ -102,7 +104,8 @@ internal fun ProjectDetail(
                 currentBranch = status.currentBranch,
                 onAddRule = onAddRule,
                 onEditRule = onEditRule,
-                onDeleteRule = onDeleteRule
+                onDeleteRule = onDeleteRule,
+                onFallbackIdentityChange = onFallbackIdentityChange
             )
             GuardSection(binding = binding, onGuardModeChange = onGuardModeChange)
         }
@@ -428,8 +431,13 @@ private fun RulesSection(
     onAddRule: () -> Unit,
     onEditRule: (BranchRule) -> Unit,
     onDeleteRule: (BranchRule) -> Unit,
+    onFallbackIdentityChange: (String?) -> Unit,
 ) {
     val strings = LocalStrings.current
+    var fallbackMenu by remember { mutableStateOf(false) }
+    val fallbackIdentity = identities.find { it.id == binding.fallbackIdentityId }
+    val selectableFallback = identities.filter { it.enable || it.id == binding.fallbackIdentityId }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -450,6 +458,63 @@ private fun RulesSection(
                     Text(strings.detail.addRule)
                 }
             }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        strings.detail.fallbackIdentity,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        fallbackIdentity?.name ?: strings.common.notSet,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                Box {
+                    OutlinedButton(
+                        onClick = { fallbackMenu = true },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(fallbackIdentity?.name ?: strings.common.notSet)
+                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                    }
+                    DropdownMenu(
+                        expanded = fallbackMenu,
+                        onDismissRequest = { fallbackMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(strings.common.notSet) },
+                            onClick = {
+                                fallbackMenu = false
+                                if (binding.fallbackIdentityId != null) onFallbackIdentityChange(null)
+                            }
+                        )
+                        selectableFallback.forEach { identity ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        identity.name +
+                                            if (identity.enable) "" else " (${strings.common.disabled})"
+                                    )
+                                },
+                                onClick = {
+                                    fallbackMenu = false
+                                    if (binding.fallbackIdentityId != identity.id) {
+                                        onFallbackIdentityChange(identity.id)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            Text(
+                strings.detail.fallbackHint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            HorizontalDivider()
 
             if (binding.branches.isEmpty()) {
                 Text(
@@ -560,7 +625,7 @@ private fun GuardSection(
     onGuardModeChange: (GuardMode) -> Unit,
 ) {
     val strings = LocalStrings.current
-    val enabled = binding.branches.isNotEmpty()
+    val enabled = binding.branches.isNotEmpty() || binding.fallbackIdentityId != null
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),

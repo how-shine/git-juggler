@@ -5,6 +5,7 @@ import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.util.HookError
+import com.github.howshine.gitjuggler.util.ImportError
 import com.github.howshine.gitjuggler.util.RepoError
 
 object EnStrings : Strings() {
@@ -37,6 +38,8 @@ object EnStrings : Strings() {
         search = "Search",
         sortAdded = "Sort: Added",
         sortName = "Sort: Name",
+        copy = "Copy",
+        copied = "Copied",
         managedSuffix = " · managed",
         manualSuffix = " · manual",
     )
@@ -72,7 +75,7 @@ object EnStrings : Strings() {
         removeProject = "Remove project",
         expected = "Expected",
         actual = "Actual",
-        expectedUnavailable = "Identity unavailable",
+        expectedUnavailable = "Rule or fallback identity unavailable",
         expectedNoRule = "No matching rule (global identity)",
         identity = "Identity",
         source = "Source",
@@ -89,11 +92,11 @@ object EnStrings : Strings() {
         noRemote = "None",
         hooks = "Hooks",
         guardOff = "Off",
-        ruleBrokenHint = "Pick a valid identity for the current branch under \"Branch rules\" below.",
+        ruleBrokenHint = "Pick valid identities under \"Branch rules\" below (branch rule or fallback).",
         previewPush = "Preview push",
         branchRules = "Branch rules",
         addRule = "Add",
-        noRulesHint = "No rules yet. The current branch uses the global identity.",
+        noRulesHint = "No branch rules yet. Unlisted branches use the fallback identity, or the repository/global identity if unset.",
         addRuleForCurrent = "Add a rule for the current branch",
         columnBranch = "Branch",
         columnIdentity = "Identity",
@@ -118,6 +121,9 @@ object EnStrings : Strings() {
         notApplicable = "N/A",
         ruleSaved = "Rule saved",
         ruleDeleted = "Rule deleted",
+        fallbackIdentity = "Fallback identity",
+        fallbackHint = "Branches not listed below use this identity; leave unset to fall back to the repository/global identity.",
+        fallbackSaved = "Fallback identity updated",
         projectAdded = "Project added",
         projectPathUpdated = "Project path updated",
         projectRemoved = "Project removed",
@@ -127,7 +133,7 @@ object EnStrings : Strings() {
     override val status = StatusStrings(
         ok = "All good",
         noRule = "No rule for the current branch; using the global identity",
-        brokenRule = "The rule for the current branch references a deleted or disabled identity",
+        brokenRule = "The branch rule or fallback identity references a deleted or disabled identity",
         hookMissing = "Out of sync: hooks or includeIf config missing or outdated",
         drift = "Actual identity does not match the rule",
         invalid = "Path does not exist or is not a Git repository",
@@ -201,6 +207,14 @@ object EnStrings : Strings() {
         maintenance = "Maintenance",
         syncAll = "Sync all projects now",
         syncing = "Syncing…",
+        exportConfig = "Export configuration…",
+        importConfig = "Import configuration…",
+        openConfigDir = "Open config folder",
+        openLog = "Open log",
+        exportTitle = "Export configuration",
+        importTitle = "Choose configuration to import",
+        importConfirmTitle = "Confirm import",
+        importConfirmButton = "Import and replace",
         language = "Language",
         languageSystem = "System",
         languageZh = "简体中文",
@@ -252,7 +266,7 @@ object EnStrings : Strings() {
         loading = "Reading commits…",
         expectedIdentity = "Expected identity",
         noRule = "No rule (the guard will skip)",
-        scopeRemote = "Scope: commits after the target branch's remote ref",
+        baseRef = "Comparing against",
         scopeNewBranch = "Scope: commits not present on any remote (treated as a new branch)",
         fetchHint = "Based on local remote-tracking refs and may be stale; run git fetch first.",
         noRuleNotice = "No rule for the target branch; the push guard will not check these commits.",
@@ -267,7 +281,7 @@ object EnStrings : Strings() {
     override val errors = ErrorStrings(
         hookInvalidRepo = "Path does not exist or is not a Git repository",
         hookNotBound = "Project is not bound to Git Juggler",
-        hookNoRules = "Project has no branch rules",
+        hookNoRules = "Project has no branch rules or fallback identity",
         hookCannotCreateDir = "Cannot create hooks directory",
         hookIncludeIfUnsupported = "This Git version does not support includeIf onbranch (requires 2.36+)",
         hookUnexpected = "Hook install/uninstall failed",
@@ -276,6 +290,12 @@ object EnStrings : Strings() {
         repoDetachedHead = "Detached HEAD; cannot determine the current branch",
         uninstallSuccess = "Git Juggler hooks removed",
         repairFailed = "Repair failed",
+        importUnreadable = "Cannot read the selected file",
+        importInvalidJson = "Not a valid JSON configuration",
+        importUnsupportedVersion = "This configuration comes from a newer version and cannot be imported",
+        importDuplicateProject = "The configuration contains duplicate project paths",
+        importDuplicateIdentity = "The configuration contains duplicate identity IDs",
+        importInvalidContent = "The configuration is incomplete or malformed",
     )
 
     override fun identityModeSwitched(mode: IdentityMode) =
@@ -365,6 +385,33 @@ object EnStrings : Strings() {
         RepoError.ReadFailed -> errors.repoReadFailed
         RepoError.DetachedHead -> errors.repoDetachedHead
     }
+
+    override fun importError(error: ImportError): String = when (error) {
+        ImportError.Unreadable -> errors.importUnreadable
+        ImportError.InvalidJson -> errors.importInvalidJson
+        is ImportError.UnsupportedVersion -> "${errors.importUnsupportedVersion} (${error.version})"
+        is ImportError.DuplicateProject -> "${errors.importDuplicateProject}: ${error.path}"
+        is ImportError.DuplicateIdentity -> "${errors.importDuplicateIdentity}: ${error.id}"
+        ImportError.InvalidContent -> errors.importInvalidContent
+    }
+
+    override fun exportSuccess(path: String) = "Exported to: $path"
+
+    override fun exportFailed(detail: String) = "Export failed: $detail"
+
+    override fun importConfirmBody(identities: Int, projects: Int, rules: Int) =
+        "This will import $identities ${if (identities == 1) "identity" else "identities"}, " +
+            "$projects ${if (projects == 1) "project" else "projects"} and " +
+            "$rules ${if (rules == 1) "rule" else "rules"}.\n" +
+            "The current configuration will be backed up as settings.json.bak-<timestamp> and then replaced."
+
+    override fun importSuccess(identities: Int, projects: Int) =
+        "Imported $identities ${if (identities == 1) "identity" else "identities"} and " +
+            "$projects ${if (projects == 1) "project" else "projects"}"
+
+    override fun importFailed(detail: String) = "Import failed: $detail"
+
+    override fun openFailed(path: String) = "Cannot open: $path"
 
     override fun scopeLabel(scope: ConfigScope): String = when (scope) {
         ConfigScope.SYSTEM -> status.scopeSystem

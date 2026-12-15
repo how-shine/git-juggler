@@ -78,7 +78,7 @@ fun App() {
         if (loaded.preferences.syncOnLaunch) {
             startupWarnings = withContext(Dispatchers.IO) {
                 loaded.projectBindings
-                    .filter { it.branches.isNotEmpty() }
+                    .filter { it.branches.isNotEmpty() || it.fallbackIdentityId != null }
                     .mapNotNull { binding ->
                         val result = GitHookUtils.installHook(binding.repoPath, loaded)
                         if (result.success) {

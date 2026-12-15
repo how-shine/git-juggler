@@ -21,7 +21,8 @@ internal fun buildRepoStatus(
     val currentRule = snapshot.currentBranch?.let { branch ->
         binding.branches.firstOrNull { it.branchName == branch }
     }
-    val ruleBroken = currentRule != null && expected == null
+    val fallbackBroken = currentRule == null && RuleResolver.fallbackBroken(binding, identities)
+    val ruleBroken = (currentRule != null && expected == null) || fallbackBroken
     val guardEnabled = binding.guardMode != GuardMode.OFF
     val hooksOk = if (binding.identityMode == IdentityMode.INCLUDE_IF) {
         hooks.includeIfInstalled &&
@@ -50,7 +51,7 @@ internal fun buildRepoStatus(
         identityLayers = snapshot.identityLayers,
         managedByJuggler = snapshot.managedByJuggler,
         guardMode = binding.guardMode,
-        hasRules = binding.branches.isNotEmpty(),
+        hasRules = binding.branches.isNotEmpty() || binding.fallbackIdentityId != null,
         ruleBroken = ruleBroken,
         hooksOk = hooksOk,
         error = snapshot.error,

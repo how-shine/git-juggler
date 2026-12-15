@@ -8,4 +8,6 @@ data class ProjectBinding(
     val branches: List<BranchRule> = emptyList(),
     val guardMode: GuardMode = GuardMode.BLOCK,
     val identityMode: IdentityMode = IdentityMode.HOOK,
+    /** 未匹配任何分支规则时使用的兜底身份；null 表示回退原有 local / 全局身份。 */
+    val fallbackIdentityId: String? = null,
 )

@@ -156,4 +156,32 @@ class HookScriptsTest {
 
         assertContains(script, "if [ \"\$3\" != \"1\" ]; then")
     }
+
+    @Test
+    fun identityFallbackIsEmittedInDefaultCase() {
+        val script = HookScripts.identityHook(
+            "post-checkout",
+            listOf(BranchRule("r1", "master", work.id)),
+            listOf(work, personal),
+            "2026-10-21T00:00:00",
+            fallback = personal
+        )
+
+        assertContains(script, "__gj_set 'Li Si' 'ls@home.com'")
+        assertContains(script, "identity applied for fallback identity")
+    }
+
+    @Test
+    fun prePushFallbackIsEmittedInDefaultCase() {
+        val script = HookScripts.prePushHook(
+            listOf(BranchRule("r1", "master", work.id)),
+            listOf(work, personal),
+            "2026-10-21T00:00:00",
+            GuardMode.BLOCK,
+            fallback = personal
+        )
+
+        assertContains(script, "GJ_EXPECT_EMAIL='ls@home.com'")
+        assertContains(script, "GJ_EXPECT_NAME='Li Si'")
+    }
 }

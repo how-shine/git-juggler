@@ -9,6 +9,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.i18n.LocalStrings
@@ -44,6 +46,15 @@ internal fun PushPreviewDialog(
     var loading by remember { mutableStateOf(true) }
     var menuExpanded by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableStateOf(0) }
+    var copiedCommand by remember { mutableStateOf<String?>(null) }
+    val clipboard = LocalClipboardManager.current
+
+    LaunchedEffect(copiedCommand) {
+        if (copiedCommand != null) {
+            delay(1500)
+            copiedCommand = null
+        }
+    }
 
     LaunchedEffect(repoPath) {
         val (branches, _) = withContext(Dispatchers.IO) { GitRepositoryUtils.getBranches(repoPath) }
@@ -141,11 +152,20 @@ internal fun PushPreviewDialog(
                                 ?: p.noRule,
                             style = MaterialTheme.typography.bodySmall
                         )
-                        Text(
-                            if (preview!!.usedRemoteRef) p.scopeRemote else p.scopeNewBranch,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        val baseRef = preview!!.baseRef
+                        if (baseRef != null) {
+                            Text(
+                                "${p.baseRef}: $baseRef",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            Text(
+                                p.scopeNewBranch,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Text(
                             strings.checkedCommits(evaluation.checkedCount),
                             style = MaterialTheme.typography.bodySmall
@@ -211,20 +231,42 @@ internal fun PushPreviewDialog(
 
                                 HorizontalDivider()
                                 Text(p.fixTitle, style = MaterialTheme.typography.labelMedium)
-                                Text(
-                                    "git commit --amend --reset-author",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontFamily = FontFamily.Monospace
+                                CommandRow(
+                                    command = "git commit --amend --reset-author",
+                                    copied = copiedCommand == "git commit --amend --reset-author",
+                                    copyLabel = strings.common.copy,
+                                    copiedLabel = strings.common.copied,
+                                    onCopy = {
+                                        clipboard.setText(AnnotatedString("git commit --amend --reset-author"))
+                                        copiedCommand = "git commit --amend --reset-author"
+                                    }
+                                )
+                                CommandRow(
+                                    command = "git rebase -i --exec 'git commit --amend --reset-author --no-edit'",
+                                    copied = copiedCommand == "git rebase -i --exec 'git commit --amend --reset-author --no-edit'",
+                                    copyLabel = strings.common.copy,
+                                    copiedLabel = strings.common.copied,
+                                    onCopy = {
+                                        clipboard.setText(
+                                            AnnotatedString("git rebase -i --exec 'git commit --amend --reset-author --no-edit'")
+                                        )
+                                        copiedCommand = "git rebase -i --exec 'git commit --amend --reset-author --no-edit'"
+                                    }
                                 )
                                 Text(
-                                    "git rebase -i --exec 'git commit --amend --reset-author --no-edit'",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontFamily = FontFamily.Monospace
+                                    p.bypassHint,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Text(
-                                    "${p.bypassHint} git push --no-verify",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontFamily = FontFamily.Monospace
+                                CommandRow(
+                                    command = "git push --no-verify",
+                                    copied = copiedCommand == "git push --no-verify",
+                                    copyLabel = strings.common.copy,
+                                    copiedLabel = strings.common.copied,
+                                    onCopy = {
+                                        clipboard.setText(AnnotatedString("git push --no-verify"))
+                                        copiedCommand = "git push --no-verify"
+                                    }
                                 )
                             }
                         }
@@ -247,4 +289,31 @@ internal fun PushPreviewDialog(
             TextButton(onClick = { reloadKey++ }) { Text(p.recheck) }
         }
     )
+}
+
+@Composable
+private fun CommandRow(
+    command: String,
+    copied: Boolean,
+    copyLabel: String,
+    copiedLabel: String,
+    onCopy: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            command,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            fontFamily = FontFamily.Monospace
+        )
+        TextButton(
+            onClick = onCopy,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+        ) {
+            Text(
+                if (copied) copiedLabel else copyLabel,
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+    }
 }

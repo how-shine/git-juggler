@@ -154,7 +154,7 @@ fun MainScreen(
                     }
                     return@withContext emptyList()
                 }
-                val result = if (binding.branches.isEmpty()) {
+                val result = if (binding.branches.isEmpty() && binding.fallbackIdentityId == null) {
                     GitHookUtils.uninstallHook(repoPath)
                 } else {
                     GitHookUtils.installHook(repoPath, updated)
@@ -162,7 +162,7 @@ fun MainScreen(
                 if (result.success) emptyList() else listOf(strings.hookMessage(result))
             } else {
                 updated.projectBindings
-                    .filter { it.branches.isNotEmpty() }
+                    .filter { it.branches.isNotEmpty() || it.fallbackIdentityId != null }
                     .mapNotNull { binding ->
                         val result = GitHookUtils.installHook(binding.repoPath, updated)
                         if (result.success) {
@@ -262,6 +262,12 @@ fun MainScreen(
                         onEditRule = { rule -> ruleRequest = RuleRequest(selectedBinding.repoPath, rule) },
                         onDeleteRule = { rule ->
                             pendingDeleteRule = selectedBinding to rule
+                        },
+                        onFallbackIdentityChange = { identityId ->
+                            updateProject(
+                                selectedBinding,
+                                successMessage = strings.detail.fallbackSaved
+                            ) { it.copy(fallbackIdentityId = identityId) }
                         },
                         onGuardModeChange = { mode ->
                             updateProject(
@@ -378,11 +384,113 @@ fun MainScreen(
                 refresh(settings, showSpinner = false)
                 if (errors.isEmpty()) {
                     Notice(
-                        strings.syncedProjects(settings.projectBindings.count { it.branches.isNotEmpty() }),
+                        strings.syncedProjects(
+                            settings.projectBindings.count {
+                                it.branches.isNotEmpty() || it.fallbackIdentityId != null
+                            }
+                        ),
                         NoticeLevel.SUCCESS
                     )
                 } else {
                     Notice(errors.first(), NoticeLevel.ERROR)
+                }
+            },
+            onExport = {
+                val path = withContext(Dispatchers.IO) {
+                    DesktopUtils.pickSaveFile(strings.settings.exportTitle, "git-juggler-settings.json")
+                }
+                if (path == null) {
+                    null
+                } else {
+                    val result = DotGitJugglerDirectoryUtils.exportSettings(settings, path)
+                    if (result.isSuccess) {
+                        Notice(strings.exportSuccess(path), NoticeLevel.SUCCESS)
+                    } else {
+                        Notice(
+                            strings.exportFailed(result.exceptionOrNull()?.message ?: strings.common.notSet),
+                            NoticeLevel.ERROR
+                        )
+                    }
+                }
+            },
+            onPickImport = {
+                val path = withContext(Dispatchers.IO) {
+                    DesktopUtils.pickFile(strings.settings.importTitle)
+                }
+                if (path == null) {
+                    ImportOutcome.Cancelled
+                } else {
+                    val result = DotGitJugglerDirectoryUtils.importSettings(path)
+                    val error = result.error
+                    val imported = result.settings
+                    when {
+                        error != null -> ImportOutcome.Error(
+                            Notice(strings.importError(error), NoticeLevel.ERROR)
+                        )
+                        imported == null -> ImportOutcome.Error(
+                            Notice(strings.errors.importInvalidContent, NoticeLevel.ERROR)
+                        )
+                        else -> ImportOutcome.Ready(imported)
+                    }
+                }
+            },
+            onApplyImport = { imported ->
+                val backup = DotGitJugglerDirectoryUtils.backupCurrent()
+                if (backup.isFailure) {
+                    Notice(
+                        strings.importFailed(backup.exceptionOrNull()?.message ?: strings.common.notSet),
+                        NoticeLevel.ERROR
+                    )
+                } else {
+                    val saved = saveSettings(imported)
+                    if (saved.isFailure) {
+                        Notice(
+                            strings.saveFailed(saved.exceptionOrNull()?.message ?: strings.common.notSet),
+                            NoticeLevel.ERROR
+                        )
+                    } else {
+                        val oldPaths = settings.projectBindings.map { it.repoPath }
+                        val newPaths = imported.projectBindings.map { it.repoPath }
+                        val removed = oldPaths.filter { old ->
+                            newPaths.none { RepoPathUtils.matches(old, it) }
+                        }
+                        withContext(Dispatchers.IO) {
+                            removed.forEach { old ->
+                                val result = GitHookUtils.uninstallHook(old)
+                                if (!result.success) {
+                                    AppLog.write("导入配置时卸载旧项目钩子失败：${result.error} [$old]")
+                                }
+                            }
+                        }
+                        val errors = syncHooks(imported, null)
+                        refresh(imported)
+                        val success = strings.importSuccess(
+                            imported.identities.size,
+                            imported.projectBindings.size
+                        )
+                        if (errors.isEmpty()) {
+                            Notice(success, NoticeLevel.SUCCESS)
+                        } else {
+                            Notice("$success — ${errors.first()}", NoticeLevel.WARNING)
+                        }
+                    }
+                }
+            },
+            onOpenConfigDir = {
+                val dir = DotGitJugglerDirectoryUtils.getConfigDirPath()
+                if (DesktopUtils.openDirectory(dir)) {
+                    null
+                } else {
+                    Notice(strings.openFailed(dir), NoticeLevel.ERROR)
+                }
+            },
+            onOpenLog = {
+                AppLog.ensureExists()
+                val path = AppLog.path()
+                if (DesktopUtils.openFile(path)) {
+                    null
+                } else {
+                    Notice(strings.openFailed(path), NoticeLevel.ERROR)
                 }
             },
             onSave = { preferences ->

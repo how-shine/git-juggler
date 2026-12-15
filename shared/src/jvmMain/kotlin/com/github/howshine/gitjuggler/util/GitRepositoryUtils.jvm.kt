@@ -175,7 +175,13 @@ actual object GitRepositoryUtils {
                 }
             }
 
-        return PushPreview(commits, usedRemoteRef)
+        val displayBase = when {
+            upstream != null -> upstream
+            usedRemoteRef -> "$remote/$targetBranch"
+            else -> null
+        }
+
+        return PushPreview(commits, usedRemoteRef, baseRef = displayBase)
     }
 
     private fun firstRemote(repoPath: String): String? =

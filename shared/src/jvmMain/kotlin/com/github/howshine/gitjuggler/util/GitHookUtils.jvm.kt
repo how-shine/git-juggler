@@ -75,9 +75,11 @@ actual object GitHookUtils {
 
         val binding = settings.projectBindings.find { RepoPathUtils.matches(it.repoPath, resolvedPath) }
             ?: return HookResult.fail(HookError.NotBound)
-        if (binding.branches.isEmpty()) {
+        if (binding.branches.isEmpty() && binding.fallbackIdentityId == null) {
             return HookResult.fail(HookError.NoRules)
         }
+
+        val fallback = RuleResolver.resolveFallback(binding, settings.identities)
 
         val native = binding.identityMode == IdentityMode.INCLUDE_IF
         if (native && !gitSupportsIncludeIf(GitRepositoryUtils.gitVersion())) {
@@ -116,9 +118,21 @@ actual object GitHookUtils {
         val generatedAt = LocalDateTime.now().toString()
         desiredHooks.forEach { name ->
             val script = if (name == PRE_PUSH) {
-                HookScripts.prePushHook(binding.branches, settings.identities, generatedAt, binding.guardMode)
+                HookScripts.prePushHook(
+                    binding.branches,
+                    settings.identities,
+                    generatedAt,
+                    binding.guardMode,
+                    fallback
+                )
             } else {
-                HookScripts.identityHook(name, binding.branches, settings.identities, generatedAt)
+                HookScripts.identityHook(
+                    name,
+                    binding.branches,
+                    settings.identities,
+                    generatedAt,
+                    fallback
+                )
             }
             writeHook(File(hooksDir, name), script)
         }
@@ -354,11 +368,19 @@ actual object GitHookUtils {
 
         val lines = mutableListOf(INCLUDE_IF_START)
 
-        val originalName = getConfig(repoPath, CONFIG_SCOPE_LOCAL, ORIGINAL_NAME_KEY)
-        val originalEmail = getConfig(repoPath, CONFIG_SCOPE_LOCAL, ORIGINAL_EMAIL_KEY)
-        if (originalName != null || originalEmail != null) {
+        val fallback = RuleResolver.resolveFallback(binding, identities)
+        val defaultName: String?
+        val defaultEmail: String?
+        if (fallback != null) {
+            defaultName = fallback.userName
+            defaultEmail = fallback.userEmail
+        } else {
+            defaultName = getConfig(repoPath, CONFIG_SCOPE_LOCAL, ORIGINAL_NAME_KEY)
+            defaultEmail = getConfig(repoPath, CONFIG_SCOPE_LOCAL, ORIGINAL_EMAIL_KEY)
+        }
+        if (defaultName != null || defaultEmail != null) {
             val defaultFile = File(includeDir, "default.gitconfig")
-            writeIdentityFragment(defaultFile, originalName, originalEmail)
+            writeIdentityFragment(defaultFile, defaultName, defaultEmail)
             lines += "[include]"
             lines += "\tpath = ${quoteConfigValue(defaultFile.absolutePath.replace('\\', '/'))}"
         }

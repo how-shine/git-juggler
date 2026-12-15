@@ -6,6 +6,7 @@ import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.util.HookError
+import com.github.howshine.gitjuggler.util.ImportError
 import com.github.howshine.gitjuggler.util.RepoError
 
 /** 一整套界面文案。中文和英文各实现一份，漏实现会编译失败。 */
@@ -43,6 +44,13 @@ abstract class Strings {
     abstract fun refreshFailed(detail: String): String
     abstract fun hookError(error: HookError): String
     abstract fun repoError(error: RepoError): String
+    abstract fun importError(error: ImportError): String
+    abstract fun exportSuccess(path: String): String
+    abstract fun exportFailed(detail: String): String
+    abstract fun importConfirmBody(identities: Int, projects: Int, rules: Int): String
+    abstract fun importSuccess(identities: Int, projects: Int): String
+    abstract fun importFailed(detail: String): String
+    abstract fun openFailed(path: String): String
     abstract fun scopeLabel(scope: ConfigScope): String
     abstract fun healthTitle(health: RepoHealth): String
 
@@ -100,6 +108,8 @@ data class CommonStrings(
     val search: String,
     val sortAdded: String,
     val sortName: String,
+    val copy: String,
+    val copied: String,
     val managedSuffix: String,
     val manualSuffix: String,
 )
@@ -181,6 +191,9 @@ data class DetailStrings(
     val notApplicable: String,
     val ruleSaved: String,
     val ruleDeleted: String,
+    val fallbackIdentity: String,
+    val fallbackHint: String,
+    val fallbackSaved: String,
     val projectAdded: String,
     val projectPathUpdated: String,
     val projectRemoved: String,
@@ -264,6 +277,14 @@ data class SettingsStrings(
     val maintenance: String,
     val syncAll: String,
     val syncing: String,
+    val exportConfig: String,
+    val importConfig: String,
+    val openConfigDir: String,
+    val openLog: String,
+    val exportTitle: String,
+    val importTitle: String,
+    val importConfirmTitle: String,
+    val importConfirmButton: String,
     val language: String,
     val languageSystem: String,
     val languageZh: String,
@@ -315,7 +336,7 @@ data class PushPreviewStrings(
     val loading: String,
     val expectedIdentity: String,
     val noRule: String,
-    val scopeRemote: String,
+    val baseRef: String,
     val scopeNewBranch: String,
     val fetchHint: String,
     val noRuleNotice: String,
@@ -339,4 +360,10 @@ data class ErrorStrings(
     val repoDetachedHead: String,
     val uninstallSuccess: String,
     val repairFailed: String,
+    val importUnreadable: String,
+    val importInvalidJson: String,
+    val importUnsupportedVersion: String,
+    val importDuplicateProject: String,
+    val importDuplicateIdentity: String,
+    val importInvalidContent: String,
 )

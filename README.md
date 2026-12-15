@@ -39,6 +39,7 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 守卫的判定规则：
 
 - 只检查**本次要推的提交**，规则按目标分支取（`git push origin HEAD:master` 用 `master` 的规则）；
+- 项目可设置**兜底身份**：未匹配任何分支规则的分支使用它，并同样接受推送守卫检查；未设置时回退仓库原有 local / 全局身份；
 - 作者或提交者里只要出现「你的身份」（任一已配置身份的邮箱）且和期望不一致，就判定不符；
 - 同事、上游合并进来的提交（邮箱不认识）直接跳过，避免误伤；
 - **邮箱为准**；姓名不一致只在提示里标出，不阻止；
@@ -70,7 +71,7 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
   不再安装 `post-checkout`，推送守卫仍使用 `pre-push`。
   - 未匹配规则的分支和分离 HEAD 回退到安装前的原有 local 身份（没有则回退全局）；
   - 托管块以 `# >>> git-juggler:includeIf (managed) >>>` 起止，切换回钩子模式或卸载时自动移除；
-  - 片段包含原有 local 身份（`default.gitconfig`）和各分支规则（`rule-N.gitconfig`）。
+  - 片段包含兜底身份或原有 local 身份（`default.gitconfig`，优先项目兜底身份）和各分支规则（`rule-N.gitconfig`）。
 
 ### 界面
 
@@ -80,7 +81,9 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 设置里可切换语言（跟随系统 / 简体中文 / English），切换即时生效；非中英系统回退英文；
 Git 钩子在终端里的输出统一英文；
 状态卡片的「预检推送」不实际 push 就能列出会被守卫拦下的提交（默认同名远端，可切换目标分支；
-结果基于本地远端跟踪引用，建议先 `git fetch`）；
+弹窗显示实际比较基线如 `origin/main`，修复命令支持一键复制；结果基于本地远端跟踪引用，建议先 `git fetch`）；
+设置里支持配置导出 / 导入（导入前确认并自动备份）以及打开配置目录、日志；
+诊断弹窗可一键复制诊断信息；
 身份行会显示配置来源（全局 / 仓库 local / worktree），可展开查看各层级；
 仓库级身份如果不是 Git Juggler 写入的，会提示可能被覆盖；
 窗口重新获得焦点时会自动刷新，详情页显示上次更新时间；

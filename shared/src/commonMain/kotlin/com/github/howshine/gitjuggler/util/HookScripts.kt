@@ -37,6 +37,7 @@ internal object HookScripts {
         rules: List<BranchRule>,
         identities: List<Identity>,
         generatedAt: String,
+        fallback: Identity? = null,
     ): String {
         val effectiveRules = resolveEffectiveRules(rules, identities)
 
@@ -93,17 +94,25 @@ internal object HookScripts {
             }
 
             appendLine("        *)")
-            appendLine("            __gj_orig_name=\$(git config --local --get git-juggler.original.userName 2>/dev/null)")
-            appendLine("            __gj_orig_email=\$(git config --local --get git-juggler.original.userEmail 2>/dev/null)")
-            appendLine("            if [ -n \"\$__gj_orig_name\" ] || [ -n \"\$__gj_orig_email\" ]; then")
-            appendLine("                [ -n \"\$__gj_orig_name\" ] && git config \$GJ_SCOPE user.name \"\$__gj_orig_name\" 2>/dev/null")
-            appendLine("                [ -n \"\$__gj_orig_email\" ] && git config \$GJ_SCOPE user.email \"\$__gj_orig_email\" 2>/dev/null")
-            appendLine("                echo \"Git Juggler: no rule matched; restored the repository's original identity\"")
-            appendLine("            else")
-            appendLine("                git config \$GJ_SCOPE --unset user.name 2>/dev/null")
-            appendLine("                git config \$GJ_SCOPE --unset user.email 2>/dev/null")
-            appendLine("                echo \"Git Juggler: no rule matched; using the global identity\"")
-            appendLine("            fi")
+            if (fallback != null) {
+                appendLine("            if __gj_set ${shellSingleQuote(fallback.userName)} ${shellSingleQuote(fallback.userEmail)}; then")
+                appendLine("                echo \"Git Juggler: identity applied for fallback identity\"")
+                appendLine("            else")
+                appendLine("                echo \"Git Juggler: warning: failed to write user.name/user.email\" >&2")
+                appendLine("            fi")
+            } else {
+                appendLine("            __gj_orig_name=\$(git config --local --get git-juggler.original.userName 2>/dev/null)")
+                appendLine("            __gj_orig_email=\$(git config --local --get git-juggler.original.userEmail 2>/dev/null)")
+                appendLine("            if [ -n \"\$__gj_orig_name\" ] || [ -n \"\$__gj_orig_email\" ]; then")
+                appendLine("                [ -n \"\$__gj_orig_name\" ] && git config \$GJ_SCOPE user.name \"\$__gj_orig_name\" 2>/dev/null")
+                appendLine("                [ -n \"\$__gj_orig_email\" ] && git config \$GJ_SCOPE user.email \"\$__gj_orig_email\" 2>/dev/null")
+                appendLine("                echo \"Git Juggler: no rule matched; restored the repository's original identity\"")
+                appendLine("            else")
+                appendLine("                git config \$GJ_SCOPE --unset user.name 2>/dev/null")
+                appendLine("                git config \$GJ_SCOPE --unset user.email 2>/dev/null")
+                appendLine("                echo \"Git Juggler: no rule matched; using the global identity\"")
+                appendLine("            fi")
+            }
             appendLine("            ;;")
             appendLine("    esac")
             appendLine("fi")
@@ -137,6 +146,7 @@ internal object HookScripts {
         identities: List<Identity>,
         generatedAt: String,
         guardMode: GuardMode,
+        fallback: Identity? = null,
     ): String {
         val effectiveRules = resolveEffectiveRules(rules, identities)
         val knownEmails = identities
@@ -180,7 +190,15 @@ internal object HookScripts {
                 appendLine("            return 0")
                 appendLine("            ;;")
             }
-            appendLine("        *) return 1 ;;")
+            if (fallback != null) {
+                appendLine("        *)")
+                appendLine("            GJ_EXPECT_NAME=${shellSingleQuote(fallback.userName)}")
+                appendLine("            GJ_EXPECT_EMAIL=${shellSingleQuote(fallback.userEmail)}")
+                appendLine("            return 0")
+                appendLine("            ;;")
+            } else {
+                appendLine("        *) return 1 ;;")
+            }
             appendLine("    esac")
             appendLine("}")
             appendLine()

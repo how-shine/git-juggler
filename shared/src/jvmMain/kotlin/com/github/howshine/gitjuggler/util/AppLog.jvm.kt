@@ -37,5 +37,12 @@ actual object AppLog {
         }
     }
 
+    actual fun ensureExists() {
+        runCatching {
+            Files.createDirectories(logDir)
+            if (!Files.exists(logFile)) Files.createFile(logFile)
+        }
+    }
+
     actual fun path(): String = logFile.toString()
 }
