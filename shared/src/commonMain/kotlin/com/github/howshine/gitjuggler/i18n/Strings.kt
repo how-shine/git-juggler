@@ -2,6 +2,7 @@ package com.github.howshine.gitjuggler.i18n
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.github.howshine.gitjuggler.model.ConfigScope
+import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.util.HookError
@@ -23,6 +24,7 @@ abstract class Strings {
     abstract val errors: ErrorStrings
 
     abstract fun identityModeSwitched(mode: IdentityMode): String
+    abstract fun guardModeChanged(mode: GuardMode): String
     abstract fun loadFailedBody(error: String): String
     abstract fun logPath(path: String): String
     abstract fun crashMessage(logPath: String, message: String?): String
@@ -47,6 +49,12 @@ abstract class Strings {
     fun identityModeLabel(mode: IdentityMode): String = when (mode) {
         IdentityMode.HOOK -> detail.modeHook
         IdentityMode.INCLUDE_IF -> detail.modeNative
+    }
+
+    fun guardModeLabel(mode: GuardMode): String = when (mode) {
+        GuardMode.BLOCK -> detail.guardBlock
+        GuardMode.WARN -> detail.guardWarn
+        GuardMode.OFF -> detail.guardOffLabel
     }
 
     /** 状态徽章：例如「仓库 local · 托管」/「Repo local · managed」。 */
@@ -171,6 +179,12 @@ data class DetailStrings(
     val modeNativeHint: String,
     val modeUnsupported: String,
     val notApplicable: String,
+    val ruleSaved: String,
+    val ruleDeleted: String,
+    val projectAdded: String,
+    val projectPathUpdated: String,
+    val projectRemoved: String,
+    val repairSuccess: String,
 )
 
 data class StatusStrings(
@@ -234,6 +248,8 @@ data class IdentityDialogStrings(
     val userEmail: String,
     val enable: String,
     val validationError: String,
+    val saved: String,
+    val deleted: String,
 )
 
 data class SettingsStrings(

@@ -1,6 +1,7 @@
 package com.github.howshine.gitjuggler.i18n
 
 import com.github.howshine.gitjuggler.model.ConfigScope
+import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.util.HookError
@@ -115,6 +116,12 @@ object EnStrings : Strings() {
         modeNativeHint = "Git reads includeIf config for the current branch; post-checkout is no longer installed, the push guard still uses pre-push",
         modeUnsupported = "This Git version does not support includeIf onbranch (requires 2.36+)",
         notApplicable = "N/A",
+        ruleSaved = "Rule saved",
+        ruleDeleted = "Rule deleted",
+        projectAdded = "Project added",
+        projectPathUpdated = "Project path updated",
+        projectRemoved = "Project removed",
+        repairSuccess = "Repaired and applied the current branch identity",
     )
 
     override val status = StatusStrings(
@@ -178,6 +185,8 @@ object EnStrings : Strings() {
         userEmail = "user.email",
         enable = "Enabled",
         validationError = "All three fields are required and cannot contain control characters",
+        saved = "Saved",
+        deleted = "Deleted",
     )
 
     override val settings = SettingsStrings(
@@ -271,6 +280,9 @@ object EnStrings : Strings() {
 
     override fun identityModeSwitched(mode: IdentityMode) =
         "Switched to ${identityModeLabel(mode)}"
+
+    override fun guardModeChanged(mode: GuardMode) =
+        "Push guard: ${guardModeLabel(mode)}"
 
     override fun loadFailedBody(error: String) = "Error: $error"
 

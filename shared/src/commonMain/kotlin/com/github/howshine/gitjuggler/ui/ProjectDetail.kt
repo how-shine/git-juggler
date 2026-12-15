@@ -604,13 +604,6 @@ private fun GuardSection(
     }
 }
 
-private fun com.github.howshine.gitjuggler.i18n.Strings.guardModeLabel(mode: GuardMode): String =
-    when (mode) {
-        GuardMode.BLOCK -> detail.guardBlock
-        GuardMode.WARN -> detail.guardWarn
-        GuardMode.OFF -> detail.guardOffLabel
-    }
-
 @Composable
 private fun IdentitySourceRow(status: RepoStatus) {
     val strings = LocalStrings.current

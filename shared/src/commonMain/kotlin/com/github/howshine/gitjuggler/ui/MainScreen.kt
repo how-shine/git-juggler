@@ -78,13 +78,19 @@ fun MainScreen(
     var editPathBinding by remember { mutableStateOf<ProjectBinding?>(null) }
     var lastRefreshMark by remember { mutableStateOf<TimeMark?>(null) }
 
-    fun notify(message: String) {
-        scope.launch { snackbarHostState.showSnackbar(message) }
+    fun notify(notice: Notice) {
+        scope.launch { snackbarHostState.showNotice(notice) }
+    }
+
+    fun notify(message: String, level: NoticeLevel = NoticeLevel.ERROR) {
+        notify(Notice(message, level))
     }
 
     LaunchedEffect(startupWarnings) {
         if (startupWarnings.isEmpty()) return@LaunchedEffect
-        startupWarnings.forEach { snackbarHostState.showSnackbar(it) }
+        startupWarnings.forEach {
+            snackbarHostState.showNotice(Notice(it, NoticeLevel.WARNING))
+        }
         onStartupWarningsShown()
     }
 
@@ -181,7 +187,7 @@ fun MainScreen(
             if (hookError != null) {
                 notify(hookError)
             } else if (successMessage != null) {
-                notify(successMessage)
+                notify(successMessage, NoticeLevel.SUCCESS)
             }
             refresh(updated, showSpinner = false)
         }
@@ -206,7 +212,7 @@ fun MainScreen(
     val selectedStatus = selectedBinding?.let { statuses[it.repoPath] }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { AppSnackbarHost(snackbarHostState) }
     ) { contentPadding ->
         Row(
             Modifier
@@ -242,7 +248,9 @@ fun MainScreen(
                         onRepair = {
                             scope.launch {
                                 val result = GitHookUtils.installHook(selectedBinding.repoPath, settings)
-                                if (!result.success) {
+                                if (result.success) {
+                                    notify(strings.detail.repairSuccess, NoticeLevel.SUCCESS)
+                                } else {
                                     notify(strings.hookMessage(result))
                                 }
                                 refresh(settings)
@@ -256,7 +264,10 @@ fun MainScreen(
                             pendingDeleteRule = selectedBinding to rule
                         },
                         onGuardModeChange = { mode ->
-                            updateProject(selectedBinding) { it.copy(guardMode = mode) }
+                            updateProject(
+                                selectedBinding,
+                                successMessage = strings.guardModeChanged(mode)
+                            ) { it.copy(guardMode = mode) }
                         },
                         onIdentityModeChange = { mode ->
                             updateProject(
@@ -287,6 +298,7 @@ fun MainScreen(
                     strings.saveFailed(saved.exceptionOrNull()?.message ?: strings.common.notSet)
                 } else {
                     selectedPath = path
+                    notify(strings.detail.projectAdded, NoticeLevel.SUCCESS)
                     refresh(updated)
                     null
                 }
@@ -320,7 +332,10 @@ fun MainScreen(
                             }
                         }
                     }
-                    updateProject(targetBinding) { it.copy(branches = updatedBranches) }
+                    updateProject(
+                        targetBinding,
+                        successMessage = strings.detail.ruleSaved
+                    ) { it.copy(branches = updatedBranches) }
                 }
                 ruleRequest = null
             },
@@ -362,9 +377,12 @@ fun MainScreen(
                 val errors = syncHooks(settings, null)
                 refresh(settings, showSpinner = false)
                 if (errors.isEmpty()) {
-                    strings.syncedProjects(settings.projectBindings.count { it.branches.isNotEmpty() })
+                    Notice(
+                        strings.syncedProjects(settings.projectBindings.count { it.branches.isNotEmpty() }),
+                        NoticeLevel.SUCCESS
+                    )
                 } else {
-                    errors.first()
+                    Notice(errors.first(), NoticeLevel.ERROR)
                 }
             },
             onSave = { preferences ->
@@ -422,7 +440,12 @@ fun MainScreen(
                     val errors = syncHooks(updated, newPath)
                     selectedPath = newPath
                     refresh(updated)
-                    errors.firstOrNull()?.let { notify(it) }
+                    val hookError = errors.firstOrNull()
+                    if (hookError != null) {
+                        notify(hookError)
+                    } else {
+                        notify(strings.detail.projectPathUpdated, NoticeLevel.SUCCESS)
+                    }
                     null
                 }
             }
@@ -447,7 +470,7 @@ fun MainScreen(
                             }
                         )
                         pendingDeleteRule = null
-                        persist(updated, binding.repoPath)
+                        persist(updated, binding.repoPath, successMessage = strings.detail.ruleDeleted)
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error
@@ -475,7 +498,7 @@ fun MainScreen(
                             scope.launch {
                                 val result = GitHookUtils.uninstallHook(binding.repoPath)
                                 if (result.success) {
-                                    notify(strings.errors.uninstallSuccess)
+                                    notify(strings.errors.uninstallSuccess, NoticeLevel.SUCCESS)
                                 } else {
                                     notify(strings.hookMessage(result))
                                 }
@@ -509,7 +532,7 @@ fun MainScreen(
                                 it.repoPath == binding.repoPath
                             }
                         )
-                        persist(updated, binding.repoPath)
+                        persist(updated, binding.repoPath, successMessage = strings.detail.projectRemoved)
                         if (selectedBinding?.repoPath == binding.repoPath) {
                             selectedPath = null
                         }

@@ -1,6 +1,7 @@
 package com.github.howshine.gitjuggler.i18n
 
 import com.github.howshine.gitjuggler.model.ConfigScope
+import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.util.HookError
@@ -115,6 +116,12 @@ object ZhStrings : Strings() {
         modeNativeHint = "Git 按当前分支读取 includeIf 配置；不再安装 post-checkout，推送守卫仍使用 pre-push",
         modeUnsupported = "当前 Git 版本不支持 includeIf onbranch（需要 2.36+）",
         notApplicable = "不适用",
+        ruleSaved = "规则已保存",
+        ruleDeleted = "规则已删除",
+        projectAdded = "项目已添加",
+        projectPathUpdated = "项目路径已更新",
+        projectRemoved = "项目已移除",
+        repairSuccess = "已修复并应用当前分支身份",
     )
 
     override val status = StatusStrings(
@@ -178,6 +185,8 @@ object ZhStrings : Strings() {
         userEmail = "user.email",
         enable = "启用",
         validationError = "三项都必填，且不能包含换行等控制字符",
+        saved = "已保存",
+        deleted = "已删除",
     )
 
     override val settings = SettingsStrings(
@@ -271,6 +280,9 @@ object ZhStrings : Strings() {
 
     override fun identityModeSwitched(mode: IdentityMode) =
         "已切换到「${identityModeLabel(mode)}」模式"
+
+    override fun guardModeChanged(mode: GuardMode) =
+        "推送守卫已改为「${guardModeLabel(mode)}」"
 
     override fun loadFailedBody(error: String) = "错误: $error"
 

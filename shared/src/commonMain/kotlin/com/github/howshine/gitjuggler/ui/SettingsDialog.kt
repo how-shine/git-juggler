@@ -15,8 +15,8 @@ import kotlinx.coroutines.launch
 internal fun SettingsDialog(
     preferences: Preferences,
     settingsPath: String,
-    /** 返回给用户看的结果文本。 */
-    onSyncAll: suspend () -> String,
+    /** 返回提示（含级别），成功和失败都用弹窗内提示展示。 */
+    onSyncAll: suspend () -> Notice,
     /** 返回 null 表示保存成功；返回字符串表示失败原因。 */
     onSave: suspend (Preferences) -> String?,
     onDismiss: () -> Unit,
@@ -28,7 +28,7 @@ internal fun SettingsDialog(
     var saving by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
     var syncing by remember { mutableStateOf(false) }
-    var syncMessage by remember { mutableStateOf<String?>(null) }
+    var syncMessage by remember { mutableStateOf<Notice?>(null) }
     val scope = rememberCoroutineScope()
 
     AlertDialog(
@@ -116,19 +116,11 @@ internal fun SettingsDialog(
                     Text(if (syncing) strings.settings.syncing else strings.settings.syncAll)
                 }
                 syncMessage?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    NoticeText(it)
                 }
 
                 saveError?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
+                    NoticeText(Notice(it, NoticeLevel.ERROR))
                 }
             }
         },

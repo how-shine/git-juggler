@@ -1,6 +1,7 @@
 package com.github.howshine.gitjuggler.i18n
 
 import com.github.howshine.gitjuggler.model.ConfigScope
+import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.util.HookError
@@ -70,6 +71,12 @@ class StringsTest {
         assertTrue(ZhStrings.identityModeSwitched(IdentityMode.HOOK).contains("Git 钩子"))
         assertTrue(EnStrings.identityModeSwitched(IdentityMode.HOOK).contains("Git hooks"))
         assertTrue(EnStrings.identityModeSwitched(IdentityMode.INCLUDE_IF).contains("includeIf"))
+    }
+
+    @Test
+    fun guardModeSwitchMessages() {
+        assertTrue(ZhStrings.guardModeChanged(GuardMode.OFF).contains(ZhStrings.detail.guardOffLabel))
+        assertTrue(EnStrings.guardModeChanged(GuardMode.BLOCK).contains(EnStrings.detail.guardBlock))
     }
 
     @Test

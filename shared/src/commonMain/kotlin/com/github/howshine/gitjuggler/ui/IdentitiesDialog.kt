@@ -32,13 +32,16 @@ internal fun IdentitiesDialog(
     var editing by remember { mutableStateOf<Identity?>(null) }
     var deleting by remember { mutableStateOf<Identity?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var success by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    fun apply(updated: List<Identity>) {
+    fun apply(updated: List<Identity>, successText: String) {
         scope.launch {
             saving = true
+            success = null
             error = onUpdate(updated)
+            if (error == null) success = successText
             saving = false
         }
     }
@@ -58,7 +61,7 @@ internal fun IdentitiesDialog(
                 } else {
                     identities.map { if (it.id == identity.id) identity else it }
                 }
-                apply(updated)
+                apply(updated, strings.identityDialog.saved)
                 adding = false
                 editing = null
             }
@@ -75,13 +78,8 @@ internal fun IdentitiesDialog(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    error?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
+                    error?.let { NoticeText(Notice(it, NoticeLevel.ERROR)) }
+                    success?.let { NoticeText(Notice(it, NoticeLevel.SUCCESS)) }
                     if (identities.isEmpty()) {
                         Text(
                             strings.ruleDialog.noIdentities,
@@ -133,7 +131,8 @@ internal fun IdentitiesDialog(
                                         apply(
                                             identities.map {
                                                 if (it.id == identity.id) it.copy(enable = enabled) else it
-                                            }
+                                            },
+                                            strings.identityDialog.saved
                                         )
                                     }
                                 )
@@ -188,7 +187,7 @@ internal fun IdentitiesDialog(
             confirmButton = {
                 Button(
                     onClick = {
-                        apply(identities.filterNot { it.id == target.id })
+                        apply(identities.filterNot { it.id == target.id }, strings.identityDialog.deleted)
                         deleting = null
                     },
                     colors = ButtonDefaults.buttonColors(
@@ -258,11 +257,7 @@ private fun IdentityForm(
                     Text(strings.identityDialog.enable)
                 }
                 error?.let {
-                    Text(
-                        it,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    NoticeText(Notice(it, NoticeLevel.ERROR))
                 }
             }
         },
