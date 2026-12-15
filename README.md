@@ -1,30 +1,58 @@
-This is a Kotlin Multiplatform project targeting Desktop (JVM).
+# Git Juggler
 
-* [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications. It contains
-  several subfolders:
-    - [commonMain](./shared/src/commonMain/kotlin) is for code that’s common for all targets.
-    - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name. For
-      example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-      the [iosMain](./shared/src/iosMain/kotlin) folder would be the right place for such calls. Similarly, if you want
-      to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
-      folder is the appropriate location.
+中文 | [English](README.en.md)
 
-### Running the apps
+Git Juggler 是一个跨平台桌面工具，用来管理 Git 仓库的提交身份与推送守卫：按分支或远端 URL 自动切换 `user.name` / `user.email`，在 `git push` 前检查本次推送的提交身份，避免把工作身份提交推到个人仓库或反之。
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and
-options:
+### 截图
 
-- Desktop app:
-    - Hot reload: `./gradlew :desktopApp:hotRun --auto`
-    - Standard run: `./gradlew :desktopApp:run`
+> 截图占位，后续补充到 `docs/screenshots/` 后在下方展示：
 
-### Running tests
+| 文件 | 内容 |
+|---|---|
+| `docs/screenshots/main-window.png` | 主窗口：项目列表与项目详情 |
+| `docs/screenshots/rule-dialog.png` | 分支规则配置弹窗 |
+| `docs/screenshots/settings.png` | 设置与导入导出弹窗 |
 
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
+<!--
+![主窗口](docs/screenshots/main-window.png)
+![分支规则配置](docs/screenshots/rule-dialog.png)
+![设置](docs/screenshots/settings.png)
+-->
 
-- Desktop tests: `./gradlew :shared:jvmTest`
+### 环境要求
 
----
+- JDK 21（设置 `JAVA_HOME` 或使用 IDE 指定的 JDK）
+- Windows / macOS / Linux 桌面环境
+- 使用原生 includeIf 模式时需要 Git 2.36+
+
+### 构建与运行
+
+项目使用 Gradle Wrapper，无需单独安装 Gradle：
+
+```powershell
+# Windows
+.\gradlew.bat :desktopApp:run
+
+# macOS / Linux
+./gradlew :desktopApp:run
+```
+
+常用任务：
+
+```powershell
+# 运行测试（包含 Compose UI 冒烟测试）
+.\gradlew.bat :shared:jvmTest
+
+# 代码风格检查 / 自动格式化
+.\gradlew.bat ktlintCheck
+.\gradlew.bat ktlintFormat
+
+# 编译打包（版本号读取 gradle.properties 中的 appVersion）
+.\gradlew.bat :desktopApp:packageDistributionForCurrentOS
+```
+
+> 在 Linux 无显示环境运行 UI 测试时需要 `xvfb-run -a`；CI 已按平台处理。
 
 ### 提交身份与推送守卫（核心功能）
 
@@ -57,7 +85,7 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 - 安装时若已存在同名钩子，会备份为 `<hook>.git-juggler-backup`，由托管钩子链式调用；
 - 安装前的仓库级 `user.name` / `user.email` 记录在 `git-juggler.original.*`，未命中规则时恢复；
 - 卸载时删除托管钩子、恢复备份，并还原安装前的仓库级身份；
-- 仓库存在多个 worktree 时自动启用 `extensions.worktreeConfig`，身份写入各自的 worktree 配置，互不覆盖。
+- 仓库存在多个 worktree 时自动启用 `extensions.worktreeConfig`，身份写入各自的 worktree 配置，互不覆盖；
 - `core.hooksPath` 指向仓库外时拒绝安装：共享 hooks 目录会让多个仓库互相覆盖规则；
 - `post-checkout` 只在切换分支时生效（文件级 `git checkout -- <file>` 不重复写身份）。
 
@@ -139,7 +167,6 @@ python tools/generate_icons.py
 - 手动执行 `git config --local user.name` 会覆盖托管身份，直到下次切换分支或重新应用规则；
 - Windows 的标题栏仍由系统绘制，暗色模式下可能保持浅色。
 
----
+### 许可证
 
-Learn more
-about [Kotlin Multiplatform](https://www.jetbrains.com.cn/en-us/help/kotlin-multiplatform-dev/get-started.html)…
+[MIT](LICENSE)
