@@ -107,13 +107,20 @@ object EnStrings : Strings() {
         guardBlock = "Block",
         guardWarn = "Warn only",
         guardOffLabel = "Off",
+        identityMode = "Identity switching",
+        modeHook = "Git hooks",
+        modeNative = "Native includeIf",
+        modeHookHint = "post-checkout writes the identity when switching branches",
+        modeNativeHint = "Git reads includeIf config for the current branch; post-checkout is no longer installed, the push guard still uses pre-push",
+        modeUnsupported = "This Git version does not support includeIf onbranch (requires 2.36+)",
+        notApplicable = "N/A",
     )
 
     override val status = StatusStrings(
         ok = "All good",
         noRule = "No rule for the current branch; using the global identity",
         brokenRule = "The rule for the current branch references a deleted or disabled identity",
-        hookMissing = "Hooks are not installed or are outdated",
+        hookMissing = "Out of sync: hooks or includeIf config missing or outdated",
         drift = "Actual identity does not match the rule",
         invalid = "Path does not exist or is not a Git repository",
         scopeSystem = "system",
@@ -223,6 +230,8 @@ object EnStrings : Strings() {
         log = "Log",
         hooksDir = "Hooks directory",
         gitVersion = "Git version",
+        identityMode = "Identity mode",
+        includeIf = "includeIf config",
     )
 
     override val pushPreview = PushPreviewStrings(
@@ -250,6 +259,7 @@ object EnStrings : Strings() {
         hookNotBound = "Project is not bound to Git Juggler",
         hookNoRules = "Project has no branch rules",
         hookCannotCreateDir = "Cannot create hooks directory",
+        hookIncludeIfUnsupported = "This Git version does not support includeIf onbranch (requires 2.36+)",
         hookUnexpected = "Hook install/uninstall failed",
         repoInvalid = "Path does not exist or is not a Git repository",
         repoReadFailed = "Failed to read repository information",
@@ -330,6 +340,7 @@ object EnStrings : Strings() {
         is HookError.HooksPathOutside ->
             "core.hooksPath points outside the repository (${error.path}). Multiple repositories sharing " +
                 "the same hooks directory would overwrite each other; move it inside the repository or unset core.hooksPath."
+        HookError.IncludeIfUnsupported -> errors.hookIncludeIfUnsupported
         is HookError.Unexpected -> "${errors.hookUnexpected}: ${error.detail}"
     }
 

@@ -25,11 +25,13 @@ import com.github.howshine.gitjuggler.model.BranchRule
 import com.github.howshine.gitjuggler.model.ConfigScope
 import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.Identity
+import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.model.RepoStatus
 import com.github.howshine.gitjuggler.util.HookScripts
 import com.github.howshine.gitjuggler.util.RepoError
+import com.github.howshine.gitjuggler.util.gitSupportsIncludeIf
 import kotlin.time.TimeMark
 
 @Composable
@@ -47,6 +49,7 @@ internal fun ProjectDetail(
     onEditRule: (BranchRule) -> Unit,
     onDeleteRule: (BranchRule) -> Unit,
     onGuardModeChange: (GuardMode) -> Unit,
+    onIdentityModeChange: (IdentityMode) -> Unit,
     onOpenFolder: () -> Unit,
     onEditPath: () -> Unit,
     onUninstallHooks: () -> Unit,
@@ -87,6 +90,11 @@ internal fun ProjectDetail(
                 onRepair = onRepair,
                 onDiagnostics = onDiagnostics,
                 onPreviewPush = onPreviewPush
+            )
+            IdentityModeSection(
+                binding = binding,
+                status = status,
+                onIdentityModeChange = onIdentityModeChange
             )
             RulesSection(
                 binding = binding,
@@ -288,11 +296,19 @@ private fun StatusCard(
                     }
                 }
                 InfoLine(
+                    strings.detail.identityMode,
+                    strings.identityModeLabel(status.identityMode)
+                )
+                InfoLine(
                     strings.detail.currentBranch,
                     status.currentBranch ?: strings.detail.detachedHead
                 )
                 InfoLine(strings.detail.remote, status.remoteHost ?: strings.detail.noRemote)
-                val postCheckout = if (status.postCheckoutInstalled) "✓" else "✗"
+                val postCheckout = when {
+                    status.identityMode == IdentityMode.INCLUDE_IF -> strings.detail.notApplicable
+                    status.postCheckoutInstalled -> "✓"
+                    else -> "✗"
+                }
                 val prePush = when {
                     status.guardMode == GuardMode.OFF -> strings.detail.guardOff
                     status.prePushInstalled -> "✓"
@@ -338,6 +354,69 @@ private fun InfoLine(label: String, value: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(value, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun IdentityModeSection(
+    binding: ProjectBinding,
+    status: RepoStatus?,
+    onIdentityModeChange: (IdentityMode) -> Unit,
+) {
+    val strings = LocalStrings.current
+    val nativeSupported = gitSupportsIncludeIf(status?.gitVersion)
+    val current = binding.identityMode
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                strings.detail.identityMode,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    IdentityMode.HOOK to strings.detail.modeHook,
+                    IdentityMode.INCLUDE_IF to strings.detail.modeNative
+                ).forEach { (mode, label) ->
+                    val enabled = mode != IdentityMode.INCLUDE_IF || nativeSupported
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable(enabled = enabled) {
+                            if (mode != current) onIdentityModeChange(mode)
+                        }
+                    ) {
+                        RadioButton(
+                            selected = current == mode,
+                            onClick = { if (mode != current) onIdentityModeChange(mode) },
+                            enabled = enabled
+                        )
+                        Text(label, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+            Text(
+                if (current == IdentityMode.INCLUDE_IF) {
+                    strings.detail.modeNativeHint
+                } else {
+                    strings.detail.modeHookHint
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (!nativeSupported) {
+                Text(
+                    strings.detail.modeUnsupported,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
     }
 }
 

@@ -2,6 +2,7 @@ package com.github.howshine.gitjuggler.i18n
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.github.howshine.gitjuggler.model.ConfigScope
+import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.util.HookError
 import com.github.howshine.gitjuggler.util.RepoError
@@ -41,6 +42,11 @@ abstract class Strings {
     abstract fun repoError(error: RepoError): String
     abstract fun scopeLabel(scope: ConfigScope): String
     abstract fun healthTitle(health: RepoHealth): String
+
+    fun identityModeLabel(mode: IdentityMode): String = when (mode) {
+        IdentityMode.HOOK -> detail.modeHook
+        IdentityMode.INCLUDE_IF -> detail.modeNative
+    }
 
     /** 状态徽章：例如「仓库 local · 托管」/「Repo local · managed」。 */
     fun scopeBadge(scope: ConfigScope?, managed: Boolean, mixed: Boolean): String {
@@ -157,6 +163,13 @@ data class DetailStrings(
     val guardBlock: String,
     val guardWarn: String,
     val guardOffLabel: String,
+    val identityMode: String,
+    val modeHook: String,
+    val modeNative: String,
+    val modeHookHint: String,
+    val modeNativeHint: String,
+    val modeUnsupported: String,
+    val notApplicable: String,
 )
 
 data class StatusStrings(
@@ -273,6 +286,8 @@ data class DiagnosticsStrings(
     val log: String,
     val hooksDir: String,
     val gitVersion: String,
+    val identityMode: String,
+    val includeIf: String,
 )
 
 data class PushPreviewStrings(
@@ -300,6 +315,7 @@ data class ErrorStrings(
     val hookNotBound: String,
     val hookNoRules: String,
     val hookCannotCreateDir: String,
+    val hookIncludeIfUnsupported: String,
     val hookUnexpected: String,
     val repoInvalid: String,
     val repoReadFailed: String,

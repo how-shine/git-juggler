@@ -2,6 +2,7 @@ package com.github.howshine.gitjuggler.util
 
 import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.Identity
+import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.Settings
 import kotlinx.coroutines.Dispatchers
@@ -11,31 +12,34 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermission
+import java.security.MessageDigest
 import java.time.LocalDateTime
 
 /**
- * Git Juggler 的钩子安装器。
+ * Git Juggler 的集成安装器：负责钩子与原生 includeIf 配置。
  *
- * 安装两个钩子：
- * 1. `post-checkout`：切分支时写入该分支的身份（身份的可靠生效点）；
- * 2. `pre-push`：推送前校验本次提交的身份（守卫，默认 BLOCK）。
+ * 身份切换方式（项目级）：
+ * 1. [IdentityMode.HOOK]：`post-checkout` 钩子写入 local / worktree 配置；
+ * 2. [IdentityMode.INCLUDE_IF]：在 local 配置末尾写托管块，用 `includeIf "onbranch:..."` 原生切换；
+ *    未匹配分支 / 分离 HEAD 回退到安装前的原有 local 身份。
+ *
+ * 推送守卫始终使用 `pre-push` 钩子（原生模式下也保留，除非守卫关闭）。
  *
  * 为什么没有 pre-commit：git 在进程启动时就会读取 `user.name` / `user.email`，
  * 在 `pre-commit` / `pre-merge-commit` 里再改配置只能影响**下一次**提交，无法修正当次提交
  *（用 Git 2.51 实测确认）。
  *
- * 安装目录取自 `git rev-parse --git-path hooks`，兼容 worktree 与 core.hooksPath。
- *
  * 安全约定：
- * - 只修改带 [HookScripts.MARKER] 标记的钩子文件；
+ * - 只修改带 [HookScripts.MARKER] 标记的钩子文件，以及带固定起止标记的 includeIf 托管块；
  * - 用户已有的同名钩子会先备份为 `*.git-juggler-backup`，由托管钩子链式调用；
- * - 卸载时恢复备份，并还原安装前的仓库级身份。
+ * - 卸载时恢复备份，删除托管块与片段，并还原安装前的仓库级身份。
  *
  * 所有文件/配置异常都会转成 [HookResult]，由 UI 展示并写入日志，不再冒泡成未捕获异常。
  */
 actual object GitHookUtils {
 
     private const val MANAGED_KEY = "git-juggler.managed"
+    private const val IDENTITY_MODE_KEY = "git-juggler.identityMode"
     private const val ORIGINAL_NAME_KEY = "git-juggler.original.userName"
     private const val ORIGINAL_EMAIL_KEY = "git-juggler.original.userEmail"
 
@@ -44,6 +48,9 @@ actual object GitHookUtils {
 
     private const val POST_CHECKOUT = "post-checkout"
     private const val PRE_PUSH = "pre-push"
+
+    private const val INCLUDE_IF_START = "# >>> git-juggler:includeIf (managed) >>>"
+    private const val INCLUDE_IF_END = "# <<< git-juggler:includeIf (managed) <<<"
 
     private val HOOK_VERSION_REGEX = Regex("""git-juggler:managed v(\d+)""")
 
@@ -66,34 +73,48 @@ actual object GitHookUtils {
             return HookResult.fail(HookError.InvalidRepo)
         }
 
-        hooksPathProblem(resolvedPath)?.let { return HookResult.fail(it) }
-
         val binding = settings.projectBindings.find { RepoPathUtils.matches(it.repoPath, resolvedPath) }
             ?: return HookResult.fail(HookError.NotBound)
         if (binding.branches.isEmpty()) {
             return HookResult.fail(HookError.NoRules)
         }
 
+        val native = binding.identityMode == IdentityMode.INCLUDE_IF
+        if (native && !gitSupportsIncludeIf(GitRepositoryUtils.gitVersion())) {
+            return HookResult.fail(HookError.IncludeIfUnsupported)
+        }
+
+        val guardEnabled = binding.guardMode != GuardMode.OFF
+        val desiredHooks = buildList {
+            if (!native) add(POST_CHECKOUT)
+            if (guardEnabled) add(PRE_PUSH)
+        }
+
+        if (desiredHooks.isNotEmpty()) {
+            hooksPathProblem(resolvedPath)?.let { return HookResult.fail(it) }
+        }
+
         val hooksDir = resolveHooksDir(resolvedPath)
-        if (!hooksDir.exists() && !hooksDir.mkdirs()) {
+        if (desiredHooks.isNotEmpty() && !hooksDir.exists() && !hooksDir.mkdirs()) {
             return HookResult.fail(HookError.CannotCreateHooksDir(hooksDir.absolutePath))
         }
 
         // 判断当前是否已经由 Git Juggler 托管：避免把上一次写入的身份误记成“用户原有身份”
         val alreadyManaged = getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, MANAGED_KEY) == "true"
         val hasManagedHook = listOf(POST_CHECKOUT, PRE_PUSH).any { isManagedHook(File(hooksDir, it)) }
+        val hasIncludeIf = hasManagedIncludeIf(resolvedPath)
 
-        val guardEnabled = binding.guardMode != GuardMode.OFF
-        val managedHooks = if (guardEnabled) listOf(POST_CHECKOUT, PRE_PUSH) else listOf(POST_CHECKOUT)
-
-        managedHooks.forEach { name -> backupExistingHook(hooksDir, name) }
-        // 守卫关闭时，把之前装过的 pre-push 撤掉（并恢复用户备份）
-        if (!guardEnabled) {
-            removeManagedHook(hooksDir, PRE_PUSH)
+        // 按目标状态安装或撤掉钩子；不用的那个若之前由我们托管，则删除并恢复用户备份
+        listOf(POST_CHECKOUT, PRE_PUSH).forEach { name ->
+            if (name in desiredHooks) {
+                backupExistingHook(hooksDir, name)
+            } else {
+                removeManagedHook(hooksDir, name)
+            }
         }
 
         val generatedAt = LocalDateTime.now().toString()
-        managedHooks.forEach { name ->
+        desiredHooks.forEach { name ->
             val script = if (name == PRE_PUSH) {
                 HookScripts.prePushHook(binding.branches, settings.identities, generatedAt, binding.guardMode)
             } else {
@@ -102,16 +123,29 @@ actual object GitHookUtils {
             writeHook(File(hooksDir, name), script)
         }
 
-        if (!alreadyManaged && !hasManagedHook) {
+        if (!alreadyManaged && !hasManagedHook && !hasIncludeIf) {
             recordOriginalIdentity(resolvedPath)
         }
+
+        if (native) {
+            // 先把 local 基线还原成安装前的原有身份，未匹配分支 / 分离 HEAD 就回退到它
+            restoreOriginalIdentity(resolvedPath, CONFIG_SCOPE_LOCAL)
+            clearWorktreeOverrides(resolvedPath)
+            writeIncludeIfConfig(resolvedPath, binding, settings.identities)
+            setConfig(resolvedPath, CONFIG_SCOPE_LOCAL, IDENTITY_MODE_KEY, "includeIf")
+        } else {
+            removeIncludeIfConfig(resolvedPath)
+            setConfig(resolvedPath, CONFIG_SCOPE_LOCAL, IDENTITY_MODE_KEY, "hook")
+            enableWorktreeConfigIfNeeded(resolvedPath)
+            // 规则刚改完时立即生效，不必等到下一次 checkout / commit
+            applyCurrentIdentity(resolvedPath, binding, settings.identities)
+        }
+
         setConfig(resolvedPath, CONFIG_SCOPE_LOCAL, MANAGED_KEY, "true")
-        enableWorktreeConfigIfNeeded(resolvedPath)
 
-        // 规则刚改完时立即生效，不必等到下一次 checkout / commit
-        applyCurrentIdentity(resolvedPath, binding, settings.identities)
-
-        println("[GitHook] Installed hooks into [${hooksDir.absolutePath}] for [$resolvedPath].")
+        println(
+            "[GitHook] Synced (${if (native) "includeIf" else "hooks"}) for [$resolvedPath], hooks=$desiredHooks."
+        )
         return HookResult.ok()
     }
 
@@ -127,7 +161,7 @@ actual object GitHookUtils {
         runCatching {
             val resolvedPath = RepoPathUtils.normalize(repoPath)
             if (!RepoPathUtils.isValidGitRepo(resolvedPath)) {
-                return@runCatching HookInspection(false, false, null)
+                return@runCatching HookInspection(false, false, null, false)
             }
 
             val hooksDir = resolveHooksDir(resolvedPath)
@@ -137,10 +171,11 @@ actual object GitHookUtils {
                 postCheckoutInstalled = isManagedHook(postCheckout),
                 prePushInstalled = isManagedHook(prePush),
                 version = readHookVersion(postCheckout) ?: readHookVersion(prePush),
+                includeIfInstalled = hasManagedIncludeIf(resolvedPath),
             )
         }.getOrElse {
             AppLog.write("读取钩子状态失败：${it.message} [$repoPath]")
-            HookInspection(false, false, null)
+            HookInspection(false, false, null, false)
         }
     }
 
@@ -166,19 +201,22 @@ actual object GitHookUtils {
             removeManagedHook(hooksDir, name)
         }
 
+        val hadIncludeIf = hasManagedIncludeIf(resolvedPath)
+        removeIncludeIfConfig(resolvedPath)
+
         val managed = getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, MANAGED_KEY) == "true"
         val recordedOriginal = getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, ORIGINAL_NAME_KEY) != null ||
             getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, ORIGINAL_EMAIL_KEY) != null
 
-        if (managed || recordedOriginal) {
+        if (managed || recordedOriginal || hadIncludeIf) {
             clearWorktreeOverrides(resolvedPath)
             restoreOriginalIdentity(resolvedPath, CONFIG_SCOPE_LOCAL)
-            listOf(MANAGED_KEY, ORIGINAL_NAME_KEY, ORIGINAL_EMAIL_KEY).forEach { key ->
+            listOf(MANAGED_KEY, IDENTITY_MODE_KEY, ORIGINAL_NAME_KEY, ORIGINAL_EMAIL_KEY).forEach { key ->
                 unsetConfig(resolvedPath, CONFIG_SCOPE_LOCAL, key)
             }
         }
 
-        println("[GitHook] Removed Git Juggler hooks from [${hooksDir.absolutePath}].")
+        println("[GitHook] Removed Git Juggler integration from [${hooksDir.absolutePath}].")
         return HookResult.ok()
     }
 
@@ -270,6 +308,144 @@ actual object GitHookUtils {
             println("[GitHook] Enabled extensions.worktreeConfig for multi-worktree repository.")
         }
     }
+
+    // ------------------------------------------------------------------
+    // 原生 includeIf
+    // ------------------------------------------------------------------
+
+    /** 这个仓库的 includeIf 托管块与片段目录。路径按归一化仓库路径哈希，仓库移动后旧目录可单独清理。 */
+    private fun includeDirFor(repoPath: String): File {
+        val normalized = RepoPathUtils.normalize(repoPath).replace('\\', '/')
+        val canonical = if (IS_WINDOWS) normalized.lowercase() else normalized
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(canonical.toByteArray(StandardCharsets.UTF_8))
+        val key = digest.take(8).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        val home = System.getProperty("git-juggler.home")
+            ?: File(System.getProperty("user.home"), ".git-juggler").path
+        return File(home, "include/$key")
+    }
+
+    private fun resolveLocalConfigFile(repoPath: String): File {
+        val absolute = runGit(repoPath, "rev-parse", "--path-format=absolute", "--git-path", "config")
+        if (absolute.exitCode == 0 && absolute.output.isNotBlank()) {
+            return File(absolute.output)
+        }
+        return File(File(repoPath, ".git"), "config")
+    }
+
+    private fun hasManagedIncludeIf(repoPath: String): Boolean {
+        val configFile = resolveLocalConfigFile(repoPath)
+        if (!configFile.isFile) return false
+        val text = runCatching { configFile.readText(StandardCharsets.UTF_8) }.getOrNull() ?: return false
+        return text.contains(INCLUDE_IF_START) && text.contains(INCLUDE_IF_END)
+    }
+
+    private fun writeIncludeIfConfig(
+        repoPath: String,
+        binding: ProjectBinding,
+        identities: List<Identity>,
+    ) {
+        val includeDir = includeDirFor(repoPath)
+        if (includeDir.exists()) {
+            includeDir.listFiles()?.forEach { it.deleteRecursively() }
+        } else {
+            includeDir.mkdirs()
+        }
+
+        val lines = mutableListOf(INCLUDE_IF_START)
+
+        val originalName = getConfig(repoPath, CONFIG_SCOPE_LOCAL, ORIGINAL_NAME_KEY)
+        val originalEmail = getConfig(repoPath, CONFIG_SCOPE_LOCAL, ORIGINAL_EMAIL_KEY)
+        if (originalName != null || originalEmail != null) {
+            val defaultFile = File(includeDir, "default.gitconfig")
+            writeIdentityFragment(defaultFile, originalName, originalEmail)
+            lines += "[include]"
+            lines += "\tpath = ${quoteConfigValue(defaultFile.absolutePath.replace('\\', '/'))}"
+        }
+
+        HookScripts.resolveEffectiveRules(binding.branches, identities).forEachIndexed { index, (rule, identity) ->
+            val fragment = File(includeDir, "rule-${index + 1}.gitconfig")
+            writeIdentityFragment(fragment, identity.userName, identity.userEmail)
+            lines += "[includeIf ${quoteConfigSubsection("onbranch:${rule.branchName}")}]"
+            lines += "\tpath = ${quoteConfigValue(fragment.absolutePath.replace('\\', '/'))}"
+        }
+
+        lines += INCLUDE_IF_END
+        updateIncludeIfBlock(resolveLocalConfigFile(repoPath), lines.joinToString("\n"))
+    }
+
+    private fun removeIncludeIfConfig(repoPath: String) {
+        updateIncludeIfBlock(resolveLocalConfigFile(repoPath), null)
+        val includeDir = includeDirFor(repoPath)
+        if (includeDir.exists()) includeDir.deleteRecursively()
+    }
+
+    private fun updateIncludeIfBlock(configFile: File, block: String?) {
+        if (block == null && !configFile.isFile) return
+
+        val existing = if (configFile.isFile) configFile.readText(StandardCharsets.UTF_8) else ""
+        val stripped = stripIncludeIfBlock(existing).trimEnd()
+        val content = if (block == null) {
+            if (stripped.isEmpty()) "" else "$stripped\n"
+        } else {
+            (if (stripped.isEmpty()) "" else "$stripped\n\n") + block + "\n"
+        }
+        writeTextAtomic(configFile, content)
+    }
+
+    private fun stripIncludeIfBlock(text: String): String {
+        val start = text.indexOf(INCLUDE_IF_START)
+        if (start < 0) return text
+        val end = text.indexOf(INCLUDE_IF_END, start)
+        if (end < 0) return text
+        var endIndex = end + INCLUDE_IF_END.length
+        if (endIndex < text.length && text[endIndex] == '\r') endIndex++
+        if (endIndex < text.length && text[endIndex] == '\n') endIndex++
+        return text.substring(0, start) + text.substring(endIndex)
+    }
+
+    private fun writeIdentityFragment(file: File, name: String?, email: String?) {
+        val text = buildString {
+            appendLine("[user]")
+            if (name != null) appendLine("\tname = ${quoteConfigValue(name)}")
+            if (email != null) appendLine("\temail = ${quoteConfigValue(email)}")
+        }
+        writeTextAtomic(file, text)
+    }
+
+    private fun writeTextAtomic(file: File, content: String) {
+        val directory = file.parentFile ?: error("目录不存在：${file.absolutePath}")
+        if (!directory.exists()) directory.mkdirs()
+        val temp = File(directory, "${file.name}.tmp-${System.nanoTime()}")
+        try {
+            temp.writeText(content, StandardCharsets.UTF_8)
+            try {
+                Files.move(
+                    temp.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            } catch (_: Exception) {
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            if (temp.exists()) temp.delete()
+        }
+    }
+
+    private fun quoteConfigValue(value: String): String =
+        "\"" + value
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", "\\n")
+            .replace("\t", "\\t") + "\""
+
+    private fun quoteConfigSubsection(value: String): String =
+        "\"" + value
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", "\\n") + "\""
 
     // ------------------------------------------------------------------
     // 钩子文件

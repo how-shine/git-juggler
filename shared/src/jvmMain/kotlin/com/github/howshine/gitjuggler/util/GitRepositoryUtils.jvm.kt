@@ -99,6 +99,8 @@ actual object GitRepositoryUtils {
         return output.takeIf { exitCode == 0 && it.isNotBlank() }
     }
 
+    actual fun gitVersion(): String? = cachedGitVersion
+
     private fun readGitVersion(): String? {
         return try {
             val process = ProcessBuilder("git", "--version")

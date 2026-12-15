@@ -7,6 +7,8 @@ sealed interface HookError {
     data object NoRules : HookError
     data class CannotCreateHooksDir(val path: String) : HookError
     data class HooksPathOutside(val path: String) : HookError
+    /** Git 版本不支持 includeIf onbranch（需要 2.36+）。 */
+    data object IncludeIfUnsupported : HookError
     data class Unexpected(val detail: String) : HookError
 }
 

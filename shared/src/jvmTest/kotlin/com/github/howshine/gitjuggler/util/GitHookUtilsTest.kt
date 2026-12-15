@@ -4,11 +4,14 @@ import com.github.howshine.gitjuggler.model.BranchRule
 import com.github.howshine.gitjuggler.model.ConfigScope
 import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.Identity
+import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.Settings
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -21,6 +24,19 @@ import kotlin.test.assertTrue
 class GitHookUtilsTest {
 
     private val managedHookNames = listOf("post-checkout", "pre-push")
+
+    private val testJugglerHome = Files.createTempDirectory("gj-test-home").toFile()
+
+    @BeforeTest
+    fun setUpJugglerHome() {
+        System.setProperty("git-juggler.home", testJugglerHome.absolutePath)
+    }
+
+    @AfterTest
+    fun tearDownJugglerHome() {
+        System.clearProperty("git-juggler.home")
+        testJugglerHome.deleteRecursively()
+    }
 
     private fun git(repo: File, vararg args: String): String {
         val (exitCode, output) = gitResult(repo, *args)
@@ -42,6 +58,15 @@ class GitHookUtilsTest {
         git(repo, "config", "user.name", "Repo User")
         git(repo, "config", "user.email", "repo@test")
         return repo
+    }
+
+    private fun nativeSettingsFor(repo: File, guardMode: GuardMode = GuardMode.BLOCK): Settings {
+        val base = settingsFor(repo)
+        return base.copy(
+            projectBindings = base.projectBindings.map {
+                it.copy(identityMode = IdentityMode.INCLUDE_IF, guardMode = guardMode)
+            }
+        )
     }
 
     private fun settingsFor(repo: File, branchName: String = "master"): Settings {
@@ -534,6 +559,150 @@ class GitHookUtilsTest {
             assertTrue(after.managedByJuggler)
         } finally {
             repo.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun nativeModeUsesIncludeIfAndFallsBackToOriginal() = runBlocking {
+        val repo = createRepo()
+        try {
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, nativeSettingsFor(repo)).success)
+
+            val hooks = GitHookUtils.inspectHooks(repo.absolutePath)
+            assertFalse(hooks.postCheckoutInstalled, "原生模式不应安装 post-checkout")
+            assertTrue(hooks.prePushInstalled, "守卫仍应安装 pre-push")
+            assertTrue(hooks.includeIfInstalled)
+            assertTrue(File(repo, ".git/config").readText().contains("git-juggler:includeIf"))
+
+            // master 命中规则：includeIf onbranch 生效
+            assertEquals("Work User", git(repo, "config", "user.name").trim())
+            assertEquals("work@test", git(repo, "config", "user.email").trim())
+
+            File(repo, "init.txt").writeText("init")
+            git(repo, "add", "init.txt")
+            git(repo, "commit", "-q", "-m", "init")
+
+            // 未匹配分支回退到安装前的原有 local 身份
+            git(repo, "checkout", "-q", "-b", "develop")
+            assertEquals("Repo User", git(repo, "config", "user.name").trim())
+            assertEquals("repo@test", git(repo, "config", "user.email").trim())
+
+            File(repo, "d.txt").writeText("d")
+            git(repo, "add", "d.txt")
+            git(repo, "commit", "-q", "-m", "develop")
+            assertEquals("Repo User", git(repo, "log", "-1", "--pretty=%an").trim())
+
+            // 切回 master 又能命中规则
+            git(repo, "checkout", "-q", "master")
+            assertEquals("Work User", git(repo, "config", "user.name").trim())
+        } finally {
+            repo.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun switchingBetweenNativeAndHookModes() = runBlocking {
+        val repo = createRepo()
+        try {
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, nativeSettingsFor(repo)).success)
+            assertTrue(GitHookUtils.inspectHooks(repo.absolutePath).includeIfInstalled)
+
+            // 切回钩子模式：移除 includeIf 块，重新安装 post-checkout，并立即应用身份
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo)).success)
+
+            val hooks = GitHookUtils.inspectHooks(repo.absolutePath)
+            assertTrue(hooks.postCheckoutInstalled)
+            assertTrue(hooks.prePushInstalled)
+            assertFalse(hooks.includeIfInstalled)
+            assertFalse(File(repo, ".git/config").readText().contains("git-juggler:includeIf"))
+            assertEquals("Work User", git(repo, "config", "user.name").trim())
+        } finally {
+            repo.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun nativeUninstallRestoresLocalIdentityAndRemovesBlock() = runBlocking {
+        val repo = createRepo()
+        try {
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, nativeSettingsFor(repo)).success)
+            assertEquals("Work User", git(repo, "config", "user.name").trim())
+
+            assertTrue(GitHookUtils.uninstallHook(repo.absolutePath).success)
+
+            val hooks = GitHookUtils.inspectHooks(repo.absolutePath)
+            assertFalse(hooks.postCheckoutInstalled)
+            assertFalse(hooks.prePushInstalled)
+            assertFalse(hooks.includeIfInstalled)
+            assertFalse(File(repo, ".git/config").readText().contains("git-juggler:includeIf"))
+            assertEquals("Repo User", git(repo, "config", "user.name").trim())
+            assertEquals("repo@test", git(repo, "config", "user.email").trim())
+        } finally {
+            repo.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun nativeModeWithGuardOffInstallsNoHooks() = runBlocking {
+        val repo = createRepo()
+        try {
+            assertTrue(
+                GitHookUtils.installHook(
+                    repo.absolutePath,
+                    nativeSettingsFor(repo, GuardMode.OFF)
+                ).success
+            )
+
+            val hooks = GitHookUtils.inspectHooks(repo.absolutePath)
+            assertFalse(hooks.postCheckoutInstalled)
+            assertFalse(hooks.prePushInstalled)
+            assertTrue(hooks.includeIfInstalled)
+            assertEquals("Work User", git(repo, "config", "user.name").trim())
+
+            git(repo, "checkout", "-q", "-b", "develop")
+            assertEquals("Repo User", git(repo, "config", "user.name").trim())
+        } finally {
+            repo.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun nativeModeWorksInLinkedWorktree() = runBlocking {
+        val repo = createRepo()
+        val worktree = Files.createTempDirectory("gj-native-wt").toFile()
+        try {
+            File(repo, "a.txt").writeText("a")
+            git(repo, "add", "a.txt")
+            git(repo, "commit", "-q", "-m", "init")
+
+            worktree.deleteRecursively()
+            git(repo, "worktree", "add", "-q", "-b", "wt-branch", worktree.absolutePath)
+
+            val baseSettings = nativeSettingsFor(repo)
+            val settings = baseSettings.copy(
+                projectBindings = baseSettings.projectBindings.map { binding ->
+                    binding.copy(
+                        branches = binding.branches + BranchRule(
+                            id = "r2",
+                            branchName = "wt-branch",
+                            identityId = "work"
+                        )
+                    )
+                }
+            )
+            assertTrue(GitHookUtils.installHook(repo.absolutePath, settings).success)
+
+            // 主工作区 master 和 linked worktree 的 wt-branch 各自命中 includeIf
+            assertEquals("Work User", git(repo, "config", "user.name").trim())
+            assertEquals("Work User", git(worktree, "config", "user.name").trim())
+
+            // worktree 切到未匹配分支，只影响自己；主工作区仍是 master 的身份
+            git(worktree, "checkout", "-q", "-b", "other")
+            assertEquals("Repo User", git(worktree, "config", "user.name").trim())
+            assertEquals("Work User", git(repo, "config", "user.name").trim())
+        } finally {
+            repo.deleteRecursively()
+            worktree.deleteRecursively()
         }
     }
 }

@@ -5,6 +5,7 @@ import com.github.howshine.gitjuggler.model.ConfigScope
 import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.Identity
 import com.github.howshine.gitjuggler.model.IdentityLayer
+import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.util.HookInspection
@@ -195,5 +196,58 @@ class RepoStatusBuilderTest {
         )
 
         assertFalse(status.unmanagedLocalIdentity)
+    }
+
+    private val nativeInstalled = HookInspection(
+        postCheckoutInstalled = false,
+        prePushInstalled = true,
+        version = HookScripts.VERSION,
+        includeIfInstalled = true,
+    )
+
+    @Test
+    fun nativeModeIsHealthyWithIncludeIfBlock() {
+        val status = buildRepoStatus(
+            binding().copy(identityMode = IdentityMode.INCLUDE_IF),
+            listOf(work),
+            snapshot(),
+            nativeInstalled,
+        )
+        assertEquals(RepoHealth.OK, status.health)
+        assertTrue(status.includeIfInstalled)
+        assertEquals(IdentityMode.INCLUDE_IF, status.identityMode)
+    }
+
+    @Test
+    fun nativeModeWithoutIncludeIfBlockIsOutOfSync() {
+        val status = buildRepoStatus(
+            binding().copy(identityMode = IdentityMode.INCLUDE_IF),
+            listOf(work),
+            snapshot(),
+            nativeInstalled.copy(includeIfInstalled = false),
+        )
+        assertEquals(RepoHealth.HOOK_MISSING, status.health)
+    }
+
+    @Test
+    fun nativeModeWithGuardOffOnlyRequiresIncludeIf() {
+        val status = buildRepoStatus(
+            binding().copy(identityMode = IdentityMode.INCLUDE_IF, guardMode = GuardMode.OFF),
+            listOf(work),
+            snapshot(),
+            nativeInstalled.copy(prePushInstalled = false, version = null),
+        )
+        assertEquals(RepoHealth.OK, status.health)
+    }
+
+    @Test
+    fun nativeModeWithGuardOnRequiresPrePush() {
+        val status = buildRepoStatus(
+            binding().copy(identityMode = IdentityMode.INCLUDE_IF),
+            listOf(work),
+            snapshot(),
+            nativeInstalled.copy(prePushInstalled = false),
+        )
+        assertEquals(RepoHealth.HOOK_MISSING, status.health)
     }
 }

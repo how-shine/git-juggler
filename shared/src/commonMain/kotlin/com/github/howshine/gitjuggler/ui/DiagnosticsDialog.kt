@@ -65,6 +65,8 @@ internal fun DiagnosticsDialog(
         appendLine("${d.hooksDir}: ${status.hooksDir ?: "?"}")
         appendLine("${d.gitVersion}: ${status.gitVersion ?: "?"}")
         appendLine("${d.ruleStatus}: ${if (status.ruleBroken) d.broken else d.normal}")
+        appendLine("${d.identityMode}: ${strings.identityModeLabel(status.identityMode)}")
+        appendLine("${d.includeIf}: ${if (status.includeIfInstalled) d.installed else d.notInstalled}")
         appendLine("${d.health}: ${status.health.name}")
         appendLine("${d.configFile}: ${DotGitJugglerDirectoryUtils.getSettingsPath()}")
         appendLine("${d.log}: ${AppLog.path()}")

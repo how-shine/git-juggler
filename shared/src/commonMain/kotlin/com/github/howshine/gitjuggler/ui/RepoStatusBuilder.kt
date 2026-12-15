@@ -2,6 +2,7 @@ package com.github.howshine.gitjuggler.ui
 
 import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.Identity
+import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.RepoStatus
 import com.github.howshine.gitjuggler.util.GitHookUtils
@@ -22,9 +23,14 @@ internal fun buildRepoStatus(
     }
     val ruleBroken = currentRule != null && expected == null
     val guardEnabled = binding.guardMode != GuardMode.OFF
-    val hooksOk = hooks.postCheckoutInstalled &&
-        hooks.version == HookScripts.VERSION &&
-        (!guardEnabled || hooks.prePushInstalled)
+    val hooksOk = if (binding.identityMode == IdentityMode.INCLUDE_IF) {
+        hooks.includeIfInstalled &&
+            (!guardEnabled || (hooks.prePushInstalled && hooks.version == HookScripts.VERSION))
+    } else {
+        hooks.postCheckoutInstalled &&
+            hooks.version == HookScripts.VERSION &&
+            (!guardEnabled || hooks.prePushInstalled)
+    }
 
     return RepoStatus(
         repoPath = binding.repoPath,
@@ -39,6 +45,8 @@ internal fun buildRepoStatus(
         hookVersion = hooks.version,
         hooksDir = snapshot.hooksDir,
         gitVersion = snapshot.gitVersion,
+        identityMode = binding.identityMode,
+        includeIfInstalled = hooks.includeIfInstalled,
         identityLayers = snapshot.identityLayers,
         managedByJuggler = snapshot.managedByJuggler,
         guardMode = binding.guardMode,

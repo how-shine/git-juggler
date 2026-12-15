@@ -107,13 +107,20 @@ object ZhStrings : Strings() {
         guardBlock = "阻止",
         guardWarn = "仅警告",
         guardOffLabel = "关闭",
+        identityMode = "身份切换方式",
+        modeHook = "Git 钩子",
+        modeNative = "原生 includeIf",
+        modeHookHint = "切换分支时由 post-checkout 写入身份",
+        modeNativeHint = "Git 按当前分支读取 includeIf 配置；不再安装 post-checkout，推送守卫仍使用 pre-push",
+        modeUnsupported = "当前 Git 版本不支持 includeIf onbranch（需要 2.36+）",
+        notApplicable = "不适用",
     )
 
     override val status = StatusStrings(
         ok = "一切正常",
         noRule = "当前分支没有规则，会使用全局身份",
         brokenRule = "当前分支的规则引用了已删除或已禁用的身份",
-        hookMissing = "钩子未安装或版本过旧",
+        hookMissing = "同步未完成：钩子或 includeIf 配置缺失或过旧",
         drift = "实际身份和规则不一致",
         invalid = "路径不存在或不是 Git 仓库",
         scopeSystem = "system",
@@ -223,6 +230,8 @@ object ZhStrings : Strings() {
         log = "日志",
         hooksDir = "钩子目录",
         gitVersion = "Git 版本",
+        identityMode = "身份模式",
+        includeIf = "includeIf 配置",
     )
 
     override val pushPreview = PushPreviewStrings(
@@ -250,6 +259,7 @@ object ZhStrings : Strings() {
         hookNotBound = "项目未绑定到 Git Juggler",
         hookNoRules = "项目还没有分支规则",
         hookCannotCreateDir = "无法创建 hooks 目录",
+        hookIncludeIfUnsupported = "当前 Git 版本不支持 includeIf onbranch（需要 2.36+）",
         hookUnexpected = "安装/卸载钩子失败",
         repoInvalid = "路径不存在或不是 Git 仓库",
         repoReadFailed = "读取仓库信息失败",
@@ -312,6 +322,7 @@ object ZhStrings : Strings() {
         is HookError.HooksPathOutside ->
             "core.hooksPath 指向仓库外（${error.path}）。多个仓库共用同一 hooks 目录时会互相覆盖，" +
                 "请改成仓库内的目录，或先取消 core.hooksPath。"
+        HookError.IncludeIfUnsupported -> errors.hookIncludeIfUnsupported
         is HookError.Unexpected -> "${errors.hookUnexpected}：${error.detail}"
     }
 

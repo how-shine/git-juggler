@@ -60,6 +60,18 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 - `core.hooksPath` 指向仓库外时拒绝安装：共享 hooks 目录会让多个仓库互相覆盖规则；
 - `post-checkout` 只在切换分支时生效（文件级 `git checkout -- <file>` 不重复写身份）。
 
+### 身份切换方式
+
+每个项目可单独选择：
+
+- **Git 钩子（默认）**：`post-checkout` 在切换分支时写入身份；`pre-push` 负责推送守卫。
+- **原生 includeIf（需要 Git 2.36+）**：在仓库 local 配置末尾写入托管块，用
+  `includeIf "onbranch:<branch>"` 指向 `~/.git-juggler/include/<repo-id>/` 下的身份片段；
+  不再安装 `post-checkout`，推送守卫仍使用 `pre-push`。
+  - 未匹配规则的分支和分离 HEAD 回退到安装前的原有 local 身份（没有则回退全局）；
+  - 托管块以 `# >>> git-juggler:includeIf (managed) >>>` 起止，切换回钩子模式或卸载时自动移除；
+  - 片段包含原有 local 身份（`default.gitconfig`）和各分支规则（`rule-N.gitconfig`）。
+
 ### 界面
 
 单窗口：左侧是项目列表（当前分支、身份、远端 host、状态灯），右侧是选中项目的详情

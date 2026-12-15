@@ -113,6 +113,9 @@ expect object GitRepositoryUtils {
     /** 读取当前分支、实际生效的 user.name/user.email 和远端 host。 */
     fun readSnapshot(projectPath: String): RepoSnapshot
 
+    /** 当前 git 版本输出（例如 `git version 2.51.0.windows.1`），进程内缓存。 */
+    fun gitVersion(): String?
+
     /**
      * 预检：估算把当前 HEAD 推到 [targetBranch] 时会包含哪些提交。
      *

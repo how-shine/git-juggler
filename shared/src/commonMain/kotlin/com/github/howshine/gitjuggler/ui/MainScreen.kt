@@ -249,6 +249,9 @@ fun MainScreen(
                         onGuardModeChange = { mode ->
                             updateProject(selectedBinding) { it.copy(guardMode = mode) }
                         },
+                        onIdentityModeChange = { mode ->
+                            updateProject(selectedBinding) { it.copy(identityMode = mode) }
+                        },
                         onOpenFolder = { DesktopUtils.openDirectory(selectedBinding.repoPath) },
                         onEditPath = { editPathBinding = selectedBinding },
                         onUninstallHooks = { pendingUninstall = true },
