@@ -5,7 +5,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class UrlPatternMatcherTest {
-
     @Test
     fun matchesSshAndHttpsSeparately() {
         assertTrue(UrlPatternMatcher.matches("git@github.com:my-company/**", "git@github.com:my-company/proj.git"))

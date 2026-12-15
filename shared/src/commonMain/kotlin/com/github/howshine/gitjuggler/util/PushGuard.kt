@@ -34,7 +34,6 @@ data class PushGuardEvaluation(
  * - 姓名不一致只提醒，不阻止。
  */
 object PushGuard {
-
     fun evaluate(
         commits: List<CommitIdentity>,
         expected: Identity?,
@@ -49,10 +48,11 @@ object PushGuard {
             )
         }
 
-        val knownEmails = identities
-            .map { it.userEmail.trim().lowercase() }
-            .filter { it.isNotEmpty() }
-            .toSet()
+        val knownEmails =
+            identities
+                .map { it.userEmail.trim().lowercase() }
+                .filter { it.isNotEmpty() }
+                .toSet()
         val expectedEmail = expected.userEmail.trim().lowercase()
         val expectedName = expected.userName.trim()
 
@@ -62,14 +62,15 @@ object PushGuard {
         commits.forEach { commit ->
             val authorEmail = commit.authorEmail.trim().lowercase()
             val committerEmail = commit.committerEmail.trim().lowercase()
-            val kinds = buildList {
-                if (authorEmail in knownEmails && authorEmail != expectedEmail) {
-                    add(PushGuardViolationKind.AUTHOR)
+            val kinds =
+                buildList {
+                    if (authorEmail in knownEmails && authorEmail != expectedEmail) {
+                        add(PushGuardViolationKind.AUTHOR)
+                    }
+                    if (committerEmail in knownEmails && committerEmail != expectedEmail) {
+                        add(PushGuardViolationKind.COMMITTER)
+                    }
                 }
-                if (committerEmail in knownEmails && committerEmail != expectedEmail) {
-                    add(PushGuardViolationKind.COMMITTER)
-                }
-            }
 
             when {
                 kinds.isNotEmpty() -> violations += PushGuardViolation(commit, kinds)

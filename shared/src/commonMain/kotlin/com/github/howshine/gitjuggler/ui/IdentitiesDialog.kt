@@ -36,7 +36,10 @@ internal fun IdentitiesDialog(
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    fun apply(updated: List<Identity>, successText: String) {
+    fun apply(
+        updated: List<Identity>,
+        successText: String,
+    ) {
         scope.launch {
             saving = true
             success = null
@@ -56,15 +59,16 @@ internal fun IdentitiesDialog(
                 editing = null
             },
             onSave = { identity ->
-                val updated = if (editing == null) {
-                    identities + identity
-                } else {
-                    identities.map { if (it.id == identity.id) identity else it }
-                }
+                val updated =
+                    if (editing == null) {
+                        identities + identity
+                    } else {
+                        identities.map { if (it.id == identity.id) identity else it }
+                    }
                 apply(updated, strings.identityDialog.saved)
                 adding = false
                 editing = null
-            }
+            },
         )
     } else {
         AlertDialog(
@@ -76,7 +80,7 @@ internal fun IdentitiesDialog(
                         .fillMaxWidth()
                         .heightIn(max = 420.dp)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     error?.let { NoticeText(Notice(it, NoticeLevel.ERROR)) }
                     success?.let { NoticeText(Notice(it, NoticeLevel.SUCCESS)) }
@@ -84,30 +88,31 @@ internal fun IdentitiesDialog(
                         Text(
                             strings.ruleDialog.noIdentities,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else {
                         identities.forEach { identity ->
-                            val usage = bindings.sumOf { binding ->
-                                binding.branches.count { it.identityId == identity.id }
-                            }
+                            val usage =
+                                bindings.sumOf { binding ->
+                                    binding.branches.count { it.identityId == identity.id }
+                                }
                             Row(
                                 Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             identity.name,
                                             style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Medium
+                                            fontWeight = FontWeight.Medium,
                                         )
                                         if (!identity.enable) {
                                             Spacer(Modifier.width(8.dp))
                                             Text(
                                                 strings.identityDialog.disabled,
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.error
+                                                color = MaterialTheme.colorScheme.error,
                                             )
                                         }
                                     }
@@ -116,12 +121,12 @@ internal fun IdentitiesDialog(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         strings.rulesUsage(usage),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 Switch(
@@ -132,31 +137,31 @@ internal fun IdentitiesDialog(
                                             identities.map {
                                                 if (it.id == identity.id) it.copy(enable = enabled) else it
                                             },
-                                            strings.identityDialog.saved
+                                            strings.identityDialog.saved,
                                         )
-                                    }
+                                    },
                                 )
                                 IconButton(
                                     onClick = { editing = identity },
                                     enabled = !saving,
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(32.dp),
                                 ) {
                                     Icon(
                                         Icons.Default.Edit,
                                         contentDescription = strings.common.edit,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(16.dp),
                                     )
                                 }
                                 IconButton(
                                     onClick = { deleting = identity },
                                     enabled = !saving,
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(32.dp),
                                 ) {
                                     Icon(
                                         Icons.Default.Delete,
                                         contentDescription = strings.common.delete,
                                         modifier = Modifier.size(16.dp),
-                                        tint = MaterialTheme.colorScheme.error
+                                        tint = MaterialTheme.colorScheme.error,
                                     )
                                 }
                             }
@@ -172,14 +177,15 @@ internal fun IdentitiesDialog(
             },
             dismissButton = {
                 TextButton(onClick = onDismiss) { Text(strings.common.close) }
-            }
+            },
         )
     }
 
     deleting?.let { target ->
-        val usage = bindings.sumOf { binding ->
-            binding.branches.count { it.identityId == target.id }
-        }
+        val usage =
+            bindings.sumOf { binding ->
+                binding.branches.count { it.identityId == target.id }
+            }
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text(strings.identityDialog.deleteTitle) },
@@ -190,16 +196,17 @@ internal fun IdentitiesDialog(
                         apply(identities.filterNot { it.id == target.id }, strings.identityDialog.deleted)
                         deleting = null
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
-                    )
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                        ),
                 ) {
                     Text(strings.common.delete)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deleting = null }) { Text(strings.common.cancel) }
-            }
+            },
         )
     }
 }
@@ -217,39 +224,47 @@ private fun IdentityForm(
     var enabled by remember(identity) { mutableStateOf(identity?.enable ?: true) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    fun invalid(value: String): Boolean =
-        value.trim().isEmpty() || value.any { it.code < 0x20 || it.code == 0x7F }
+    fun invalid(value: String): Boolean = value.trim().isEmpty() || value.any { it.code < 0x20 || it.code == 0x7F }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                if (identity == null) strings.identityDialog.formAddTitle else strings.identityDialog.formEditTitle
+                if (identity == null) strings.identityDialog.formAddTitle else strings.identityDialog.formEditTitle,
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it; error = null },
+                    onValueChange = {
+                        name = it
+                        error = null
+                    },
                     label = { Text(strings.identityDialog.displayName) },
                     placeholder = { Text(strings.identityDialog.displayNamePlaceholder) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = userName,
-                    onValueChange = { userName = it; error = null },
+                    onValueChange = {
+                        userName = it
+                        error = null
+                    },
                     label = { Text(strings.identityDialog.userName) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = userEmail,
-                    onValueChange = { userEmail = it; error = null },
+                    onValueChange = {
+                        userEmail = it
+                        error = null
+                    },
                     label = { Text(strings.identityDialog.userEmail) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = enabled, onCheckedChange = { enabled = it })
@@ -274,16 +289,16 @@ private fun IdentityForm(
                             name = name.trim(),
                             userName = userName.trim(),
                             userEmail = userEmail.trim(),
-                            enable = enabled
-                        )
+                            enable = enabled,
+                        ),
                     )
-                }
+                },
             ) {
                 Text(strings.common.save)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(strings.common.cancel) }
-        }
+        },
     )
 }

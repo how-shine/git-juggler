@@ -35,52 +35,54 @@ internal fun DiagnosticsDialog(
     val d = strings.diagnostics
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
-    val text = buildString {
-        appendLine("${d.project}: ${binding.repoPath}")
-        if (status == null) {
-            appendLine(d.statusLoading)
-            return@buildString
-        }
-        appendLine("${d.validPath}: ${status.valid}")
-        appendLine("${d.currentBranch}: ${status.currentBranch ?: d.detachedHead}")
-        appendLine("${d.remote}: ${status.remoteHost ?: d.none}")
-        appendLine("${d.remoteUrls}: ${status.remoteUrls.joinToString(", ").ifBlank { d.none }}")
-        appendLine(
-            "${d.expectedIdentity}: " + (
-                status.expectedIdentity?.let { "${it.name} / ${it.userName} <${it.userEmail}>" }
-                    ?: d.noRule
-                )
-        )
-        appendLine("${d.actualIdentity}: ${status.actualName ?: "?"} <${status.actualEmail ?: "?"}>")
-        appendLine("${d.nameMatches}: ${status.nameMatches} (${d.nameMatchesHint})")
-        appendLine("${d.managed}: ${if (status.managedByJuggler) strings.common.yes else strings.common.no}")
-        appendLine("${d.identityLayers}:")
-        if (status.identityLayers.isEmpty()) {
-            appendLine("  ${d.emptyLayers}")
-        } else {
-            status.identityLayers.forEach { layer ->
-                val tags = buildList {
-                    if (layer.scope == status.effectiveNameScope) add(d.effectiveName)
-                    if (layer.scope == status.effectiveEmailScope) add(d.effectiveEmail)
-                }
-                appendLine(
-                    "  ${strings.scopeLabel(layer.scope)}  ${layer.name ?: "—"} <${layer.email ?: "—"}>" +
-                        if (tags.isNotEmpty()) " [${tags.joinToString("+")}]" else ""
-                )
+    val text =
+        buildString {
+            appendLine("${d.project}: ${binding.repoPath}")
+            if (status == null) {
+                appendLine(d.statusLoading)
+                return@buildString
             }
+            appendLine("${d.validPath}: ${status.valid}")
+            appendLine("${d.currentBranch}: ${status.currentBranch ?: d.detachedHead}")
+            appendLine("${d.remote}: ${status.remoteHost ?: d.none}")
+            appendLine("${d.remoteUrls}: ${status.remoteUrls.joinToString(", ").ifBlank { d.none }}")
+            appendLine(
+                "${d.expectedIdentity}: " + (
+                    status.expectedIdentity?.let { "${it.name} / ${it.userName} <${it.userEmail}>" }
+                        ?: d.noRule
+                ),
+            )
+            appendLine("${d.actualIdentity}: ${status.actualName ?: "?"} <${status.actualEmail ?: "?"}>")
+            appendLine("${d.nameMatches}: ${status.nameMatches} (${d.nameMatchesHint})")
+            appendLine("${d.managed}: ${if (status.managedByJuggler) strings.common.yes else strings.common.no}")
+            appendLine("${d.identityLayers}:")
+            if (status.identityLayers.isEmpty()) {
+                appendLine("  ${d.emptyLayers}")
+            } else {
+                status.identityLayers.forEach { layer ->
+                    val tags =
+                        buildList {
+                            if (layer.scope == status.effectiveNameScope) add(d.effectiveName)
+                            if (layer.scope == status.effectiveEmailScope) add(d.effectiveEmail)
+                        }
+                    appendLine(
+                        "  ${strings.scopeLabel(layer.scope)}  ${layer.name ?: "—"} <${layer.email ?: "—"}>" +
+                            if (tags.isNotEmpty()) " [${tags.joinToString("+")}]" else "",
+                    )
+                }
+            }
+            appendLine("${d.postCheckout}: ${if (status.postCheckoutInstalled) d.installed else d.notInstalled}")
+            appendLine("${d.prePush}: ${if (status.prePushInstalled) d.installed else d.notInstalled} (${status.guardMode.name})")
+            appendLine("${d.hookVersion}: ${status.hookVersion ?: d.none} (${HookScripts.VERSION})")
+            appendLine("${d.hooksDir}: ${status.hooksDir ?: "?"}")
+            appendLine("${d.gitVersion}: ${status.gitVersion ?: "?"}")
+            appendLine("${d.ruleStatus}: ${if (status.ruleBroken) d.broken else d.normal}")
+            appendLine("${d.identityMode}: ${strings.identityModeLabel(status.identityMode)}")
+            appendLine("${d.includeIf}: ${if (status.includeIfInstalled) d.installed else d.notInstalled}")
+            appendLine("${d.health}: ${status.health.name}")
+            appendLine("${d.configFile}: ${DotGitJugglerDirectoryUtils.getSettingsPath()}")
+            appendLine("${d.log}: ${AppLog.path()}")
         }
-        appendLine("${d.postCheckout}: ${if (status.postCheckoutInstalled) d.installed else d.notInstalled}")
-        appendLine("${d.prePush}: ${if (status.prePushInstalled) d.installed else d.notInstalled} (${status.guardMode.name})")
-        appendLine("${d.hookVersion}: ${status.hookVersion ?: d.none} (${HookScripts.VERSION})")
-        appendLine("${d.hooksDir}: ${status.hooksDir ?: "?"}")
-        appendLine("${d.gitVersion}: ${status.gitVersion ?: "?"}")
-        appendLine("${d.ruleStatus}: ${if (status.ruleBroken) d.broken else d.normal}")
-        appendLine("${d.identityMode}: ${strings.identityModeLabel(status.identityMode)}")
-        appendLine("${d.includeIf}: ${if (status.includeIfInstalled) d.installed else d.notInstalled}")
-        appendLine("${d.health}: ${status.health.name}")
-        appendLine("${d.configFile}: ${DotGitJugglerDirectoryUtils.getSettingsPath()}")
-        appendLine("${d.log}: ${AppLog.path()}")
-    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -89,12 +91,12 @@ internal fun DiagnosticsDialog(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState()),
             ) {
                 Text(
                     text,
                     style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace
+                    fontFamily = FontFamily.Monospace,
                 )
             }
         },
@@ -104,12 +106,12 @@ internal fun DiagnosticsDialog(
                     onClick = {
                         clipboard.setText(AnnotatedString(text))
                         copied = true
-                    }
+                    },
                 ) {
                     Text(if (copied) strings.common.copied else strings.common.copy)
                 }
                 TextButton(onClick = onDismiss) { Text(strings.common.close) }
             }
-        }
+        },
     )
 }

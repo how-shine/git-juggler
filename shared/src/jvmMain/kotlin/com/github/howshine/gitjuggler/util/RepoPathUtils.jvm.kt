@@ -4,9 +4,12 @@ import java.io.File
 import java.nio.file.Path
 
 actual object RepoPathUtils {
-
     private val isWindows: Boolean =
-        System.getProperty("os.name").orEmpty().lowercase().contains("win")
+        System
+            .getProperty("os.name")
+            .orEmpty()
+            .lowercase()
+            .contains("win")
 
     private fun expandHome(raw: String): String {
         val home = System.getProperty("user.home").orEmpty()
@@ -23,11 +26,18 @@ actual object RepoPathUtils {
         val expanded = expandHome(trimmed)
         return runCatching {
             // toAbsolutePath() 不要求路径存在；normalize() 会折叠 "."、".." 与结尾分隔符
-            Path.of(expanded).toAbsolutePath().normalize().toString()
+            Path
+                .of(expanded)
+                .toAbsolutePath()
+                .normalize()
+                .toString()
         }.getOrDefault(expanded)
     }
 
-    actual fun matches(first: String, second: String): Boolean {
+    actual fun matches(
+        first: String,
+        second: String,
+    ): Boolean {
         val normalizedFirst = normalize(first)
         val normalizedSecond = normalize(second)
         return if (isWindows) {
@@ -45,9 +55,10 @@ actual object RepoPathUtils {
         if (dotGit.isDirectory) return true
         if (dotGit.isFile) {
             // worktree / submodule：.git 是文本文件，首行为 "gitdir: <path>"
-            val firstLine = runCatching {
-                dotGit.bufferedReader(Charsets.UTF_8).use { it.readLine() }
-            }.getOrNull()
+            val firstLine =
+                runCatching {
+                    dotGit.bufferedReader(Charsets.UTF_8).use { it.readLine() }
+                }.getOrNull()
             if (firstLine != null && firstLine.trimStart().startsWith("gitdir:")) return true
         }
 

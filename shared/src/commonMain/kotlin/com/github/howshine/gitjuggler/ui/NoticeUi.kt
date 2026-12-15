@@ -49,36 +49,41 @@ data class NoticeColors(
 fun noticeColors(level: NoticeLevel): NoticeColors {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     return when (level) {
-        NoticeLevel.SUCCESS -> if (dark) {
-            NoticeColors(Color(0xFF1E3A24), Color(0xFFB9E6C0))
-        } else {
-            NoticeColors(Color(0xFFE6F4E8), Color(0xFF1B5E20))
-        }
+        NoticeLevel.SUCCESS ->
+            if (dark) {
+                NoticeColors(Color(0xFF1E3A24), Color(0xFFB9E6C0))
+            } else {
+                NoticeColors(Color(0xFFE6F4E8), Color(0xFF1B5E20))
+            }
 
-        NoticeLevel.INFO -> NoticeColors(
-            MaterialTheme.colorScheme.surfaceVariant,
-            MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        NoticeLevel.INFO ->
+            NoticeColors(
+                MaterialTheme.colorScheme.surfaceVariant,
+                MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
-        NoticeLevel.WARNING -> if (dark) {
-            NoticeColors(Color(0xFF4A3410), Color(0xFFFFD28A))
-        } else {
-            NoticeColors(Color(0xFFFFF3D6), Color(0xFF7A4A00))
-        }
+        NoticeLevel.WARNING ->
+            if (dark) {
+                NoticeColors(Color(0xFF4A3410), Color(0xFFFFD28A))
+            } else {
+                NoticeColors(Color(0xFFFFF3D6), Color(0xFF7A4A00))
+            }
 
-        NoticeLevel.ERROR -> NoticeColors(
-            MaterialTheme.colorScheme.errorContainer,
-            MaterialTheme.colorScheme.onErrorContainer,
-        )
+        NoticeLevel.ERROR ->
+            NoticeColors(
+                MaterialTheme.colorScheme.errorContainer,
+                MaterialTheme.colorScheme.onErrorContainer,
+            )
     }
 }
 
-fun noticeIcon(level: NoticeLevel): ImageVector = when (level) {
-    NoticeLevel.SUCCESS -> Icons.Default.CheckCircle
-    NoticeLevel.INFO -> Icons.Default.Info
-    NoticeLevel.WARNING -> Icons.Default.Warning
-    NoticeLevel.ERROR -> Icons.Default.Error
-}
+fun noticeIcon(level: NoticeLevel): ImageVector =
+    when (level) {
+        NoticeLevel.SUCCESS -> Icons.Default.CheckCircle
+        NoticeLevel.INFO -> Icons.Default.Info
+        NoticeLevel.WARNING -> Icons.Default.Warning
+        NoticeLevel.ERROR -> Icons.Default.Error
+    }
 
 private data class AppSnackbarVisuals(
     override val message: String,
@@ -89,17 +94,18 @@ private data class AppSnackbarVisuals(
 ) : SnackbarVisuals
 
 suspend fun SnackbarHostState.showNotice(notice: Notice) {
-    val duration = if (notice.level == NoticeLevel.ERROR || notice.level == NoticeLevel.WARNING) {
-        SnackbarDuration.Long
-    } else {
-        SnackbarDuration.Short
-    }
+    val duration =
+        if (notice.level == NoticeLevel.ERROR || notice.level == NoticeLevel.WARNING) {
+            SnackbarDuration.Long
+        } else {
+            SnackbarDuration.Short
+        }
     showSnackbar(
         AppSnackbarVisuals(
             message = notice.message,
             level = notice.level,
             duration = duration,
-        )
+        ),
     )
 }
 
@@ -121,20 +127,23 @@ fun AppSnackbarHost(hostState: SnackbarHostState) {
 
 /** 弹窗内部提示（Snackbar 会被 Dialog 遮住，所以对话框里用这个）。 */
 @Composable
-fun NoticeText(notice: Notice, modifier: Modifier = Modifier) {
+fun NoticeText(
+    notice: Notice,
+    modifier: Modifier = Modifier,
+) {
     val colors = noticeColors(notice.level)
     Row(modifier = modifier, verticalAlignment = Alignment.Top) {
         Icon(
             noticeIcon(notice.level),
             contentDescription = null,
             tint = colors.content,
-            modifier = Modifier.size(16.dp)
+            modifier = Modifier.size(16.dp),
         )
         Spacer(Modifier.width(6.dp))
         Text(
             notice.message,
             style = MaterialTheme.typography.bodySmall,
-            color = colors.content
+            color = colors.content,
         )
     }
 }

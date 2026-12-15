@@ -36,16 +36,17 @@ internal fun AddProjectDialog(
             normalized.isBlank() -> error = strings.addProject.pathRequired
             !RepoPathUtils.isValidGitRepo(normalized) -> error = strings.addProject.invalidRepo
             existingPaths.any { RepoPathUtils.matches(it, normalized) } -> error = strings.addProject.alreadyExists
-            else -> scope.launch {
-                saving = true
-                val failure = onConfirm(normalized)
-                saving = false
-                if (failure == null) {
-                    onDismiss()
-                } else {
-                    error = failure
+            else ->
+                scope.launch {
+                    saving = true
+                    val failure = onConfirm(normalized)
+                    saving = false
+                    if (failure == null) {
+                        onDismiss()
+                    } else {
+                        error = failure
+                    }
                 }
-            }
         }
     }
 
@@ -68,21 +69,22 @@ internal fun AddProjectDialog(
                     },
                     singleLine = true,
                     enabled = !saving,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 TextButton(
                     onClick = {
                         scope.launch {
-                            val picked = withContext(Dispatchers.IO) {
-                                DesktopUtils.pickDirectory(strings.addProject.pickerTitle)
-                            }
+                            val picked =
+                                withContext(Dispatchers.IO) {
+                                    DesktopUtils.pickDirectory(strings.addProject.pickerTitle)
+                                }
                             if (picked != null) {
                                 path = picked
                                 error = null
                             }
                         }
                     },
-                    enabled = !saving
+                    enabled = !saving,
                 ) {
                     Text(strings.addProject.pickFolder)
                 }
@@ -99,6 +101,6 @@ internal fun AddProjectDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !saving) { Text(strings.common.cancel) }
-        }
+        },
     )
 }

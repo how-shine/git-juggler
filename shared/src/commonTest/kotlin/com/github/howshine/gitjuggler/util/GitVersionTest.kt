@@ -5,7 +5,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class GitVersionTest {
-
     @Test
     fun includeIfRequiresGit236() {
         assertTrue(gitSupportsIncludeIf("git version 2.36.0"))

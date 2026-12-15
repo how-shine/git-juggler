@@ -5,17 +5,18 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class IdentityLayersTest {
-
     @Test
     fun parsesMultipleScopesInPriorityOrder() {
-        val name = """
+        val name =
+            """
             global	file:C:/Users/me/.gitconfig	panxc
             local	file:.git/config	how-shine
-        """.trimIndent()
-        val email = """
+            """.trimIndent()
+        val email =
+            """
             global	file:C:/Users/me/.gitconfig	panxc@home
             local	file:.git/config	hello@howshine.org
-        """.trimIndent()
+            """.trimIndent()
 
         val layers = parseIdentityLayers(name, email)
 
@@ -52,10 +53,11 @@ class IdentityLayersTest {
 
     @Test
     fun supportsWorktreeScope() {
-        val layers = parseIdentityLayers(
-            "worktree\tfile:.git/config.worktree\tWorktree User",
-            "worktree\tfile:.git/config.worktree\tworktree@test",
-        )
+        val layers =
+            parseIdentityLayers(
+                "worktree\tfile:.git/config.worktree\tWorktree User",
+                "worktree\tfile:.git/config.worktree\tworktree@test",
+            )
 
         assertEquals(ConfigScope.WORKTREE, layers.single().scope)
     }

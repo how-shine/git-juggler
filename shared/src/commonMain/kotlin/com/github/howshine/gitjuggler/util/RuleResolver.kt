@@ -18,7 +18,6 @@ import com.github.howshine.gitjuggler.model.ProjectBinding
  * 分支名精确匹配；不支持通配符，保持配置简单、可预测。
  */
 object RuleResolver {
-
     /** 返回当前分支在绑定里对应的、启用中的身份；没有规则或身份不可用时返回 null。 */
     fun resolve(
         binding: ProjectBinding,
@@ -59,22 +58,30 @@ object RuleResolver {
         remoteUrls: List<String>,
     ): Boolean {
         if (remoteUrls.isEmpty()) return false
-        val lastMatching = binding.remoteRules.lastOrNull {
-            it.urlPattern.isNotBlank() && matchesAny(it.urlPattern, remoteUrls)
-        } ?: return false
+        val lastMatching =
+            binding.remoteRules.lastOrNull {
+                it.urlPattern.isNotBlank() && matchesAny(it.urlPattern, remoteUrls)
+            } ?: return false
         return identities.none { it.id == lastMatching.identityId && it.enable }
     }
 
     /** 项目兜底身份；未配置或不可用时返回 null。 */
-    fun resolveFallback(binding: ProjectBinding, identities: List<Identity>): Identity? {
+    fun resolveFallback(
+        binding: ProjectBinding,
+        identities: List<Identity>,
+    ): Identity? {
         val id = binding.fallbackIdentityId ?: return null
         return identities.firstOrNull { it.id == id && it.enable }
     }
 
     /** 配置了兜底身份，但它引用的身份已删除或已禁用。 */
-    fun fallbackBroken(binding: ProjectBinding, identities: List<Identity>): Boolean =
-        binding.fallbackIdentityId != null && resolveFallback(binding, identities) == null
+    fun fallbackBroken(
+        binding: ProjectBinding,
+        identities: List<Identity>,
+    ): Boolean = binding.fallbackIdentityId != null && resolveFallback(binding, identities) == null
 
-    private fun matchesAny(pattern: String, urls: List<String>): Boolean =
-        urls.any { UrlPatternMatcher.matches(pattern, it) }
+    private fun matchesAny(
+        pattern: String,
+        urls: List<String>,
+    ): Boolean = urls.any { UrlPatternMatcher.matches(pattern, it) }
 }

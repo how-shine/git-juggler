@@ -28,33 +28,41 @@ private class MutableIdentityLayer(
     var origin: String? = null,
 )
 
-private fun ConfigScope.priority(): Int = when (this) {
-    ConfigScope.SYSTEM -> 0
-    ConfigScope.GLOBAL -> 1
-    ConfigScope.LOCAL -> 2
-    ConfigScope.WORKTREE -> 3
-    ConfigScope.COMMAND -> 4
-    ConfigScope.UNKNOWN -> 5
-}
+private fun ConfigScope.priority(): Int =
+    when (this) {
+        ConfigScope.SYSTEM -> 0
+        ConfigScope.GLOBAL -> 1
+        ConfigScope.LOCAL -> 2
+        ConfigScope.WORKTREE -> 3
+        ConfigScope.COMMAND -> 4
+        ConfigScope.UNKNOWN -> 5
+    }
 
-private fun scopeOf(raw: String): ConfigScope = when (raw.trim().lowercase()) {
-    "system" -> ConfigScope.SYSTEM
-    "global" -> ConfigScope.GLOBAL
-    "local" -> ConfigScope.LOCAL
-    "worktree" -> ConfigScope.WORKTREE
-    "command" -> ConfigScope.COMMAND
-    else -> ConfigScope.UNKNOWN
-}
+private fun scopeOf(raw: String): ConfigScope =
+    when (raw.trim().lowercase()) {
+        "system" -> ConfigScope.SYSTEM
+        "global" -> ConfigScope.GLOBAL
+        "local" -> ConfigScope.LOCAL
+        "worktree" -> ConfigScope.WORKTREE
+        "command" -> ConfigScope.COMMAND
+        else -> ConfigScope.UNKNOWN
+    }
 
 /**
  * 解析 `git config --show-scope --show-origin --get-all <key>` 的输出。
  *
  * 每行格式为 `scope<TAB>origin<TAB>value`，两个键分别解析后按层级合并。
  */
-internal fun parseIdentityLayers(nameOutput: String, emailOutput: String): List<IdentityLayer> {
+internal fun parseIdentityLayers(
+    nameOutput: String,
+    emailOutput: String,
+): List<IdentityLayer> {
     val layers = linkedMapOf<ConfigScope, MutableIdentityLayer>()
 
-    fun feed(output: String, isName: Boolean) {
+    fun feed(
+        output: String,
+        isName: Boolean,
+    ) {
         output.lineSequence().filter { it.isNotBlank() }.forEach { line ->
             val parts = line.split('\t', limit = 3)
             if (parts.size < 3) return@forEach
@@ -79,13 +87,6 @@ internal fun parseIdentityLayers(nameOutput: String, emailOutput: String): List<
         .map { (scope, layer) -> IdentityLayer(scope, layer.name, layer.email, layer.origin) }
 }
 
-/**
- * 仓库查询工具。
- *
- * UI 层只依赖这里的 expect 声明，不直接使用 JVM 的 `ProcessBuilder` / `File`；
- * 以后新增非 JVM target 时，只需要为对应平台补一个 actual 实现。
- */
-
 /** 一条提交的作者/提交者信息，用于推送守卫预检。 */
 data class CommitIdentity(
     val hash: String,
@@ -105,8 +106,13 @@ data class PushPreview(
     val baseRef: String? = null,
 )
 
+/**
+ * 仓库查询工具。
+ *
+ * UI 层只依赖这里的 expect 声明，不直接使用 JVM 的 `ProcessBuilder` / `File`；
+ * 以后新增非 JVM target 时，只需要为对应平台补一个 actual 实现。
+ */
 expect object GitRepositoryUtils {
-
     /**
      * 获取仓库的本地分支列表和当前分支名。
      *
@@ -126,5 +132,8 @@ expect object GitRepositoryUtils {
      * 优先使用目标分支的远端跟踪引用（`refs/remotes/<remote>/<target>`）；
      * 没有远端引用时退化为“所有远端都没有的提交”，与守卫对新分支的判定一致。
      */
-    fun previewPush(projectPath: String, targetBranch: String): PushPreview
+    fun previewPush(
+        projectPath: String,
+        targetBranch: String,
+    ): PushPreview
 }

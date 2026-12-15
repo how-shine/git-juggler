@@ -15,6 +15,7 @@ data class SettingsContext(
     val reloadSettings: suspend () -> Result<Unit>,
 )
 
-val LocalSettings = compositionLocalOf<SettingsContext> {
-    error("未提供 SettingsContext，请在 App 中通过 CompositionLocalProvider 设置")
-}
+val LocalSettings =
+    compositionLocalOf<SettingsContext> {
+        error("未提供 SettingsContext，请在 App 中通过 CompositionLocalProvider 设置")
+    }

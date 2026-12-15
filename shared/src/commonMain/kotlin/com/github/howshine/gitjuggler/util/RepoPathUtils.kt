@@ -8,7 +8,6 @@ package com.github.howshine.gitjuggler.util
  * 否则会出现“配置明明存在，却匹配不到规则”的问题。
  */
 expect object RepoPathUtils {
-
     /**
      * 展开 `~`、转换为绝对路径、统一分隔符并去掉多余的 `.` / `..` 与结尾分隔符。
      *
@@ -21,7 +20,10 @@ expect object RepoPathUtils {
      *
      * Windows 下忽略大小写与分隔符差异，其他平台按字面比较。
      */
-    fun matches(first: String, second: String): Boolean
+    fun matches(
+        first: String,
+        second: String,
+    ): Boolean
 
     /**
      * 判断路径是否是一个 Git 工作区。

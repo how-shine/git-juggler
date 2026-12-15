@@ -15,5 +15,4 @@ data class ProjectBinding(
 )
 
 /** 项目是否配置了任何身份规则（分支规则、兜底身份或远端规则）。 */
-fun ProjectBinding.hasIdentityConfig(): Boolean =
-    branches.isNotEmpty() || fallbackIdentityId != null || remoteRules.isNotEmpty()
+fun ProjectBinding.hasIdentityConfig(): Boolean = branches.isNotEmpty() || fallbackIdentityId != null || remoteRules.isNotEmpty()

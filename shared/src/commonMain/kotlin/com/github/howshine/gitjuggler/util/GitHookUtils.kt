@@ -23,13 +23,20 @@ data class HookResult(
 ) {
     companion object {
         fun ok(): HookResult = HookResult(true)
+
         fun fail(error: HookError): HookResult = HookResult(false, error)
     }
 }
 
 expect object GitHookUtils {
-    suspend fun installHook(repoPath: String, settings: Settings): HookResult
+    suspend fun installHook(
+        repoPath: String,
+        settings: Settings,
+    ): HookResult
+
     suspend fun isHookInstalled(repoPath: String): Boolean
+
     suspend fun uninstallHook(repoPath: String): HookResult
+
     suspend fun inspectHooks(repoPath: String): HookInspection
 }

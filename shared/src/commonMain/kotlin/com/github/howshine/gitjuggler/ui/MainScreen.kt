@@ -11,34 +11,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.i18n.LocalStrings
-import com.github.howshine.gitjuggler.i18n.Strings
 import com.github.howshine.gitjuggler.model.BranchRule
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.RemoteUrlRule
-import com.github.howshine.gitjuggler.model.RepoStatus
-import com.github.howshine.gitjuggler.model.Settings
-import com.github.howshine.gitjuggler.model.hasIdentityConfig
 import com.github.howshine.gitjuggler.util.AppLog
 import com.github.howshine.gitjuggler.util.DesktopUtils
 import com.github.howshine.gitjuggler.util.DotGitJugglerDirectoryUtils
 import com.github.howshine.gitjuggler.util.GitHookUtils
-import com.github.howshine.gitjuggler.util.GitRepositoryUtils
-import com.github.howshine.gitjuggler.util.HookResult
 import com.github.howshine.gitjuggler.util.IdGeneratorUtils
 import com.github.howshine.gitjuggler.util.LocalSettings
 import com.github.howshine.gitjuggler.util.RepoPathUtils
 import com.github.howshine.gitjuggler.util.watchRepositories
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 
 private data class RuleRequest(
     val projectPath: String,
@@ -50,14 +38,10 @@ private data class RemoteRuleRequest(
     val rule: RemoteUrlRule?,
 )
 
-private fun Strings.hookMessage(result: HookResult): String =
-    result.error?.let { hookError(it) } ?: common.notSet
-
 /**
  * 单窗口主界面：左边项目列表，右边项目详情。
  *
- * 所有会失败的操作（保存配置、装/卸钩子、刷新状态）都通过 Snackbar 提示，
- * 同时写入 AppLog，避免打包后“点了没反应”。
+ * 数据和仓库操作编排在 [MainController]；这里只负责布局、弹窗和把事件转发给控制器。
  */
 @Composable
 fun MainScreen(
@@ -71,8 +55,21 @@ fun MainScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var statuses by remember { mutableStateOf<Map<String, RepoStatus>>(emptyMap()) }
-    var refreshing by remember { mutableStateOf(false) }
+    // 控制器只创建一次，通过 lambda 读取最新的 settings / strings / saveSettings
+    val latestSettings by rememberUpdatedState(settings)
+    val latestStrings by rememberUpdatedState(strings)
+    val latestSaveSettings by rememberUpdatedState(saveSettings)
+    val controller =
+        remember(scope, snackbarHostState) {
+            MainController(
+                scope = scope,
+                settings = { latestSettings },
+                strings = { latestStrings },
+                saveSettings = { newSettings -> latestSaveSettings(newSettings) },
+                onNotice = { notice -> scope.launch { snackbarHostState.showNotice(notice) } },
+            )
+        }
+
     var selectedPath by rememberSaveable {
         mutableStateOf(settings.projectBindings.firstOrNull()?.repoPath)
     }
@@ -88,15 +85,6 @@ fun MainScreen(
     var pendingDeleteRemoteRule by remember { mutableStateOf<Pair<ProjectBinding, RemoteUrlRule>?>(null) }
     var pendingUninstall by remember { mutableStateOf(false) }
     var editPathBinding by remember { mutableStateOf<ProjectBinding?>(null) }
-    var lastRefreshMark by remember { mutableStateOf<TimeMark?>(null) }
-
-    fun notify(notice: Notice) {
-        scope.launch { snackbarHostState.showNotice(notice) }
-    }
-
-    fun notify(message: String, level: NoticeLevel = NoticeLevel.ERROR) {
-        notify(Notice(message, level))
-    }
 
     LaunchedEffect(startupWarnings) {
         if (startupWarnings.isEmpty()) return@LaunchedEffect
@@ -106,39 +94,8 @@ fun MainScreen(
         onStartupWarningsShown()
     }
 
-    suspend fun refresh(
-        useSettings: Settings,
-        showSpinner: Boolean = true,
-        notifyOnError: Boolean = true,
-    ) {
-        if (showSpinner) refreshing = true
-        try {
-            statuses = withContext(Dispatchers.IO) {
-                // 项目多时并行读取，同时限制并发，避免一次开太多 git 进程
-                val semaphore = Semaphore(4)
-                useSettings.projectBindings.map { binding ->
-                    async {
-                        semaphore.withPermit {
-                            val snapshot = GitRepositoryUtils.readSnapshot(binding.repoPath)
-                            val hooks = GitHookUtils.inspectHooks(binding.repoPath)
-                            binding.repoPath to buildRepoStatus(binding, useSettings.identities, snapshot, hooks)
-                        }
-                    }
-                }.awaitAll().toMap()
-            }
-            lastRefreshMark = TimeSource.Monotonic.markNow()
-        } catch (e: Exception) {
-            AppLog.write("刷新仓库状态失败: ${e.message}")
-            if (notifyOnError) {
-                notify(strings.refreshFailed(e.message ?: strings.common.notSet))
-            }
-        } finally {
-            refreshing = false
-        }
-    }
-
     LaunchedEffect(settings.projectBindings, settings.identities) {
-        refresh(settings)
+        controller.refresh(settings)
     }
 
     // 窗口重新获得焦点时自动刷新：在 IDE 里切完分支回来，状态就是新的
@@ -147,7 +104,7 @@ fun MainScreen(
     LaunchedEffect(windowInfo.isWindowFocused) {
         val focused = windowInfo.isWindowFocused
         if (focused && !wasFocused) {
-            refresh(settings, showSpinner = false)
+            controller.refresh(settings, showSpinner = false)
         }
         wasFocused = focused
     }
@@ -155,13 +112,11 @@ fun MainScreen(
     // 前台时监听仓库的分支/配置/钩子变化；后台刷新失败只写日志，不弹 Snackbar
     val autoRefresh = settings.preferences.autoRefresh
     val repoPaths = settings.projectBindings.map { it.repoPath }
-    val latestSettings by rememberUpdatedState(settings)
-    val latestRefreshing by rememberUpdatedState(refreshing)
     LaunchedEffect(repoPaths, windowInfo.isWindowFocused, autoRefresh) {
         if (!autoRefresh || !windowInfo.isWindowFocused || repoPaths.isEmpty()) return@LaunchedEffect
         watchRepositories(repoPaths).collect {
-            if (!latestRefreshing) {
-                refresh(latestSettings, showSpinner = false, notifyOnError = false)
+            if (!controller.refreshing) {
+                controller.refresh(latestSettings, showSpinner = false, notifyOnError = false)
             }
         }
     }
@@ -174,10 +129,11 @@ fun MainScreen(
             clockTick++
         }
     }
-    val lastRefreshLabel = lastRefreshMark?.let { mark ->
-        val seconds = if (clockTick >= 0) mark.elapsedNow().inWholeSeconds else 0
-        strings.updatedAgo(seconds)
-    }
+    val lastRefreshLabel =
+        controller.lastRefreshMark?.let { mark ->
+            val seconds = if (clockTick >= 0) mark.elapsedNow().inWholeSeconds else 0
+            strings.updatedAgo(seconds)
+        }
 
     LaunchedEffect(settings.projectBindings) {
         val current = selectedPath
@@ -186,93 +142,29 @@ fun MainScreen(
         }
     }
 
-    /** 按最新配置同步钩子；返回需要提示给用户的错误。 */
-    suspend fun syncHooks(updated: Settings, repoPath: String?): List<String> =
-        withContext(Dispatchers.IO) {
-            if (repoPath != null) {
-                val binding = updated.projectBindings.find { RepoPathUtils.matches(it.repoPath, repoPath) }
-                if (binding == null) {
-                    // 项目已被移除：尽力卸载，失败只记日志，避免“移除一个已删除的目录”还弹错误
-                    val result = GitHookUtils.uninstallHook(repoPath)
-                    if (!result.success) {
-                        AppLog.write("移除项目时卸载钩子失败：${result.error} [$repoPath]")
-                    }
-                    return@withContext emptyList()
-                }
-                val result = if (!binding.hasIdentityConfig()) {
-                    GitHookUtils.uninstallHook(repoPath)
-                } else {
-                    GitHookUtils.installHook(repoPath, updated)
-                }
-                if (result.success) emptyList() else listOf(strings.hookMessage(result))
-            } else {
-                updated.projectBindings
-                    .filter { it.hasIdentityConfig() }
-                    .mapNotNull { binding ->
-                        val result = GitHookUtils.installHook(binding.repoPath, updated)
-                        if (result.success) {
-                            null
-                        } else {
-                            val message = "${binding.repoPath}: ${strings.hookMessage(result)}"
-                            AppLog.write(message)
-                            message
-                        }
-                    }
-            }
+    val selectedBinding =
+        settings.projectBindings.find {
+            selectedPath != null && RepoPathUtils.matches(it.repoPath, selectedPath!!)
         }
-
-    fun persist(updated: Settings, syncRepo: String? = null, successMessage: String? = null) {
-        scope.launch {
-            val saved = saveSettings(updated)
-            if (saved.isFailure) {
-                notify(strings.saveFailed(saved.exceptionOrNull()?.message ?: strings.common.notSet))
-                return@launch
-            }
-            val hookError = syncHooks(updated, syncRepo).firstOrNull()
-            if (hookError != null) {
-                notify(hookError)
-            } else if (successMessage != null) {
-                notify(successMessage, NoticeLevel.SUCCESS)
-            }
-            refresh(updated, showSpinner = false)
-        }
-    }
-
-    fun updateProject(
-        binding: ProjectBinding,
-        successMessage: String? = null,
-        transform: (ProjectBinding) -> ProjectBinding,
-    ) {
-        val updated = settings.copy(
-            projectBindings = settings.projectBindings.map {
-                if (it.repoPath == binding.repoPath) transform(it) else it
-            }
-        )
-        persist(updated, binding.repoPath, successMessage)
-    }
-
-    val selectedBinding = settings.projectBindings.find {
-        selectedPath != null && RepoPathUtils.matches(it.repoPath, selectedPath!!)
-    }
-    val selectedStatus = selectedBinding?.let { statuses[it.repoPath] }
+    val selectedStatus = selectedBinding?.let { controller.statuses[it.repoPath] }
 
     Scaffold(
-        snackbarHost = { AppSnackbarHost(snackbarHostState) }
+        snackbarHost = { AppSnackbarHost(snackbarHostState) },
     ) { contentPadding ->
         Row(
             Modifier
                 .fillMaxSize()
-                .padding(contentPadding)
+                .padding(contentPadding),
         ) {
             ProjectSidebar(
                 bindings = settings.projectBindings,
-                statuses = statuses,
+                statuses = controller.statuses,
                 selectedPath = selectedBinding?.repoPath,
                 onSelect = { selectedPath = it },
                 onAddProject = { showAddProject = true },
                 onManageIdentities = { showIdentities = true },
                 onOpenSettings = { showSettings = true },
-                modifier = Modifier.width(300.dp)
+                modifier = Modifier.width(300.dp),
             )
             VerticalDivider()
             Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -280,25 +172,25 @@ fun MainScreen(
                     EmptyState(
                         hasIdentities = settings.identities.isNotEmpty(),
                         onAddProject = { showAddProject = true },
-                        onManageIdentities = { showIdentities = true }
+                        onManageIdentities = { showIdentities = true },
                     )
                 } else {
                     ProjectDetail(
                         binding = selectedBinding,
                         status = selectedStatus,
                         identities = settings.identities,
-                        refreshing = refreshing,
+                        refreshing = controller.refreshing,
                         lastRefreshLabel = lastRefreshLabel,
-                        onRefresh = { scope.launch { refresh(settings) } },
+                        onRefresh = { scope.launch { controller.refresh(settings) } },
                         onRepair = {
                             scope.launch {
                                 val result = GitHookUtils.installHook(selectedBinding.repoPath, settings)
                                 if (result.success) {
-                                    notify(strings.detail.repairSuccess, NoticeLevel.SUCCESS)
+                                    controller.notify(strings.detail.repairSuccess, NoticeLevel.SUCCESS)
                                 } else {
-                                    notify(strings.hookMessage(result))
+                                    controller.notify(strings.hookMessage(result.error))
                                 }
-                                refresh(settings)
+                                controller.refresh(settings)
                             }
                         },
                         onDiagnostics = { showDiagnostics = true },
@@ -309,9 +201,9 @@ fun MainScreen(
                             pendingDeleteRule = selectedBinding to rule
                         },
                         onFallbackIdentityChange = { identityId ->
-                            updateProject(
+                            controller.updateProject(
                                 selectedBinding,
-                                successMessage = strings.detail.fallbackSaved
+                                successMessage = strings.detail.fallbackSaved,
                             ) { it.copy(fallbackIdentityId = identityId) }
                         },
                         onAddRemoteRule = {
@@ -324,21 +216,21 @@ fun MainScreen(
                             pendingDeleteRemoteRule = selectedBinding to rule
                         },
                         onGuardModeChange = { mode ->
-                            updateProject(
+                            controller.updateProject(
                                 selectedBinding,
-                                successMessage = strings.guardModeChanged(mode)
+                                successMessage = strings.guardModeChanged(mode),
                             ) { it.copy(guardMode = mode) }
                         },
                         onIdentityModeChange = { mode ->
-                            updateProject(
+                            controller.updateProject(
                                 selectedBinding,
-                                successMessage = strings.identityModeSwitched(mode)
+                                successMessage = strings.identityModeSwitched(mode),
                             ) { it.copy(identityMode = mode) }
                         },
                         onOpenFolder = { DesktopUtils.openDirectory(selectedBinding.repoPath) },
                         onEditPath = { editPathBinding = selectedBinding },
                         onUninstallHooks = { pendingUninstall = true },
-                        onRemoveProject = { pendingRemove = selectedBinding }
+                        onRemoveProject = { pendingRemove = selectedBinding },
                     )
                 }
             }
@@ -350,19 +242,20 @@ fun MainScreen(
             existingPaths = settings.projectBindings.map { it.repoPath },
             onDismiss = { showAddProject = false },
             onConfirm = { path ->
-                val updated = settings.copy(
-                    projectBindings = settings.projectBindings + ProjectBinding(repoPath = path)
-                )
+                val updated =
+                    settings.copy(
+                        projectBindings = settings.projectBindings + ProjectBinding(repoPath = path),
+                    )
                 val saved = saveSettings(updated)
                 if (saved.isFailure) {
                     strings.saveFailed(saved.exceptionOrNull()?.message ?: strings.common.notSet)
                 } else {
                     selectedPath = path
-                    notify(strings.detail.projectAdded, NoticeLevel.SUCCESS)
-                    refresh(updated)
+                    controller.notify(strings.detail.projectAdded, NoticeLevel.SUCCESS)
+                    controller.refresh(updated)
                     null
                 }
-            }
+            },
         )
     }
 
@@ -377,36 +270,39 @@ fun MainScreen(
             onDismiss = { ruleRequest = null },
             onSave = { branch, identityId ->
                 if (targetBinding != null) {
-                    val updatedBranches = if (existingRule == null) {
-                        targetBinding.branches + BranchRule(
-                            id = IdGeneratorUtils.generateId(),
-                            branchName = branch,
-                            identityId = identityId
-                        )
-                    } else {
-                        targetBinding.branches.map {
-                            if (it.id == existingRule.id) {
-                                it.copy(branchName = branch, identityId = identityId)
-                            } else {
-                                it
+                    val updatedBranches =
+                        if (existingRule == null) {
+                            targetBinding.branches +
+                                BranchRule(
+                                    id = IdGeneratorUtils.generateId(),
+                                    branchName = branch,
+                                    identityId = identityId,
+                                )
+                        } else {
+                            targetBinding.branches.map {
+                                if (it.id == existingRule.id) {
+                                    it.copy(branchName = branch, identityId = identityId)
+                                } else {
+                                    it
+                                }
                             }
                         }
-                    }
-                    updateProject(
+                    controller.updateProject(
                         targetBinding,
-                        successMessage = strings.detail.ruleSaved
+                        successMessage = strings.detail.ruleSaved,
                     ) { it.copy(branches = updatedBranches) }
                 }
                 ruleRequest = null
             },
-            onDelete = if (existingRule != null && targetBinding != null) {
-                {
-                    pendingDeleteRule = targetBinding to existingRule
-                    ruleRequest = null
-                }
-            } else {
-                null
-            }
+            onDelete =
+                if (existingRule != null && targetBinding != null) {
+                    {
+                        pendingDeleteRule = targetBinding to existingRule
+                        ruleRequest = null
+                    }
+                } else {
+                    null
+                },
         )
     }
 
@@ -421,36 +317,39 @@ fun MainScreen(
             onDismiss = { remoteRuleRequest = null },
             onSave = { urlPattern, identityId ->
                 if (targetBinding != null) {
-                    val updatedRules = if (existingRule == null) {
-                        targetBinding.remoteRules + RemoteUrlRule(
-                            id = IdGeneratorUtils.generateId(),
-                            urlPattern = urlPattern,
-                            identityId = identityId
-                        )
-                    } else {
-                        targetBinding.remoteRules.map {
-                            if (it.id == existingRule.id) {
-                                it.copy(urlPattern = urlPattern, identityId = identityId)
-                            } else {
-                                it
+                    val updatedRules =
+                        if (existingRule == null) {
+                            targetBinding.remoteRules +
+                                RemoteUrlRule(
+                                    id = IdGeneratorUtils.generateId(),
+                                    urlPattern = urlPattern,
+                                    identityId = identityId,
+                                )
+                        } else {
+                            targetBinding.remoteRules.map {
+                                if (it.id == existingRule.id) {
+                                    it.copy(urlPattern = urlPattern, identityId = identityId)
+                                } else {
+                                    it
+                                }
                             }
                         }
-                    }
-                    updateProject(
+                    controller.updateProject(
                         targetBinding,
-                        successMessage = strings.detail.remoteRuleSaved
+                        successMessage = strings.detail.remoteRuleSaved,
                     ) { it.copy(remoteRules = updatedRules) }
                 }
                 remoteRuleRequest = null
             },
-            onDelete = if (existingRule != null && targetBinding != null) {
-                {
-                    pendingDeleteRemoteRule = targetBinding to existingRule
-                    remoteRuleRequest = null
-                }
-            } else {
-                null
-            }
+            onDelete =
+                if (existingRule != null && targetBinding != null) {
+                    {
+                        pendingDeleteRemoteRule = targetBinding to existingRule
+                        remoteRuleRequest = null
+                    }
+                } else {
+                    null
+                },
         )
     }
 
@@ -464,12 +363,12 @@ fun MainScreen(
                 if (saved.isFailure) {
                     strings.saveFailed(saved.exceptionOrNull()?.message ?: strings.common.notSet)
                 } else {
-                    val errors = syncHooks(updated, null)
-                    refresh(updated, showSpinner = false)
+                    val errors = controller.syncHooks(updated, null)
+                    controller.refresh(updated, showSpinner = false)
                     errors.firstOrNull()
                 }
             },
-            onDismiss = { showIdentities = false }
+            onDismiss = { showIdentities = false },
         )
     }
 
@@ -477,24 +376,12 @@ fun MainScreen(
         SettingsDialog(
             preferences = settings.preferences,
             settingsPath = DotGitJugglerDirectoryUtils.getSettingsPath(),
-            onSyncAll = {
-                val errors = syncHooks(settings, null)
-                refresh(settings, showSpinner = false)
-                if (errors.isEmpty()) {
-                    Notice(
-                        strings.syncedProjects(
-                            settings.projectBindings.count { it.hasIdentityConfig() }
-                        ),
-                        NoticeLevel.SUCCESS
-                    )
-                } else {
-                    Notice(errors.first(), NoticeLevel.ERROR)
-                }
-            },
+            onSyncAll = { controller.syncAll() },
             onExport = {
-                val path = withContext(Dispatchers.IO) {
-                    DesktopUtils.pickSaveFile(strings.settings.exportTitle, "git-juggler-settings.json")
-                }
+                val path =
+                    withContext(Dispatchers.IO) {
+                        DesktopUtils.pickSaveFile(strings.settings.exportTitle, "git-juggler-settings.json")
+                    }
                 if (path == null) {
                     null
                 } else {
@@ -504,15 +391,16 @@ fun MainScreen(
                     } else {
                         Notice(
                             strings.exportFailed(result.exceptionOrNull()?.message ?: strings.common.notSet),
-                            NoticeLevel.ERROR
+                            NoticeLevel.ERROR,
                         )
                     }
                 }
             },
             onPickImport = {
-                val path = withContext(Dispatchers.IO) {
-                    DesktopUtils.pickFile(strings.settings.importTitle)
-                }
+                val path =
+                    withContext(Dispatchers.IO) {
+                        DesktopUtils.pickFile(strings.settings.importTitle)
+                    }
                 if (path == null) {
                     ImportOutcome.Cancelled
                 } else {
@@ -520,58 +408,19 @@ fun MainScreen(
                     val error = result.error
                     val imported = result.settings
                     when {
-                        error != null -> ImportOutcome.Error(
-                            Notice(strings.importError(error), NoticeLevel.ERROR)
-                        )
-                        imported == null -> ImportOutcome.Error(
-                            Notice(strings.errors.importInvalidContent, NoticeLevel.ERROR)
-                        )
+                        error != null ->
+                            ImportOutcome.Error(
+                                Notice(strings.importError(error), NoticeLevel.ERROR),
+                            )
+                        imported == null ->
+                            ImportOutcome.Error(
+                                Notice(strings.errors.importInvalidContent, NoticeLevel.ERROR),
+                            )
                         else -> ImportOutcome.Ready(imported)
                     }
                 }
             },
-            onApplyImport = { imported ->
-                val backup = DotGitJugglerDirectoryUtils.backupCurrent()
-                if (backup.isFailure) {
-                    Notice(
-                        strings.importFailed(backup.exceptionOrNull()?.message ?: strings.common.notSet),
-                        NoticeLevel.ERROR
-                    )
-                } else {
-                    val saved = saveSettings(imported)
-                    if (saved.isFailure) {
-                        Notice(
-                            strings.saveFailed(saved.exceptionOrNull()?.message ?: strings.common.notSet),
-                            NoticeLevel.ERROR
-                        )
-                    } else {
-                        val oldPaths = settings.projectBindings.map { it.repoPath }
-                        val newPaths = imported.projectBindings.map { it.repoPath }
-                        val removed = oldPaths.filter { old ->
-                            newPaths.none { RepoPathUtils.matches(old, it) }
-                        }
-                        withContext(Dispatchers.IO) {
-                            removed.forEach { old ->
-                                val result = GitHookUtils.uninstallHook(old)
-                                if (!result.success) {
-                                    AppLog.write("导入配置时卸载旧项目钩子失败：${result.error} [$old]")
-                                }
-                            }
-                        }
-                        val errors = syncHooks(imported, null)
-                        refresh(imported)
-                        val success = strings.importSuccess(
-                            imported.identities.size,
-                            imported.projectBindings.size
-                        )
-                        if (errors.isEmpty()) {
-                            Notice(success, NoticeLevel.SUCCESS)
-                        } else {
-                            Notice("$success — ${errors.first()}", NoticeLevel.WARNING)
-                        }
-                    }
-                }
-            },
+            onApplyImport = { imported -> controller.applyImport(imported) },
             onOpenConfigDir = {
                 val dir = DotGitJugglerDirectoryUtils.getConfigDirPath()
                 if (DesktopUtils.openDirectory(dir)) {
@@ -597,7 +446,7 @@ fun MainScreen(
                     null
                 }
             },
-            onDismiss = { showSettings = false }
+            onDismiss = { showSettings = false },
         )
     }
 
@@ -605,7 +454,7 @@ fun MainScreen(
         DiagnosticsDialog(
             binding = selectedBinding,
             status = selectedStatus,
-            onDismiss = { showDiagnostics = false }
+            onDismiss = { showDiagnostics = false },
         )
     }
 
@@ -616,25 +465,28 @@ fun MainScreen(
             identities = settings.identities,
             currentBranch = selectedStatus?.currentBranch,
             remoteUrls = selectedStatus?.remoteUrls ?: emptyList(),
-            onDismiss = { showPreviewPush = false }
+            onDismiss = { showPreviewPush = false },
         )
     }
 
     editPathBinding?.let { binding ->
         AddProjectDialog(
-            existingPaths = settings.projectBindings
-                .map { it.repoPath }
-                .filterNot { RepoPathUtils.matches(it, binding.repoPath) },
+            existingPaths =
+                settings.projectBindings
+                    .map { it.repoPath }
+                    .filterNot { RepoPathUtils.matches(it, binding.repoPath) },
             initialPath = binding.repoPath,
             title = strings.addProject.editTitle,
             confirmLabel = strings.addProject.confirmSave,
             onDismiss = { editPathBinding = null },
             onConfirm = { newPath ->
-                val updated = settings.copy(
-                    projectBindings = settings.projectBindings.map {
-                        if (it.repoPath == binding.repoPath) it.copy(repoPath = newPath) else it
-                    }
-                )
+                val updated =
+                    settings.copy(
+                        projectBindings =
+                            settings.projectBindings.map {
+                                if (it.repoPath == binding.repoPath) it.copy(repoPath = newPath) else it
+                            },
+                    )
                 val saved = saveSettings(updated)
                 if (saved.isFailure) {
                     strings.saveFailed(saved.exceptionOrNull()?.message ?: strings.common.notSet)
@@ -642,18 +494,18 @@ fun MainScreen(
                     if (!RepoPathUtils.matches(binding.repoPath, newPath)) {
                         withContext(Dispatchers.IO) { GitHookUtils.uninstallHook(binding.repoPath) }
                     }
-                    val errors = syncHooks(updated, newPath)
+                    val errors = controller.syncHooks(updated, newPath)
                     selectedPath = newPath
-                    refresh(updated)
+                    controller.refresh(updated)
                     val hookError = errors.firstOrNull()
                     if (hookError != null) {
-                        notify(hookError)
+                        controller.notify(hookError)
                     } else {
-                        notify(strings.detail.projectPathUpdated, NoticeLevel.SUCCESS)
+                        controller.notify(strings.detail.projectPathUpdated, NoticeLevel.SUCCESS)
                     }
                     null
                 }
-            }
+            },
         )
     }
 
@@ -665,28 +517,31 @@ fun MainScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        val updated = settings.copy(
-                            projectBindings = settings.projectBindings.map {
-                                if (it.repoPath == binding.repoPath) {
-                                    it.copy(branches = it.branches.filterNot { r -> r.id == rule.id })
-                                } else {
-                                    it
-                                }
-                            }
-                        )
+                        val updated =
+                            settings.copy(
+                                projectBindings =
+                                    settings.projectBindings.map {
+                                        if (it.repoPath == binding.repoPath) {
+                                            it.copy(branches = it.branches.filterNot { r -> r.id == rule.id })
+                                        } else {
+                                            it
+                                        }
+                                    },
+                            )
                         pendingDeleteRule = null
-                        persist(updated, binding.repoPath, successMessage = strings.detail.ruleDeleted)
+                        controller.persist(updated, binding.repoPath, successMessage = strings.detail.ruleDeleted)
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
-                    )
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                        ),
                 ) {
                     Text(strings.common.delete)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteRule = null }) { Text(strings.common.cancel) }
-            }
+            },
         )
     }
 
@@ -698,28 +553,37 @@ fun MainScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        val updated = settings.copy(
-                            projectBindings = settings.projectBindings.map {
-                                if (it.repoPath == binding.repoPath) {
-                                    it.copy(remoteRules = it.remoteRules.filterNot { r -> r.id == rule.id })
-                                } else {
-                                    it
-                                }
-                            }
-                        )
+                        val updated =
+                            settings.copy(
+                                projectBindings =
+                                    settings.projectBindings.map {
+                                        if (it.repoPath == binding.repoPath) {
+                                            it.copy(remoteRules = it.remoteRules.filterNot { r -> r.id == rule.id })
+                                        } else {
+                                            it
+                                        }
+                                    },
+                            )
                         pendingDeleteRemoteRule = null
-                        persist(updated, binding.repoPath, successMessage = strings.detail.remoteRuleDeleted)
+                        controller.persist(
+                            updated,
+                            binding.repoPath,
+                            successMessage = strings.detail.remoteRuleDeleted,
+                        )
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
-                    )
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                        ),
                 ) {
                     Text(strings.common.delete)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDeleteRemoteRule = null }) { Text(strings.common.cancel) }
-            }
+                TextButton(onClick = { pendingDeleteRemoteRule = null }) {
+                    Text(strings.common.cancel)
+                }
+            },
         )
     }
 
@@ -736,23 +600,24 @@ fun MainScreen(
                             scope.launch {
                                 val result = GitHookUtils.uninstallHook(binding.repoPath)
                                 if (result.success) {
-                                    notify(strings.errors.uninstallSuccess, NoticeLevel.SUCCESS)
+                                    controller.notify(strings.errors.uninstallSuccess, NoticeLevel.SUCCESS)
                                 } else {
-                                    notify(strings.hookMessage(result))
+                                    controller.notify(strings.hookMessage(result.error))
                                 }
-                                refresh(settings)
+                                controller.refresh(settings)
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error
-                        )
+                        colors =
+                            ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                            ),
                     ) {
                         Text(strings.common.uninstall)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { pendingUninstall = false }) { Text(strings.common.cancel) }
-                }
+                },
             )
         }
     }
@@ -765,27 +630,34 @@ fun MainScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        val updated = settings.copy(
-                            projectBindings = settings.projectBindings.filterNot {
-                                it.repoPath == binding.repoPath
-                            }
+                        val updated =
+                            settings.copy(
+                                projectBindings =
+                                    settings.projectBindings.filterNot {
+                                        it.repoPath == binding.repoPath
+                                    },
+                            )
+                        controller.persist(
+                            updated,
+                            binding.repoPath,
+                            successMessage = strings.detail.projectRemoved,
                         )
-                        persist(updated, binding.repoPath, successMessage = strings.detail.projectRemoved)
                         if (selectedBinding?.repoPath == binding.repoPath) {
                             selectedPath = null
                         }
                         pendingRemove = null
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
-                    )
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                        ),
                 ) {
                     Text(strings.common.remove)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingRemove = null }) { Text(strings.common.cancel) }
-            }
+            },
         )
     }
 }
@@ -800,19 +672,19 @@ private fun EmptyState(
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(
                 Icons.Default.FolderOpen,
                 contentDescription = null,
                 modifier = Modifier.size(56.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
             )
             Text(strings.sidebar.empty, style = MaterialTheme.typography.titleMedium)
             Text(
                 strings.sidebar.emptyHint,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Button(onClick = onAddProject) { Text(strings.common.addProject) }
             if (!hasIdentities) {

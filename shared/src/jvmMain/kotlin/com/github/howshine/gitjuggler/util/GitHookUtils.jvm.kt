@@ -38,7 +38,6 @@ import java.time.LocalDateTime
  * 所有文件/配置异常都会转成 [HookResult]，由 UI 展示并写入日志，不再冒泡成未捕获异常。
  */
 actual object GitHookUtils {
-
     private const val MANAGED_KEY = "git-juggler.managed"
     private const val IDENTITY_MODE_KEY = "git-juggler.identityMode"
     private const val ORIGINAL_NAME_KEY = "git-juggler.original.userName"
@@ -57,25 +56,32 @@ actual object GitHookUtils {
 
     private val IS_WINDOWS = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
 
-    actual suspend fun installHook(repoPath: String, settings: Settings): HookResult =
+    actual suspend fun installHook(
+        repoPath: String,
+        settings: Settings,
+    ): HookResult =
         withContext(Dispatchers.IO) {
             try {
                 installHookInternal(repoPath, settings)
             } catch (exception: Exception) {
                 val detail = exception.message ?: exception::class.simpleName ?: "unknown"
-                AppLog.write("安装钩子失败：$detail [$repoPath]")
+                AppLog.write("Hook install failed: $detail [$repoPath]")
                 HookResult.fail(HookError.Unexpected(detail))
             }
         }
 
-    private fun installHookInternal(repoPath: String, settings: Settings): HookResult {
+    private fun installHookInternal(
+        repoPath: String,
+        settings: Settings,
+    ): HookResult {
         val resolvedPath = RepoPathUtils.normalize(repoPath)
         if (!RepoPathUtils.isValidGitRepo(resolvedPath)) {
             return HookResult.fail(HookError.InvalidRepo)
         }
 
-        val binding = settings.projectBindings.find { RepoPathUtils.matches(it.repoPath, resolvedPath) }
-            ?: return HookResult.fail(HookError.NotBound)
+        val binding =
+            settings.projectBindings.find { RepoPathUtils.matches(it.repoPath, resolvedPath) }
+                ?: return HookResult.fail(HookError.NotBound)
         if (!binding.hasIdentityConfig()) {
             return HookResult.fail(HookError.NoRules)
         }
@@ -86,23 +92,26 @@ actual object GitHookUtils {
         }
 
         // 远端规则只在原生模式下生效；它高于兜底身份、低于分支规则，守卫的期望身份同样按此取值
-        val remoteUrls = if (native) {
-            GitRepositoryUtils.readSnapshot(resolvedPath).remoteUrls
-        } else {
-            emptyList()
-        }
-        val matchedRemote = if (native) {
-            RuleResolver.resolveRemote(binding, settings.identities, remoteUrls)
-        } else {
-            null
-        }
+        val remoteUrls =
+            if (native) {
+                GitRepositoryUtils.readSnapshot(resolvedPath).remoteUrls
+            } else {
+                emptyList()
+            }
+        val matchedRemote =
+            if (native) {
+                RuleResolver.resolveRemote(binding, settings.identities, remoteUrls)
+            } else {
+                null
+            }
         val fallback = matchedRemote ?: RuleResolver.resolveFallback(binding, settings.identities)
 
         val guardEnabled = binding.guardMode != GuardMode.OFF
-        val desiredHooks = buildList {
-            if (!native) add(POST_CHECKOUT)
-            if (guardEnabled) add(PRE_PUSH)
-        }
+        val desiredHooks =
+            buildList {
+                if (!native) add(POST_CHECKOUT)
+                if (guardEnabled) add(PRE_PUSH)
+            }
 
         if (desiredHooks.isNotEmpty()) {
             hooksPathProblem(resolvedPath)?.let { return HookResult.fail(it) }
@@ -129,23 +138,24 @@ actual object GitHookUtils {
 
         val generatedAt = LocalDateTime.now().toString()
         desiredHooks.forEach { name ->
-            val script = if (name == PRE_PUSH) {
-                HookScripts.prePushHook(
-                    binding.branches,
-                    settings.identities,
-                    generatedAt,
-                    binding.guardMode,
-                    fallback
-                )
-            } else {
-                HookScripts.identityHook(
-                    name,
-                    binding.branches,
-                    settings.identities,
-                    generatedAt,
-                    fallback
-                )
-            }
+            val script =
+                if (name == PRE_PUSH) {
+                    HookScripts.prePushHook(
+                        binding.branches,
+                        settings.identities,
+                        generatedAt,
+                        binding.guardMode,
+                        fallback,
+                    )
+                } else {
+                    HookScripts.identityHook(
+                        name,
+                        binding.branches,
+                        settings.identities,
+                        generatedAt,
+                        fallback,
+                    )
+                }
             writeHook(File(hooksDir, name), script)
         }
 
@@ -170,50 +180,53 @@ actual object GitHookUtils {
         setConfig(resolvedPath, CONFIG_SCOPE_LOCAL, MANAGED_KEY, "true")
 
         println(
-            "[GitHook] Synced (${if (native) "includeIf" else "hooks"}) for [$resolvedPath], hooks=$desiredHooks."
+            "[GitHook] Synced (${if (native) "includeIf" else "hooks"}) for [$resolvedPath], hooks=$desiredHooks.",
         )
         return HookResult.ok()
     }
 
-    actual suspend fun isHookInstalled(repoPath: String): Boolean = withContext(Dispatchers.IO) {
-        runCatching {
-            val resolvedPath = RepoPathUtils.normalize(repoPath)
-            if (!RepoPathUtils.isValidGitRepo(resolvedPath)) return@runCatching false
-            isManagedHook(File(resolveHooksDir(resolvedPath), POST_CHECKOUT))
-        }.getOrDefault(false)
-    }
+    actual suspend fun isHookInstalled(repoPath: String): Boolean =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val resolvedPath = RepoPathUtils.normalize(repoPath)
+                if (!RepoPathUtils.isValidGitRepo(resolvedPath)) return@runCatching false
+                isManagedHook(File(resolveHooksDir(resolvedPath), POST_CHECKOUT))
+            }.getOrDefault(false)
+        }
 
-    actual suspend fun inspectHooks(repoPath: String): HookInspection = withContext(Dispatchers.IO) {
-        runCatching {
-            val resolvedPath = RepoPathUtils.normalize(repoPath)
-            if (!RepoPathUtils.isValidGitRepo(resolvedPath)) {
-                return@runCatching HookInspection(false, false, null, false)
+    actual suspend fun inspectHooks(repoPath: String): HookInspection =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val resolvedPath = RepoPathUtils.normalize(repoPath)
+                if (!RepoPathUtils.isValidGitRepo(resolvedPath)) {
+                    return@runCatching HookInspection(false, false, null, false)
+                }
+
+                val hooksDir = resolveHooksDir(resolvedPath)
+                val postCheckout = File(hooksDir, POST_CHECKOUT)
+                val prePush = File(hooksDir, PRE_PUSH)
+                HookInspection(
+                    postCheckoutInstalled = isManagedHook(postCheckout),
+                    prePushInstalled = isManagedHook(prePush),
+                    version = readHookVersion(postCheckout) ?: readHookVersion(prePush),
+                    includeIfInstalled = hasManagedIncludeIf(resolvedPath),
+                )
+            }.getOrElse {
+                AppLog.write("Failed to inspect hooks: ${it.message} [$repoPath]")
+                HookInspection(false, false, null, false)
             }
-
-            val hooksDir = resolveHooksDir(resolvedPath)
-            val postCheckout = File(hooksDir, POST_CHECKOUT)
-            val prePush = File(hooksDir, PRE_PUSH)
-            HookInspection(
-                postCheckoutInstalled = isManagedHook(postCheckout),
-                prePushInstalled = isManagedHook(prePush),
-                version = readHookVersion(postCheckout) ?: readHookVersion(prePush),
-                includeIfInstalled = hasManagedIncludeIf(resolvedPath),
-            )
-        }.getOrElse {
-            AppLog.write("读取钩子状态失败：${it.message} [$repoPath]")
-            HookInspection(false, false, null, false)
         }
-    }
 
-    actual suspend fun uninstallHook(repoPath: String): HookResult = withContext(Dispatchers.IO) {
-        try {
-            uninstallHookInternal(repoPath)
-        } catch (exception: Exception) {
-            val detail = exception.message ?: exception::class.simpleName ?: "unknown"
-            AppLog.write("卸载钩子失败：$detail [$repoPath]")
-            HookResult.fail(HookError.Unexpected(detail))
+    actual suspend fun uninstallHook(repoPath: String): HookResult =
+        withContext(Dispatchers.IO) {
+            try {
+                uninstallHookInternal(repoPath)
+            } catch (exception: Exception) {
+                val detail = exception.message ?: exception::class.simpleName ?: "unknown"
+                AppLog.write("Hook uninstall failed: $detail [$repoPath]")
+                HookResult.fail(HookError.Unexpected(detail))
+            }
         }
-    }
 
     private fun uninstallHookInternal(repoPath: String): HookResult {
         val resolvedPath = RepoPathUtils.normalize(repoPath)
@@ -231,8 +244,9 @@ actual object GitHookUtils {
         removeIncludeIfConfig(resolvedPath)
 
         val managed = getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, MANAGED_KEY) == "true"
-        val recordedOriginal = getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, ORIGINAL_NAME_KEY) != null ||
-            getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, ORIGINAL_EMAIL_KEY) != null
+        val recordedOriginal =
+            getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, ORIGINAL_NAME_KEY) != null ||
+                getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, ORIGINAL_EMAIL_KEY) != null
 
         if (managed || recordedOriginal || hadIncludeIf) {
             clearWorktreeOverrides(resolvedPath)
@@ -258,7 +272,8 @@ actual object GitHookUtils {
         val list = runGit(repoPath, "worktree", "list", "--porcelain")
         if (list.exitCode != 0) return
 
-        list.output.lineSequence()
+        list.output
+            .lineSequence()
             .filter { it.startsWith("worktree ") }
             .map { it.removePrefix("worktree ").trim() }
             .filter { it.isNotEmpty() }
@@ -277,12 +292,13 @@ actual object GitHookUtils {
         binding: ProjectBinding,
         identities: List<Identity>,
     ) {
-        val branch = runGit(repoPath, "symbolic-ref", "--short", "HEAD")
-            .takeIf { it.exitCode == 0 }
-            ?.output
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-            ?: return
+        val branch =
+            runGit(repoPath, "symbolic-ref", "--short", "HEAD")
+                .takeIf { it.exitCode == 0 }
+                ?.output
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?: return
 
         val identity = RuleResolver.resolve(binding, identities, branch)
 
@@ -304,7 +320,10 @@ actual object GitHookUtils {
         }
     }
 
-    private fun restoreOriginalIdentity(repoPath: String, scope: String) {
+    private fun restoreOriginalIdentity(
+        repoPath: String,
+        scope: String,
+    ) {
         val originalName = getConfig(repoPath, CONFIG_SCOPE_LOCAL, ORIGINAL_NAME_KEY)
         val originalEmail = getConfig(repoPath, CONFIG_SCOPE_LOCAL, ORIGINAL_EMAIL_KEY)
 
@@ -343,11 +362,14 @@ actual object GitHookUtils {
     private fun includeDirFor(repoPath: String): File {
         val normalized = RepoPathUtils.normalize(repoPath).replace('\\', '/')
         val canonical = if (IS_WINDOWS) normalized.lowercase() else normalized
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(canonical.toByteArray(StandardCharsets.UTF_8))
+        val digest =
+            MessageDigest
+                .getInstance("SHA-256")
+                .digest(canonical.toByteArray(StandardCharsets.UTF_8))
         val key = digest.take(8).joinToString("") { "%02x".format(it.toInt() and 0xff) }
-        val home = System.getProperty("git-juggler.home")
-            ?: File(System.getProperty("user.home"), ".git-juggler").path
+        val home =
+            System.getProperty("git-juggler.home")
+                ?: File(System.getProperty("user.home"), ".git-juggler").path
         return File(home, "include/$key")
     }
 
@@ -400,8 +422,9 @@ actual object GitHookUtils {
 
         // 远端规则：后添加的覆盖先添加的；放在分支规则之前，所以分支规则仍然优先
         binding.remoteRules.forEachIndexed { index, rule ->
-            val identity = identities.firstOrNull { it.id == rule.identityId && it.enable }
-                ?: return@forEachIndexed
+            val identity =
+                identities.firstOrNull { it.id == rule.identityId && it.enable }
+                    ?: return@forEachIndexed
             if (rule.urlPattern.isBlank()) return@forEachIndexed
             val fragment = File(includeDir, "remote-${index + 1}.gitconfig")
             writeIdentityFragment(fragment, identity.userName, identity.userEmail)
@@ -426,16 +449,20 @@ actual object GitHookUtils {
         if (includeDir.exists()) includeDir.deleteRecursively()
     }
 
-    private fun updateIncludeIfBlock(configFile: File, block: String?) {
+    private fun updateIncludeIfBlock(
+        configFile: File,
+        block: String?,
+    ) {
         if (block == null && !configFile.isFile) return
 
         val existing = if (configFile.isFile) configFile.readText(StandardCharsets.UTF_8) else ""
         val stripped = stripIncludeIfBlock(existing).trimEnd()
-        val content = if (block == null) {
-            if (stripped.isEmpty()) "" else "$stripped\n"
-        } else {
-            (if (stripped.isEmpty()) "" else "$stripped\n\n") + block + "\n"
-        }
+        val content =
+            if (block == null) {
+                if (stripped.isEmpty()) "" else "$stripped\n"
+            } else {
+                (if (stripped.isEmpty()) "" else "$stripped\n\n") + block + "\n"
+            }
         writeTextAtomic(configFile, content)
     }
 
@@ -450,16 +477,24 @@ actual object GitHookUtils {
         return text.substring(0, start) + text.substring(endIndex)
     }
 
-    private fun writeIdentityFragment(file: File, name: String?, email: String?) {
-        val text = buildString {
-            appendLine("[user]")
-            if (name != null) appendLine("\tname = ${quoteConfigValue(name)}")
-            if (email != null) appendLine("\temail = ${quoteConfigValue(email)}")
-        }
+    private fun writeIdentityFragment(
+        file: File,
+        name: String?,
+        email: String?,
+    ) {
+        val text =
+            buildString {
+                appendLine("[user]")
+                if (name != null) appendLine("\tname = ${quoteConfigValue(name)}")
+                if (email != null) appendLine("\temail = ${quoteConfigValue(email)}")
+            }
         writeTextAtomic(file, text)
     }
 
-    private fun writeTextAtomic(file: File, content: String) {
+    private fun writeTextAtomic(
+        file: File,
+        content: String,
+    ) {
         val directory = file.parentFile ?: error("目录不存在：${file.absolutePath}")
         if (!directory.exists()) directory.mkdirs()
         val temp = File(directory, "${file.name}.tmp-${System.nanoTime()}")
@@ -481,17 +516,19 @@ actual object GitHookUtils {
     }
 
     private fun quoteConfigValue(value: String): String =
-        "\"" + value
-            .replace("\\", "\\\\")
-            .replace("\"", "\\\"")
-            .replace("\n", "\\n")
-            .replace("\t", "\\t") + "\""
+        "\"" +
+            value
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+                .replace("\t", "\\t") + "\""
 
     private fun quoteConfigSubsection(value: String): String =
-        "\"" + value
-            .replace("\\", "\\\\")
-            .replace("\"", "\\\"")
-            .replace("\n", "\\n") + "\""
+        "\"" +
+            value
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n") + "\""
 
     // ------------------------------------------------------------------
     // 钩子文件
@@ -508,22 +545,25 @@ actual object GitHookUtils {
         val raw = configured.output.trim()
         // Git 会展开 core.hooksPath 里的 ~/，这里也要展开，否则会把家目录误判成仓库内相对路径
         val home = System.getProperty("user.home")
-        val expanded = when {
-            raw == "~" -> home
-            raw.startsWith("~/") || raw.startsWith("~\\") -> home + raw.substring(1)
-            else -> raw
-        }
-        val hooksPath = runCatching {
-            (if (File(expanded).isAbsolute) File(expanded) else File(repoPath, expanded)).canonicalFile
-        }.getOrNull() ?: return null
+        val expanded =
+            when {
+                raw == "~" -> home
+                raw.startsWith("~/") || raw.startsWith("~\\") -> home + raw.substring(1)
+                else -> raw
+            }
+        val hooksPath =
+            runCatching {
+                (if (File(expanded).isAbsolute) File(expanded) else File(repoPath, expanded)).canonicalFile
+            }.getOrNull() ?: return null
         val repoRoot = runCatching { File(repoPath).canonicalFile }.getOrNull() ?: return null
 
         val prefix = repoRoot.path + File.separator
-        val insideRepo = if (IS_WINDOWS) {
-            hooksPath.path.lowercase().startsWith(prefix.lowercase())
-        } else {
-            hooksPath.path.startsWith(prefix)
-        }
+        val insideRepo =
+            if (IS_WINDOWS) {
+                hooksPath.path.lowercase().startsWith(prefix.lowercase())
+            } else {
+                hooksPath.path.startsWith(prefix)
+            }
         if (insideRepo) return null
 
         return HookError.HooksPathOutside(hooksPath.path)
@@ -547,7 +587,10 @@ actual object GitHookUtils {
         }
     }
 
-    private fun backupExistingHook(hooksDir: File, name: String) {
+    private fun backupExistingHook(
+        hooksDir: File,
+        name: String,
+    ) {
         val target = File(hooksDir, name)
         if (!target.isFile || isManagedHook(target)) return
 
@@ -561,11 +604,14 @@ actual object GitHookUtils {
             makeExecutable(backup)
             println("[GitHook] Backed up existing hook [$name] to [${backup.name}].")
         }.onFailure {
-            AppLog.write("备份原有钩子失败 [$name]：${it.message}")
+            AppLog.write("Failed to back up existing hook [$name]: ${it.message}")
         }
     }
 
-    private fun writeHook(file: File, script: String) {
+    private fun writeHook(
+        file: File,
+        script: String,
+    ) {
         // 先写临时文件再原子替换，避免进程中断留下半截脚本
         val directory = file.parentFile ?: error("钩子目录不存在：${file.absolutePath}")
         val temp = File(directory, "${file.name}.tmp-${System.nanoTime()}")
@@ -593,7 +639,10 @@ actual object GitHookUtils {
      *
      * @return 是否发生了改动
      */
-    private fun removeManagedHook(hooksDir: File, name: String): Boolean {
+    private fun removeManagedHook(
+        hooksDir: File,
+        name: String,
+    ): Boolean {
         val target = File(hooksDir, name)
         var changed = false
 
@@ -619,7 +668,11 @@ actual object GitHookUtils {
     private fun readHookVersion(file: File): Int? {
         if (!file.isFile) return null
         val text = runCatching { file.readText(StandardCharsets.UTF_8) }.getOrNull() ?: return null
-        return HOOK_VERSION_REGEX.find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        return HOOK_VERSION_REGEX
+            .find(text)
+            ?.groupValues
+            ?.getOrNull(1)
+            ?.toIntOrNull()
     }
 
     private fun makeExecutable(file: File) {
@@ -646,31 +699,54 @@ actual object GitHookUtils {
             CONFIG_SCOPE_LOCAL
         }
 
-    private fun getConfig(repoPath: String, scope: String, key: String): String? {
+    private fun getConfig(
+        repoPath: String,
+        scope: String,
+        key: String,
+    ): String? {
         val result = runGit(repoPath, "config", scope, "--get", key)
         return result.output.takeIf { result.exitCode == 0 && it.isNotEmpty() }
     }
 
-    private fun setConfig(repoPath: String, scope: String, key: String, value: String) {
+    private fun setConfig(
+        repoPath: String,
+        scope: String,
+        key: String,
+        value: String,
+    ) {
         runGit(repoPath, "config", scope, key, value)
     }
 
-    private fun unsetConfig(repoPath: String, scope: String, key: String) {
+    private fun unsetConfig(
+        repoPath: String,
+        scope: String,
+        key: String,
+    ) {
         runGit(repoPath, "config", scope, "--unset-all", key)
     }
 
-    private fun runGit(repoPath: String, vararg args: String): GitResult {
-        return try {
-            val process = ProcessBuilder(listOf("git", "-C", repoPath, *args))
-                .redirectError(ProcessBuilder.Redirect.DISCARD)
-                .start()
+    private fun runGit(
+        repoPath: String,
+        vararg args: String,
+    ): GitResult =
+        try {
+            val process =
+                ProcessBuilder(listOf("git", "-C", repoPath, *args))
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start()
             // 先读完 stdout 再 waitFor，避免缓冲区写满导致死锁
-            val output = process.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }.trim()
+            val output =
+                process.inputStream
+                    .bufferedReader(StandardCharsets.UTF_8)
+                    .use { it.readText() }
+                    .trim()
             GitResult(process.waitFor(), output)
         } catch (exception: Exception) {
             GitResult(-1, "")
         }
-    }
 
-    private data class GitResult(val exitCode: Int, val output: String)
+    private data class GitResult(
+        val exitCode: Int,
+        val output: String,
+    )
 }

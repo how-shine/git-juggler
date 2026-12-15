@@ -1,5 +1,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
+val appVersion = providers.gradleProperty("appVersion").getOrElse("1.0.0")
+
 plugins {
     alias(libs.plugins.kotlinJvm)
     alias(libs.plugins.composeMultiplatform)
@@ -26,7 +28,7 @@ compose.desktop {
             packageName = "Git Juggler"
 
             // 3. 应用程序版本号（Windows 下必须为 主版本.次版本.修订号 的数字格式）
-            packageVersion = "1.0.0"
+            packageVersion = appVersion
 
             // 4. 应用程序描述
             description = "Git identity and push guard manager"
@@ -35,7 +37,7 @@ compose.desktop {
             vendor = "How Shine"
 
             // 6. 许可证文件路径（可选）
-//            licenseFile.set(project.file("LICENSE"))
+            licenseFile.set(rootProject.file("LICENSE"))
 
             // Windows 专属配置
             windows {
@@ -65,7 +67,6 @@ compose.desktop {
 
                 // 应用包标识符（遵循反向域名格式）
                 bundleID = "com.howshine.gitjuggler"
-
             }
 
             // Linux 专属配置
@@ -77,7 +78,5 @@ compose.desktop {
                 debMaintainer = "hello@howshine.org"
             }
         }
-
-
     }
 }

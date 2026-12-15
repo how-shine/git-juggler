@@ -2,11 +2,9 @@ package com.github.howshine.gitjuggler.util
 
 import com.github.howshine.gitjuggler.model.ConfigScope
 import com.github.howshine.gitjuggler.model.IdentityLayer
-import java.io.File
 import java.net.URI
 
 actual object GitRepositoryUtils {
-
     /** git --version 在进程内不会变，缓存一次即可。 */
     private val cachedGitVersion: String? by lazy { readGitVersion() }
 
@@ -19,11 +17,12 @@ actual object GitRepositoryUtils {
         val currentBranch = branchOutput.takeIf { branchCode == 0 && it.isNotBlank() }
 
         val (exitCode, output) = runGit(repoPath, "branch", "--format=%(refname:lstrip=2)")
-        val branches = if (exitCode == 0) {
-            output.lines().filter { it.isNotBlank() }.map { it.trim() }
-        } else {
-            emptyList()
-        }
+        val branches =
+            if (exitCode == 0) {
+                output.lines().filter { it.isNotBlank() }.map { it.trim() }
+            } else {
+                emptyList()
+            }
 
         return Pair(branches, currentBranch)
     }
@@ -62,12 +61,12 @@ actual object GitRepositoryUtils {
     private fun readRemoteUrls(repoPath: String): List<String> {
         val (exitCode, output) = runGit(repoPath, "config", "--get-regexp", """^remote\..*\.url$""")
         if (exitCode != 0 || output.isBlank()) return emptyList()
-        return output.lines()
+        return output
+            .lines()
             .mapNotNull { line ->
                 val value = line.substringAfter(' ', "").trim()
                 value.takeIf { it.isNotEmpty() }
-            }
-            .distinct()
+            }.distinct()
     }
 
     /**
@@ -76,12 +75,24 @@ actual object GitRepositoryUtils {
      * Git 2.26+ 支持 `--show-scope`；老版本回退为逐层查询（拿不到 origin）。
      */
     private fun readIdentityLayers(repoPath: String): List<IdentityLayer> {
-        val (nameCode, nameOutput) = runGit(
-            repoPath, "config", "--show-scope", "--show-origin", "--get-all", "user.name"
-        )
-        val (emailCode, emailOutput) = runGit(
-            repoPath, "config", "--show-scope", "--show-origin", "--get-all", "user.email"
-        )
+        val (nameCode, nameOutput) =
+            runGit(
+                repoPath,
+                "config",
+                "--show-scope",
+                "--show-origin",
+                "--get-all",
+                "user.name",
+            )
+        val (emailCode, emailOutput) =
+            runGit(
+                repoPath,
+                "config",
+                "--show-scope",
+                "--show-origin",
+                "--get-all",
+                "user.email",
+            )
 
         if (nameCode == 0 || emailCode == 0) {
             val layers = parseIdentityLayers(nameOutput, emailOutput)
@@ -91,12 +102,13 @@ actual object GitRepositoryUtils {
     }
 
     private fun readIdentityLayersFallback(repoPath: String): List<IdentityLayer> {
-        val scopes = listOf(
-            ConfigScope.SYSTEM to "--system",
-            ConfigScope.GLOBAL to "--global",
-            ConfigScope.LOCAL to "--local",
-            ConfigScope.WORKTREE to "--worktree",
-        )
+        val scopes =
+            listOf(
+                ConfigScope.SYSTEM to "--system",
+                ConfigScope.GLOBAL to "--global",
+                ConfigScope.LOCAL to "--local",
+                ConfigScope.WORKTREE to "--worktree",
+            )
 
         return scopes.mapNotNull { (scope, flag) ->
             val (nameCode, nameOutput) = runGit(repoPath, "config", flag, "--get", "user.name")
@@ -114,114 +126,137 @@ actual object GitRepositoryUtils {
 
     actual fun gitVersion(): String? = cachedGitVersion
 
-    private fun readGitVersion(): String? {
-        return try {
-            val process = ProcessBuilder("git", "--version")
-                .redirectError(ProcessBuilder.Redirect.DISCARD)
-                .start()
-            val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
+    private fun readGitVersion(): String? =
+        try {
+            val process =
+                ProcessBuilder("git", "--version")
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+            val output =
+                process.inputStream
+                    .bufferedReader()
+                    .use { it.readText() }
+                    .trim()
             output.takeIf { process.waitFor() == 0 && it.isNotEmpty() }
         } catch (_: Exception) {
             null
         }
-    }
 
-    actual fun previewPush(projectPath: String, targetBranch: String): PushPreview {
+    actual fun previewPush(
+        projectPath: String,
+        targetBranch: String,
+    ): PushPreview {
         val repoPath = RepoPathUtils.normalize(projectPath)
         if (!RepoPathUtils.isValidGitRepo(repoPath)) {
             return PushPreview(emptyList(), false, RepoError.InvalidRepo)
         }
 
         val (branchCode, branchOutput) = runGit(repoPath, "symbolic-ref", "--short", "HEAD")
-        val currentBranch = branchOutput.takeIf { branchCode == 0 && it.isNotBlank() }
-            ?: return PushPreview(emptyList(), false, RepoError.DetachedHead)
+        val currentBranch =
+            branchOutput.takeIf { branchCode == 0 && it.isNotBlank() }
+                ?: return PushPreview(emptyList(), false, RepoError.DetachedHead)
 
-        val remote = runGit(repoPath, "config", "--get", "branch.$currentBranch.remote")
-            .let { (code, output) -> output.takeIf { code == 0 && it.isNotBlank() } }
-            ?: firstRemote(repoPath)
-            ?: "origin"
-
-        val upstream = if (targetBranch == currentBranch) {
-            runGit(repoPath, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
+        val remote =
+            runGit(repoPath, "config", "--get", "branch.$currentBranch.remote")
                 .let { (code, output) -> output.takeIf { code == 0 && it.isNotBlank() } }
-        } else {
-            null
-        }
+                ?: firstRemote(repoPath)
+                ?: "origin"
+
+        val upstream =
+            if (targetBranch == currentBranch) {
+                runGit(repoPath, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
+                    .let { (code, output) -> output.takeIf { code == 0 && it.isNotBlank() } }
+            } else {
+                null
+            }
 
         val remoteRef = "refs/remotes/$remote/$targetBranch"
         val baseRef = upstream ?: remoteRef
-        val usedRemoteRef = if (upstream != null) {
-            true
-        } else {
-            runGit(repoPath, "rev-parse", "--verify", "--quiet", remoteRef).first == 0
-        }
+        val usedRemoteRef =
+            if (upstream != null) {
+                true
+            } else {
+                runGit(repoPath, "rev-parse", "--verify", "--quiet", remoteRef).first == 0
+            }
 
-        val range = if (usedRemoteRef) {
-            arrayOf("HEAD", "--not", baseRef)
-        } else {
-            arrayOf("HEAD", "--not", "--remotes")
-        }
-        val (logCode, logOutput) = runGit(
-            repoPath,
-            "log",
-            "--format=%H%x09%an%x09%ae%x09%cn%x09%ce",
-            *range,
-        )
+        val range =
+            if (usedRemoteRef) {
+                arrayOf("HEAD", "--not", baseRef)
+            } else {
+                arrayOf("HEAD", "--not", "--remotes")
+            }
+        val (logCode, logOutput) =
+            runGit(
+                repoPath,
+                "log",
+                "--format=%H%x09%an%x09%ae%x09%cn%x09%ce",
+                *range,
+            )
         if (logCode != 0) {
             return PushPreview(emptyList(), usedRemoteRef, RepoError.ReadFailed)
         }
 
-        val commits = logOutput.lines()
-            .filter { it.isNotBlank() }
-            .mapNotNull { line ->
-                val parts = line.split('\t')
-                if (parts.size < 5) {
-                    null
-                } else {
-                    CommitIdentity(
-                        hash = parts[0],
-                        authorName = parts[1],
-                        authorEmail = parts[2],
-                        committerName = parts[3],
-                        committerEmail = parts[4],
-                    )
+        val commits =
+            logOutput
+                .lines()
+                .filter { it.isNotBlank() }
+                .mapNotNull { line ->
+                    val parts = line.split('\t')
+                    if (parts.size < 5) {
+                        null
+                    } else {
+                        CommitIdentity(
+                            hash = parts[0],
+                            authorName = parts[1],
+                            authorEmail = parts[2],
+                            committerName = parts[3],
+                            committerEmail = parts[4],
+                        )
+                    }
                 }
-            }
 
-        val displayBase = when {
-            upstream != null -> upstream
-            usedRemoteRef -> "$remote/$targetBranch"
-            else -> null
-        }
+        val displayBase =
+            when {
+                upstream != null -> upstream
+                usedRemoteRef -> "$remote/$targetBranch"
+                else -> null
+            }
 
         return PushPreview(commits, usedRemoteRef, baseRef = displayBase)
     }
 
     private fun firstRemote(repoPath: String): String? =
-        runGit(repoPath, "remote").second
+        runGit(repoPath, "remote")
+            .second
             .lines()
             .map { it.trim() }
             .firstOrNull { it.isNotEmpty() }
 
-    private fun getConfig(repoPath: String, key: String): String? {
+    private fun getConfig(
+        repoPath: String,
+        key: String,
+    ): String? {
         val (exitCode, output) = runGit(repoPath, "config", "--get", key)
         return output.takeIf { exitCode == 0 && it.isNotEmpty() }
     }
 
     private fun readRemoteHost(repoPath: String): String? {
         val origin = runGit(repoPath, "config", "--get", "remote.origin.url")
-        val url = if (origin.first == 0 && origin.second.isNotBlank()) {
-            origin.second
-        } else {
-            val firstRemote = runGit(repoPath, "remote").second
-                .lines()
-                .map { it.trim() }
-                .firstOrNull { it.isNotEmpty() && it != "origin" }
-                ?: return null
-            val remoteUrl = runGit(repoPath, "config", "--get", "remote.$firstRemote.url")
-            if (remoteUrl.first != 0) return null
-            remoteUrl.second
-        }
+        val url =
+            if (origin.first == 0 && origin.second.isNotBlank()) {
+                origin.second
+            } else {
+                val firstRemote =
+                    runGit(repoPath, "remote")
+                        .second
+                        .lines()
+                        .map { it.trim() }
+                        .firstOrNull { it.isNotEmpty() && it != "origin" }
+                        ?: return null
+                val remoteUrl = runGit(repoPath, "config", "--get", "remote.$firstRemote.url")
+                if (remoteUrl.first != 0) return null
+                remoteUrl.second
+            }
         return hostFromUrl(url)
     }
 
@@ -246,15 +281,22 @@ actual object GitRepositoryUtils {
         }.getOrNull()?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
     }
 
-    private fun runGit(repoPath: String, vararg args: String): Pair<Int, String> {
-        return try {
-            val process = ProcessBuilder(listOf("git", "-C", repoPath, *args))
-                .redirectError(ProcessBuilder.Redirect.DISCARD)
-                .start()
-            val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
+    private fun runGit(
+        repoPath: String,
+        vararg args: String,
+    ): Pair<Int, String> =
+        try {
+            val process =
+                ProcessBuilder(listOf("git", "-C", repoPath, *args))
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+            val output =
+                process.inputStream
+                    .bufferedReader()
+                    .use { it.readText() }
+                    .trim()
             Pair(process.waitFor(), output)
         } catch (_: Exception) {
             Pair(-1, "")
         }
-    }
 }

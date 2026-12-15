@@ -16,11 +16,12 @@ actual object DotGitJugglerDirectoryUtils {
     private val settingsJsonPath: Path = dotGitJugglerPath.resolve("settings.json")
 
     // 配置 JSON 序列化器：启用美化打印（方便用户手动查看/编辑），忽略未知键（提高向前兼容性）
-    private val json = Json {
-        prettyPrint = true
-        ignoreUnknownKeys = true
-        encodeDefaults = true // 即使字段为 null 也会显式写出，让配置文件更完整
-    }
+    private val json =
+        Json {
+            prettyPrint = true
+            ignoreUnknownKeys = true
+            encodeDefaults = true // 即使字段为 null 也会显式写出，让配置文件更完整
+        }
 
     // 串行化写入，避免连续修改时后一次保存被前一次覆盖
     private val writeMutex = Mutex()
@@ -33,11 +34,10 @@ actual object DotGitJugglerDirectoryUtils {
         }
     }
 
-    actual suspend fun loadSettings(): Settings {
-        return withContext(Dispatchers.IO) {
+    actual suspend fun loadSettings(): Settings =
+        withContext(Dispatchers.IO) {
             json.decodeFromString(Files.readString(settingsJsonPath))
         }
-    }
 
     actual suspend fun saveSettings(settings: Settings) {
         writeMutex.withLock {
@@ -47,31 +47,36 @@ actual object DotGitJugglerDirectoryUtils {
         }
     }
 
-    actual suspend fun backupAndReset(): Result<Unit> = runCatching {
-        writeMutex.withLock {
-            withContext(Dispatchers.IO) {
-                Files.createDirectories(dotGitJugglerPath)
-                if (Files.exists(settingsJsonPath)) {
-                    val backup = dotGitJugglerPath.resolve("settings.json.bak-${System.currentTimeMillis()}")
-                    Files.copy(settingsJsonPath, backup, StandardCopyOption.REPLACE_EXISTING)
-                }
-                writeAtomic(settingsJsonPath, json.encodeToString(Settings()))
-            }
-        }
-    }
-
-    actual suspend fun backupCurrent(): Result<Unit> = runCatching {
-        writeMutex.withLock {
-            withContext(Dispatchers.IO) {
-                if (Files.exists(settingsJsonPath)) {
-                    val backup = dotGitJugglerPath.resolve("settings.json.bak-${System.currentTimeMillis()}")
-                    Files.copy(settingsJsonPath, backup, StandardCopyOption.REPLACE_EXISTING)
+    actual suspend fun backupAndReset(): Result<Unit> =
+        runCatching {
+            writeMutex.withLock {
+                withContext(Dispatchers.IO) {
+                    Files.createDirectories(dotGitJugglerPath)
+                    if (Files.exists(settingsJsonPath)) {
+                        val backup = dotGitJugglerPath.resolve("settings.json.bak-${System.currentTimeMillis()}")
+                        Files.copy(settingsJsonPath, backup, StandardCopyOption.REPLACE_EXISTING)
+                    }
+                    writeAtomic(settingsJsonPath, json.encodeToString(Settings()))
                 }
             }
         }
-    }
 
-    actual suspend fun exportSettings(settings: Settings, destination: String): Result<Unit> =
+    actual suspend fun backupCurrent(): Result<Unit> =
+        runCatching {
+            writeMutex.withLock {
+                withContext(Dispatchers.IO) {
+                    if (Files.exists(settingsJsonPath)) {
+                        val backup = dotGitJugglerPath.resolve("settings.json.bak-${System.currentTimeMillis()}")
+                        Files.copy(settingsJsonPath, backup, StandardCopyOption.REPLACE_EXISTING)
+                    }
+                }
+            }
+        }
+
+    actual suspend fun exportSettings(
+        settings: Settings,
+        destination: String,
+    ): Result<Unit> =
         runCatching {
             withContext(Dispatchers.IO) {
                 val target = Path.of(destination).toAbsolutePath()
@@ -80,22 +85,25 @@ actual object DotGitJugglerDirectoryUtils {
             }
         }
 
-    actual suspend fun importSettings(source: String): ImportResult = withContext(Dispatchers.IO) {
-        val text = try {
-            Files.readString(Path.of(source))
-        } catch (_: Exception) {
-            return@withContext ImportResult(error = ImportError.Unreadable)
-        }
+    actual suspend fun importSettings(source: String): ImportResult =
+        withContext(Dispatchers.IO) {
+            val text =
+                try {
+                    Files.readString(Path.of(source))
+                } catch (_: Exception) {
+                    return@withContext ImportResult(error = ImportError.Unreadable)
+                }
 
-        val settings = try {
-            json.decodeFromString<Settings>(text)
-        } catch (_: Exception) {
-            return@withContext ImportResult(error = ImportError.InvalidJson)
-        }
+            val settings =
+                try {
+                    json.decodeFromString<Settings>(text)
+                } catch (_: Exception) {
+                    return@withContext ImportResult(error = ImportError.InvalidJson)
+                }
 
-        val error = validateImported(settings)
-        if (error != null) ImportResult(error = error) else ImportResult(settings = settings)
-    }
+            val error = validateImported(settings)
+            if (error != null) ImportResult(error = error) else ImportResult(settings = settings)
+        }
 
     private fun validateImported(settings: Settings): ImportError? {
         if (settings.schemaVersion > CURRENT_SETTINGS_SCHEMA_VERSION) {
@@ -141,7 +149,10 @@ actual object DotGitJugglerDirectoryUtils {
     }
 
     /** 先写临时文件再原子替换：进程崩溃时不会留下半截 JSON。 */
-    private fun writeAtomic(target: Path, content: String) {
+    private fun writeAtomic(
+        target: Path,
+        content: String,
+    ) {
         val directory = target.parent ?: dotGitJugglerPath
         Files.createDirectories(directory)
         val temp = Files.createTempFile(directory, "settings", ".tmp")
@@ -162,11 +173,7 @@ actual object DotGitJugglerDirectoryUtils {
         }
     }
 
-    actual fun getSettingsPath(): String {
-        return settingsJsonPath.toString()
-    }
+    actual fun getSettingsPath(): String = settingsJsonPath.toString()
 
-    actual fun getConfigDirPath(): String {
-        return dotGitJugglerPath.toString()
-    }
+    actual fun getConfigDirPath(): String = dotGitJugglerPath.toString()
 }

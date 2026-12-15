@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * 应用设置
- * 
+ *
  * 核心职责：
  * - 管理所有提交身份（Identity）
  * - 管理项目与分支规则的关联（ProjectBinding）

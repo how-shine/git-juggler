@@ -60,10 +60,11 @@ internal fun PushPreviewDialog(
 
     LaunchedEffect(repoPath) {
         val (branches, _) = withContext(Dispatchers.IO) { GitRepositoryUtils.getBranches(repoPath) }
-        suggestions = (
-            listOfNotNull(currentBranch) +
-                binding.branches.map { it.branchName } +
-                branches
+        suggestions =
+            (
+                listOfNotNull(currentBranch) +
+                    binding.branches.map { it.branchName } +
+                    branches
             ).distinct()
     }
 
@@ -81,16 +82,17 @@ internal fun PushPreviewDialog(
         loading = false
     }
 
-    val expected = RuleResolver.resolve(
-        binding,
-        identities,
-        target.trim(),
-        if (binding.identityMode == IdentityMode.INCLUDE_IF) {
-            remoteUrls
-        } else {
-            emptyList()
-        }
-    )
+    val expected =
+        RuleResolver.resolve(
+            binding,
+            identities,
+            target.trim(),
+            if (binding.identityMode == IdentityMode.INCLUDE_IF) {
+                remoteUrls
+            } else {
+                emptyList()
+            },
+        )
     val evaluation = preview?.let { PushGuard.evaluate(it.commits, expected, identities) }
 
     AlertDialog(
@@ -102,7 +104,7 @@ internal fun PushPreviewDialog(
                     .fillMaxWidth()
                     .heightIn(max = 460.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OutlinedTextField(
                     value = target,
@@ -114,13 +116,13 @@ internal fun PushPreviewDialog(
                         Box {
                             IconButton(
                                 onClick = { menuExpanded = true },
-                                enabled = suggestions.isNotEmpty()
+                                enabled = suggestions.isNotEmpty(),
                             ) {
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = p.selectBranch)
                             }
                             DropdownMenu(
                                 expanded = menuExpanded,
-                                onDismissRequest = { menuExpanded = false }
+                                onDismissRequest = { menuExpanded = false },
                             ) {
                                 suggestions.forEach { candidate ->
                                     DropdownMenuItem(
@@ -128,32 +130,34 @@ internal fun PushPreviewDialog(
                                         onClick = {
                                             target = candidate
                                             menuExpanded = false
-                                        }
+                                        },
                                     )
                                 }
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
                     p.hint,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
                 when {
-                    loading -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(p.loading, style = MaterialTheme.typography.bodySmall)
-                    }
+                    loading ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(p.loading, style = MaterialTheme.typography.bodySmall)
+                        }
 
-                    preview?.error != null -> Text(
-                        strings.repoError(preview!!.error!!),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
+                    preview?.error != null ->
+                        Text(
+                            strings.repoError(preview!!.error!!),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
 
                     preview != null && evaluation != null -> {
                         HorizontalDivider()
@@ -161,50 +165,52 @@ internal fun PushPreviewDialog(
                         Text(
                             expected?.let { "${it.name} · ${it.userName} <${it.userEmail}>" }
                                 ?: p.noRule,
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall,
                         )
                         val baseRef = preview!!.baseRef
                         if (baseRef != null) {
                             Text(
                                 "${p.baseRef}: $baseRef",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         } else {
                             Text(
                                 p.scopeNewBranch,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         Text(
                             strings.checkedCommits(evaluation.checkedCount),
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall,
                         )
                         Text(
                             p.fetchHint,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
 
                         when {
-                            !evaluation.hasRule -> Text(
-                                p.noRuleNotice,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            !evaluation.hasRule ->
+                                Text(
+                                    p.noRuleNotice,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
 
-                            evaluation.violations.isEmpty() -> Text(
-                                p.noViolations,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            evaluation.violations.isEmpty() ->
+                                Text(
+                                    p.noViolations,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
 
                             else -> {
                                 Text(
                                     strings.violationCount(evaluation.violations.size),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error
+                                    color = MaterialTheme.colorScheme.error,
                                 )
                                 evaluation.violations.take(10).forEach { violation ->
                                     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
@@ -217,17 +223,17 @@ internal fun PushPreviewDialog(
                                                     }
                                                 },
                                             style = MaterialTheme.typography.bodySmall,
-                                            fontFamily = FontFamily.Monospace
+                                            fontFamily = FontFamily.Monospace,
                                         )
                                         Text(
                                             "${p.author} ${violation.commit.authorName} <${violation.commit.authorEmail}>",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                         Text(
                                             "${p.committer} ${violation.commit.committerName} <${violation.commit.committerEmail}>",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }
@@ -236,7 +242,7 @@ internal fun PushPreviewDialog(
                                     Text(
                                         strings.remainingViolations(remaining),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
 
@@ -250,7 +256,7 @@ internal fun PushPreviewDialog(
                                     onCopy = {
                                         clipboard.setText(AnnotatedString("git commit --amend --reset-author"))
                                         copiedCommand = "git commit --amend --reset-author"
-                                    }
+                                    },
                                 )
                                 CommandRow(
                                     command = "git rebase -i --exec 'git commit --amend --reset-author --no-edit'",
@@ -259,15 +265,15 @@ internal fun PushPreviewDialog(
                                     copiedLabel = strings.common.copied,
                                     onCopy = {
                                         clipboard.setText(
-                                            AnnotatedString("git rebase -i --exec 'git commit --amend --reset-author --no-edit'")
+                                            AnnotatedString("git rebase -i --exec 'git commit --amend --reset-author --no-edit'"),
                                         )
                                         copiedCommand = "git rebase -i --exec 'git commit --amend --reset-author --no-edit'"
-                                    }
+                                    },
                                 )
                                 Text(
                                     p.bypassHint,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 CommandRow(
                                     command = "git push --no-verify",
@@ -277,7 +283,7 @@ internal fun PushPreviewDialog(
                                     onCopy = {
                                         clipboard.setText(AnnotatedString("git push --no-verify"))
                                         copiedCommand = "git push --no-verify"
-                                    }
+                                    },
                                 )
                             }
                         }
@@ -286,7 +292,7 @@ internal fun PushPreviewDialog(
                             Text(
                                 strings.nameWarningCount(evaluation.nameWarnings.size),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -298,7 +304,7 @@ internal fun PushPreviewDialog(
         },
         dismissButton = {
             TextButton(onClick = { reloadKey++ }) { Text(p.recheck) }
-        }
+        },
     )
 }
 
@@ -315,15 +321,15 @@ private fun CommandRow(
             command,
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace
+            fontFamily = FontFamily.Monospace,
         )
         TextButton(
             onClick = onCopy,
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
         ) {
             Text(
                 if (copied) copiedLabel else copyLabel,
-                style = MaterialTheme.typography.labelSmall
+                style = MaterialTheme.typography.labelSmall,
             )
         }
     }

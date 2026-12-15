@@ -11,5 +11,6 @@ expect object AppLog {
 
     /** 确保日志文件存在；打开日志前调用。 */
     fun ensureExists()
+
     fun path(): String
 }

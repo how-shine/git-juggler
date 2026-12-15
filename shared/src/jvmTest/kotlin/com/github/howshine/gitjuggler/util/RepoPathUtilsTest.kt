@@ -8,9 +8,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class RepoPathUtilsTest {
-
     private val isWindows: Boolean =
-        System.getProperty("os.name").orEmpty().lowercase().contains("win")
+        System
+            .getProperty("os.name")
+            .orEmpty()
+            .lowercase()
+            .contains("win")
 
     @Test
     fun expandsHomeDirectory() {
@@ -20,7 +23,7 @@ class RepoPathUtilsTest {
         assertEquals(RepoPathUtils.normalize(home), RepoPathUtils.normalize("~"))
         assertEquals(
             RepoPathUtils.normalize(home + separator + "projects"),
-            RepoPathUtils.normalize("~/projects")
+            RepoPathUtils.normalize("~/projects"),
         )
     }
 
@@ -32,7 +35,7 @@ class RepoPathUtilsTest {
             assertEquals(RepoPathUtils.normalize(base.absolutePath), RepoPathUtils.normalize(withTrailing))
             assertEquals(
                 RepoPathUtils.normalize(base.absolutePath),
-                RepoPathUtils.normalize(base.absolutePath + File.separator + "sub" + File.separator + "..")
+                RepoPathUtils.normalize(base.absolutePath + File.separator + "sub" + File.separator + ".."),
             )
         } finally {
             base.deleteRecursively()

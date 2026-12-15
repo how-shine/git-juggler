@@ -1,0 +1,13 @@
+root = true
+
+[*.{kt,kts}]
+# Compose 习惯使用 PascalCase 组件函数
+ktlint_standard_function-naming = disabled
+# 项目大量使用通配符 import（Compose layout/material3 等）
+ktlint_standard_no-wildcard-imports = disabled
+# 长文案/测试数据不强制折行
+ktlint_standard_max-line-length = disabled
+# 一个文件里允许定义多个相关 Composable/辅助类
+ktlint_standard_filename = disabled
+# 参数注释不是强制要求
+ktlint_standard_value-parameter-comment = disabled

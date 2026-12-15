@@ -25,56 +25,110 @@ abstract class Strings {
     abstract val errors: ErrorStrings
 
     abstract fun identityModeSwitched(mode: IdentityMode): String
+
     abstract fun guardModeChanged(mode: GuardMode): String
+
     abstract fun loadFailedBody(error: String): String
+
     abstract fun logPath(path: String): String
-    abstract fun crashMessage(logPath: String, message: String?): String
+
+    abstract fun crashMessage(
+        logPath: String,
+        message: String?,
+    ): String
+
     abstract fun updatedAgo(seconds: Long): String
+
     abstract fun rulesUsage(count: Int): String
+
     abstract fun syncedProjects(count: Int): String
-    abstract fun hookVersionMismatch(actual: Int, current: Int): String
+
+    abstract fun hookVersionMismatch(
+        actual: Int,
+        current: Int,
+    ): String
+
     abstract fun checkedCommits(count: Int): String
+
     abstract fun violationCount(count: Int): String
+
     abstract fun nameWarningCount(count: Int): String
+
     abstract fun remainingViolations(count: Int): String
+
     abstract fun projectRemoveConfirm(path: String): String
+
     abstract fun ruleDeleteConfirm(branch: String): String
+
     abstract fun remoteRuleDeleteConfirm(pattern: String): String
-    abstract fun identityDeleteConfirm(name: String, usage: Int): String
+
+    abstract fun identityDeleteConfirm(
+        name: String,
+        usage: Int,
+    ): String
+
     abstract fun saveFailed(detail: String): String
+
     abstract fun refreshFailed(detail: String): String
+
     abstract fun hookError(error: HookError): String
+
     abstract fun repoError(error: RepoError): String
+
     abstract fun importError(error: ImportError): String
+
     abstract fun exportSuccess(path: String): String
+
     abstract fun exportFailed(detail: String): String
-    abstract fun importConfirmBody(identities: Int, projects: Int, rules: Int): String
-    abstract fun importSuccess(identities: Int, projects: Int): String
+
+    abstract fun importConfirmBody(
+        identities: Int,
+        projects: Int,
+        rules: Int,
+    ): String
+
+    abstract fun importSuccess(
+        identities: Int,
+        projects: Int,
+    ): String
+
     abstract fun importFailed(detail: String): String
+
     abstract fun openFailed(path: String): String
+
     abstract fun scopeLabel(scope: ConfigScope): String
+
     abstract fun healthTitle(health: RepoHealth): String
 
-    fun identityModeLabel(mode: IdentityMode): String = when (mode) {
-        IdentityMode.HOOK -> detail.modeHook
-        IdentityMode.INCLUDE_IF -> detail.modeNative
-    }
+    fun identityModeLabel(mode: IdentityMode): String =
+        when (mode) {
+            IdentityMode.HOOK -> detail.modeHook
+            IdentityMode.INCLUDE_IF -> detail.modeNative
+        }
 
-    fun guardModeLabel(mode: GuardMode): String = when (mode) {
-        GuardMode.BLOCK -> detail.guardBlock
-        GuardMode.WARN -> detail.guardWarn
-        GuardMode.OFF -> detail.guardOffLabel
-    }
+    fun hookMessage(error: HookError?): String = error?.let { hookError(it) } ?: common.notSet
+
+    fun guardModeLabel(mode: GuardMode): String =
+        when (mode) {
+            GuardMode.BLOCK -> detail.guardBlock
+            GuardMode.WARN -> detail.guardWarn
+            GuardMode.OFF -> detail.guardOffLabel
+        }
 
     /** 状态徽章：例如「仓库 local · 托管」/「Repo local · managed」。 */
-    fun scopeBadge(scope: ConfigScope?, managed: Boolean, mixed: Boolean): String {
+    fun scopeBadge(
+        scope: ConfigScope?,
+        managed: Boolean,
+        mixed: Boolean,
+    ): String {
         if (mixed) return status.mixedScopes
         if (scope == null) return common.notSet
         val base = scopeLabel(scope)
-        val suffix = when (scope) {
-            ConfigScope.LOCAL, ConfigScope.WORKTREE -> if (managed) common.managedSuffix else common.manualSuffix
-            else -> ""
-        }
+        val suffix =
+            when (scope) {
+                ConfigScope.LOCAL, ConfigScope.WORKTREE -> if (managed) common.managedSuffix else common.manualSuffix
+                else -> ""
+            }
         return base + suffix
     }
 }

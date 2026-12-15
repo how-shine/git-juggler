@@ -16,7 +16,6 @@ import com.github.howshine.gitjuggler.model.Identity
  * 因此本方案每个分支只有一个身份，作者与提交人始终相同。
  */
 internal object HookScripts {
-
     /** 托管钩子的内容标记，用于区分用户自己的钩子。 */
     const val MARKER = "git-juggler:managed"
 
@@ -149,10 +148,11 @@ internal object HookScripts {
         fallback: Identity? = null,
     ): String {
         val effectiveRules = resolveEffectiveRules(rules, identities)
-        val knownEmails = identities
-            .map { it.userEmail.trim().lowercase() }
-            .filter { it.isNotEmpty() }
-            .distinct()
+        val knownEmails =
+            identities
+                .map { it.userEmail.trim().lowercase() }
+                .filter { it.isNotEmpty() }
+                .distinct()
 
         return buildString {
             appendLine("#!/bin/sh")
@@ -292,13 +292,13 @@ internal object HookScripts {
         rules: List<BranchRule>,
         identities: List<Identity>,
     ): List<Pair<BranchRule, Identity>> =
-        rules.asSequence()
+        rules
+            .asSequence()
             .filter { it.branchName.isNotBlank() }
             .mapNotNull { rule ->
                 val identity = identities.find { it.id == rule.identityId && it.enable }
                 if (identity == null) null else rule to identity
-            }
-            .distinctBy { (rule, _) -> rule.branchName }
+            }.distinctBy { (rule, _) -> rule.branchName }
             .toList()
 
     /**

@@ -10,7 +10,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class StringsTest {
-
     @Test
     fun explicitLanguagesResolveDirectly() {
         assertEquals(AppLanguage.ZH, AppLanguage.resolve(AppLanguage.ZH))

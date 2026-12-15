@@ -7,7 +7,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PushGuardTest {
-
     private val work = Identity(id = "work", name = "工作", userName = "Work User", userEmail = "work@test")
     private val personal = Identity(id = "personal", name = "个人", userName = "Personal", userEmail = "personal@test")
     private val identities = listOf(work, personal)
@@ -30,36 +29,39 @@ class PushGuardTest {
 
     @Test
     fun wrongKnownEmailIsViolation() {
-        val result = PushGuard.evaluate(
-            listOf(commit(authorEmail = "personal@test")),
-            work,
-            identities,
-        )
+        val result =
+            PushGuard.evaluate(
+                listOf(commit(authorEmail = "personal@test")),
+                work,
+                identities,
+            )
         assertEquals(1, result.violations.size)
         assertEquals(
             listOf(PushGuardViolationKind.AUTHOR, PushGuardViolationKind.COMMITTER),
-            result.violations.single().kinds
+            result.violations.single().kinds,
         )
     }
 
     @Test
     fun unknownEmailIsSkipped() {
-        val result = PushGuard.evaluate(
-            listOf(commit(authorName = "Colleague", authorEmail = "colleague@test")),
-            work,
-            identities,
-        )
+        val result =
+            PushGuard.evaluate(
+                listOf(commit(authorName = "Colleague", authorEmail = "colleague@test")),
+                work,
+                identities,
+            )
         assertTrue(result.violations.isEmpty())
         assertTrue(result.nameWarnings.isEmpty())
     }
 
     @Test
     fun nameMismatchIsOnlyAWarning() {
-        val result = PushGuard.evaluate(
-            listOf(commit(authorName = "Someone Else")),
-            work,
-            identities,
-        )
+        val result =
+            PushGuard.evaluate(
+                listOf(commit(authorName = "Someone Else")),
+                work,
+                identities,
+            )
         assertTrue(result.violations.isEmpty())
         assertEquals(1, result.nameWarnings.size)
     }
@@ -73,11 +75,12 @@ class PushGuardTest {
 
     @Test
     fun authorCanMatchWhileCommitterDoesNot() {
-        val result = PushGuard.evaluate(
-            listOf(commit(committerEmail = "personal@test", committerName = "Personal")),
-            work,
-            identities,
-        )
+        val result =
+            PushGuard.evaluate(
+                listOf(commit(committerEmail = "personal@test", committerName = "Personal")),
+                work,
+                identities,
+            )
         assertEquals(listOf(PushGuardViolationKind.COMMITTER), result.violations.single().kinds)
     }
 }

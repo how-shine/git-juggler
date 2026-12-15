@@ -14,73 +14,78 @@ import java.nio.file.StandardWatchEventKinds.ENTRY_CREATE
 import java.nio.file.StandardWatchEventKinds.ENTRY_DELETE
 import java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY
 import java.nio.file.WatchKey
-import java.nio.file.WatchService
 
 private const val FALLBACK_POLL_MILLIS = 60_000L
 private const val DEBOUNCE_MILLIS = 400L
 
 private val RELEVANT_NAMES = setOf("HEAD", "config", "config.worktree", "hooks")
 
-actual fun watchRepositories(repoPaths: List<String>): Flow<Unit> = flow {
-    val targets = resolveWatchTargets(repoPaths)
-    if (targets.isEmpty()) return@flow
+actual fun watchRepositories(repoPaths: List<String>): Flow<Unit> =
+    flow {
+        val targets = resolveWatchTargets(repoPaths)
+        if (targets.isEmpty()) return@flow
 
-    val service = try {
-        FileSystems.getDefault().newWatchService()
-    } catch (_: Exception) {
-        null
-    }
-
-    if (service == null) {
-        while (currentCoroutineContext().isActive) {
-            delay(FALLBACK_POLL_MILLIS)
-            emit(Unit)
-        }
-        return@flow
-    }
-
-    val keys = mutableMapOf<WatchKey, Boolean>()
-    targets.forEach { (dir, isHooksDir) ->
-        runCatching {
-            val key = dir.toPath().register(
-                service,
-                ENTRY_CREATE,
-                ENTRY_MODIFY,
-                ENTRY_DELETE,
-            )
-            keys[key] = isHooksDir
-        }
-    }
-
-    try {
-        while (currentCoroutineContext().isActive) {
-            val first = runInterruptible(Dispatchers.IO) { service.take() }
-            var relevant = consumeEvents(first, keys[first] == true)
-            first.reset()
-
-            while (true) {
-                val next = service.poll() ?: break
-                if (consumeEvents(next, keys[next] == true)) relevant = true
-                next.reset()
+        val service =
+            try {
+                FileSystems.getDefault().newWatchService()
+            } catch (_: Exception) {
+                null
             }
 
-            if (relevant) {
-                // 一次 git checkout 可能连续写 HEAD/config/钩子，合并成一次刷新
-                delay(DEBOUNCE_MILLIS)
-                while (true) {
-                    val drained = service.poll() ?: break
-                    drained.pollEvents()
-                    drained.reset()
-                }
+        if (service == null) {
+            while (currentCoroutineContext().isActive) {
+                delay(FALLBACK_POLL_MILLIS)
                 emit(Unit)
             }
+            return@flow
         }
-    } finally {
-        runCatching { service.close() }
-    }
-}
 
-private fun consumeEvents(key: WatchKey, isHooksDir: Boolean): Boolean {
+        val keys = mutableMapOf<WatchKey, Boolean>()
+        targets.forEach { (dir, isHooksDir) ->
+            runCatching {
+                val key =
+                    dir.toPath().register(
+                        service,
+                        ENTRY_CREATE,
+                        ENTRY_MODIFY,
+                        ENTRY_DELETE,
+                    )
+                keys[key] = isHooksDir
+            }
+        }
+
+        try {
+            while (currentCoroutineContext().isActive) {
+                val first = runInterruptible(Dispatchers.IO) { service.take() }
+                var relevant = consumeEvents(first, keys[first] == true)
+                first.reset()
+
+                while (true) {
+                    val next = service.poll() ?: break
+                    if (consumeEvents(next, keys[next] == true)) relevant = true
+                    next.reset()
+                }
+
+                if (relevant) {
+                    // 一次 git checkout 可能连续写 HEAD/config/钩子，合并成一次刷新
+                    delay(DEBOUNCE_MILLIS)
+                    while (true) {
+                        val drained = service.poll() ?: break
+                        drained.pollEvents()
+                        drained.reset()
+                    }
+                    emit(Unit)
+                }
+            }
+        } finally {
+            runCatching { service.close() }
+        }
+    }
+
+private fun consumeEvents(
+    key: WatchKey,
+    isHooksDir: Boolean,
+): Boolean {
     var relevant = false
     for (event in key.pollEvents()) {
         if (isHooksDir) {
@@ -100,18 +105,20 @@ private fun resolveWatchTargets(repoPaths: List<String>): Map<File, Boolean> {
     repoPaths.forEach { raw ->
         val repo = File(RepoPathUtils.normalize(raw))
         val dotGit = File(repo, ".git")
-        val gitDir = when {
-            dotGit.isDirectory -> dotGit.absoluteFile
-            dotGit.isFile -> readGitDirFromFile(repo, dotGit)
-            else -> null
-        } ?: return@forEach
+        val gitDir =
+            when {
+                dotGit.isDirectory -> dotGit.absoluteFile
+                dotGit.isFile -> readGitDirFromFile(repo, dotGit)
+                else -> null
+            } ?: return@forEach
 
         val parentName = gitDir.parentFile?.name
-        val commonDir = if (parentName != null && parentName.equals("worktrees", ignoreCase = true)) {
-            gitDir.parentFile?.parentFile
-        } else {
-            gitDir
-        }
+        val commonDir =
+            if (parentName != null && parentName.equals("worktrees", ignoreCase = true)) {
+                gitDir.parentFile?.parentFile
+            } else {
+                gitDir
+            }
 
         if (gitDir.isDirectory) targets[gitDir] = targets[gitDir] ?: false
         if (commonDir != null && commonDir.isDirectory) {
@@ -125,10 +132,14 @@ private fun resolveWatchTargets(repoPaths: List<String>): Map<File, Boolean> {
     return targets
 }
 
-private fun readGitDirFromFile(repo: File, dotGit: File): File? {
-    val line = runCatching {
-        dotGit.readLines().firstOrNull { it.trimStart().startsWith("gitdir:") }
-    }.getOrNull() ?: return null
+private fun readGitDirFromFile(
+    repo: File,
+    dotGit: File,
+): File? {
+    val line =
+        runCatching {
+            dotGit.readLines().firstOrNull { it.trimStart().startsWith("gitdir:") }
+        }.getOrNull() ?: return null
     val raw = line.substringAfter("gitdir:").trim()
     if (raw.isEmpty()) return null
     val file = File(raw)

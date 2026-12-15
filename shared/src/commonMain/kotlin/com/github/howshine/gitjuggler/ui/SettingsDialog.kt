@@ -46,7 +46,10 @@ internal fun SettingsDialog(
     val busy = busyAction != null
     val locked = saving || busy
 
-    fun runMaintenance(action: String, block: suspend () -> Notice?) {
+    fun runMaintenance(
+        action: String,
+        block: suspend () -> Notice?,
+    ) {
         scope.launch {
             busyAction = action
             maintenanceMessage = block()
@@ -62,20 +65,20 @@ internal fun SettingsDialog(
                 Modifier
                     .heightIn(max = 480.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(strings.settings.theme, style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     listOf(
                         "system" to strings.settings.themeSystem,
                         "light" to strings.settings.themeLight,
-                        "dark" to strings.settings.themeDark
+                        "dark" to strings.settings.themeDark,
                     ).forEach { (value, label) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(
                                 selected = theme == value,
                                 onClick = { theme = value },
-                                enabled = !saving
+                                enabled = !saving,
                             )
                             Text(label)
                         }
@@ -87,13 +90,13 @@ internal fun SettingsDialog(
                     listOf(
                         AppLanguage.SYSTEM to strings.settings.languageSystem,
                         AppLanguage.ZH to strings.settings.languageZh,
-                        AppLanguage.EN to strings.settings.languageEn
+                        AppLanguage.EN to strings.settings.languageEn,
                     ).forEach { (value, label) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(
                                 selected = language == value,
                                 onClick = { language = value },
-                                enabled = !saving
+                                enabled = !saving,
                             )
                             Text(label)
                         }
@@ -104,7 +107,7 @@ internal fun SettingsDialog(
                     Switch(
                         checked = syncOnLaunch,
                         onCheckedChange = { syncOnLaunch = it },
-                        enabled = !saving
+                        enabled = !saving,
                     )
                     Spacer(Modifier.width(8.dp))
                     Column {
@@ -112,7 +115,7 @@ internal fun SettingsDialog(
                         Text(
                             strings.settings.syncOnLaunchHint,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -121,7 +124,7 @@ internal fun SettingsDialog(
                     Switch(
                         checked = autoRefresh,
                         onCheckedChange = { autoRefresh = it },
-                        enabled = !saving
+                        enabled = !saving,
                     )
                     Spacer(Modifier.width(8.dp))
                     Column {
@@ -129,7 +132,7 @@ internal fun SettingsDialog(
                         Text(
                             strings.settings.autoRefreshHint,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -138,7 +141,7 @@ internal fun SettingsDialog(
                 Text(
                     settingsPath,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
                 HorizontalDivider()
@@ -146,7 +149,7 @@ internal fun SettingsDialog(
 
                 TextButton(
                     onClick = { runMaintenance("sync") { onSyncAll() } },
-                    enabled = !locked
+                    enabled = !locked,
                 ) {
                     if (busyAction == "sync") {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -157,7 +160,7 @@ internal fun SettingsDialog(
 
                 TextButton(
                     onClick = { runMaintenance("export") { onExport() } },
-                    enabled = !locked
+                    enabled = !locked,
                 ) {
                     Text(strings.settings.exportConfig)
                 }
@@ -174,21 +177,21 @@ internal fun SettingsDialog(
                             busyAction = null
                         }
                     },
-                    enabled = !locked
+                    enabled = !locked,
                 ) {
                     Text(strings.settings.importConfig)
                 }
 
                 TextButton(
                     onClick = { onOpenConfigDir()?.let { maintenanceMessage = it } },
-                    enabled = !saving
+                    enabled = !saving,
                 ) {
                     Text(strings.settings.openConfigDir)
                 }
 
                 TextButton(
                     onClick = { onOpenLog()?.let { maintenanceMessage = it } },
-                    enabled = !saving
+                    enabled = !saving,
                 ) {
                     Text(strings.settings.openLog)
                 }
@@ -206,14 +209,15 @@ internal fun SettingsDialog(
                     scope.launch {
                         saving = true
                         saveError = null
-                        val failure = onSave(
-                            preferences.copy(
-                                theme = theme,
-                                language = language,
-                                syncOnLaunch = syncOnLaunch,
-                                autoRefresh = autoRefresh
+                        val failure =
+                            onSave(
+                                preferences.copy(
+                                    theme = theme,
+                                    language = language,
+                                    syncOnLaunch = syncOnLaunch,
+                                    autoRefresh = autoRefresh,
+                                ),
                             )
-                        )
                         saving = false
                         if (failure == null) {
                             onDismiss()
@@ -222,7 +226,7 @@ internal fun SettingsDialog(
                         }
                     }
                 },
-                enabled = !locked
+                enabled = !locked,
             ) {
                 if (saving) {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -235,7 +239,7 @@ internal fun SettingsDialog(
             TextButton(onClick = onDismiss, enabled = !locked) {
                 Text(strings.common.cancel)
             }
-        }
+        },
     )
 
     pendingImport?.let { imported ->
@@ -247,8 +251,8 @@ internal fun SettingsDialog(
                     strings.importConfirmBody(
                         imported.identities.size,
                         imported.projectBindings.size,
-                        imported.projectBindings.sumOf { it.branches.size }
-                    )
+                        imported.projectBindings.sumOf { it.branches.size },
+                    ),
                 )
             },
             confirmButton = {
@@ -262,7 +266,7 @@ internal fun SettingsDialog(
                             busyAction = null
                         }
                     },
-                    enabled = !busy
+                    enabled = !busy,
                 ) {
                     Text(strings.settings.importConfirmButton)
                 }
@@ -270,11 +274,11 @@ internal fun SettingsDialog(
             dismissButton = {
                 TextButton(
                     onClick = { pendingImport = null },
-                    enabled = !busy
+                    enabled = !busy,
                 ) {
                     Text(strings.common.cancel)
                 }
-            }
+            },
         )
     }
 }

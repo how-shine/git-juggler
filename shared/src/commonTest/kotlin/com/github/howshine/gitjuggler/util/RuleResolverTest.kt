@@ -11,47 +11,50 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class RuleResolverTest {
-
     private val work = Identity(id = "work", name = "工作", userName = "Work", userEmail = "work@test")
     private val personal = Identity(id = "personal", name = "个人", userName = "Personal", userEmail = "personal@test")
 
     @Test
     fun exactBranchReturnsBoundIdentity() {
-        val binding = ProjectBinding(
-            repoPath = "/repo",
-            branches = listOf(BranchRule(id = "r1", branchName = "master", identityId = work.id))
-        )
+        val binding =
+            ProjectBinding(
+                repoPath = "/repo",
+                branches = listOf(BranchRule(id = "r1", branchName = "master", identityId = work.id)),
+            )
 
         assertEquals(work, RuleResolver.resolve(binding, listOf(work, personal), "master"))
     }
 
     @Test
     fun otherBranchHasNoRule() {
-        val binding = ProjectBinding(
-            repoPath = "/repo",
-            branches = listOf(BranchRule(id = "r1", branchName = "master", identityId = work.id))
-        )
+        val binding =
+            ProjectBinding(
+                repoPath = "/repo",
+                branches = listOf(BranchRule(id = "r1", branchName = "master", identityId = work.id)),
+            )
 
         assertNull(RuleResolver.resolve(binding, listOf(work, personal), "develop"))
     }
 
     @Test
     fun branchNamesAreNotTreatedAsPatterns() {
-        val binding = ProjectBinding(
-            repoPath = "/repo",
-            branches = listOf(BranchRule(id = "r1", branchName = "feature/*", identityId = work.id))
-        )
+        val binding =
+            ProjectBinding(
+                repoPath = "/repo",
+                branches = listOf(BranchRule(id = "r1", branchName = "feature/*", identityId = work.id)),
+            )
 
         assertNull(RuleResolver.resolve(binding, listOf(work), "feature/login"))
     }
 
     @Test
     fun fallbackIdentityUsedWhenNoBranchRule() {
-        val binding = ProjectBinding(
-            repoPath = "/repo",
-            branches = listOf(BranchRule(id = "r1", branchName = "master", identityId = work.id)),
-            fallbackIdentityId = personal.id,
-        )
+        val binding =
+            ProjectBinding(
+                repoPath = "/repo",
+                branches = listOf(BranchRule(id = "r1", branchName = "master", identityId = work.id)),
+                fallbackIdentityId = personal.id,
+            )
 
         assertEquals(personal, RuleResolver.resolve(binding, listOf(work, personal), "develop"))
         assertEquals(work, RuleResolver.resolve(binding, listOf(work, personal), "master"))
@@ -60,11 +63,12 @@ class RuleResolverTest {
     @Test
     fun brokenBranchRuleDoesNotFallBackToFallback() {
         val disabledWork = work.copy(enable = false)
-        val binding = ProjectBinding(
-            repoPath = "/repo",
-            branches = listOf(BranchRule(id = "r1", branchName = "master", identityId = work.id)),
-            fallbackIdentityId = personal.id,
-        )
+        val binding =
+            ProjectBinding(
+                repoPath = "/repo",
+                branches = listOf(BranchRule(id = "r1", branchName = "master", identityId = work.id)),
+                fallbackIdentityId = personal.id,
+            )
 
         assertNull(RuleResolver.resolve(binding, listOf(disabledWork, personal), "master"))
     }
@@ -81,14 +85,16 @@ class RuleResolverTest {
 
     @Test
     fun remoteRuleOverridesFallbackAndLastMatchWins() {
-        val binding = ProjectBinding(
-            repoPath = "/repo",
-            fallbackIdentityId = personal.id,
-            remoteRules = listOf(
-                RemoteUrlRule(id = "rr1", urlPattern = "git@github.com:org/**", identityId = work.id),
-                RemoteUrlRule(id = "rr2", urlPattern = "git@github.com:org/special/**", identityId = personal.id),
-            ),
-        )
+        val binding =
+            ProjectBinding(
+                repoPath = "/repo",
+                fallbackIdentityId = personal.id,
+                remoteRules =
+                    listOf(
+                        RemoteUrlRule(id = "rr1", urlPattern = "git@github.com:org/**", identityId = work.id),
+                        RemoteUrlRule(id = "rr2", urlPattern = "git@github.com:org/special/**", identityId = personal.id),
+                    ),
+            )
 
         // 两条都匹配：靠后的规则生效
         assertEquals(
@@ -109,11 +115,12 @@ class RuleResolverTest {
 
     @Test
     fun branchRuleWinsOverRemoteRule() {
-        val binding = ProjectBinding(
-            repoPath = "/repo",
-            branches = listOf(BranchRule(id = "r1", branchName = "master", identityId = personal.id)),
-            remoteRules = listOf(RemoteUrlRule(id = "rr1", urlPattern = "git@github.com:org/**", identityId = work.id)),
-        )
+        val binding =
+            ProjectBinding(
+                repoPath = "/repo",
+                branches = listOf(BranchRule(id = "r1", branchName = "master", identityId = personal.id)),
+                remoteRules = listOf(RemoteUrlRule(id = "rr1", urlPattern = "git@github.com:org/**", identityId = work.id)),
+            )
         val urls = listOf("git@github.com:org/repo.git")
 
         assertEquals(personal, RuleResolver.resolve(binding, listOf(work, personal), "master", urls))
@@ -123,11 +130,12 @@ class RuleResolverTest {
     @Test
     fun disabledRemoteRuleIsSkippedAndReportedBroken() {
         val disabled = work.copy(enable = false)
-        val binding = ProjectBinding(
-            repoPath = "/repo",
-            fallbackIdentityId = personal.id,
-            remoteRules = listOf(RemoteUrlRule(id = "rr1", urlPattern = "git@github.com:org/**", identityId = work.id)),
-        )
+        val binding =
+            ProjectBinding(
+                repoPath = "/repo",
+                fallbackIdentityId = personal.id,
+                remoteRules = listOf(RemoteUrlRule(id = "rr1", urlPattern = "git@github.com:org/**", identityId = work.id)),
+            )
         val urls = listOf("git@github.com:org/repo.git")
 
         assertEquals(personal, RuleResolver.resolve(binding, listOf(disabled, personal), "feature", urls))
@@ -136,10 +144,11 @@ class RuleResolverTest {
 
     @Test
     fun disabledIdentityIsIgnored() {
-        val binding = ProjectBinding(
-            repoPath = "/repo",
-            branches = listOf(BranchRule(id = "r1", branchName = "master", identityId = work.id))
-        )
+        val binding =
+            ProjectBinding(
+                repoPath = "/repo",
+                branches = listOf(BranchRule(id = "r1", branchName = "master", identityId = work.id)),
+            )
 
         assertNull(RuleResolver.resolve(binding, listOf(work.copy(enable = false)), "master"))
     }

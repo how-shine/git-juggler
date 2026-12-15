@@ -8,7 +8,6 @@ plugins {
 kotlin {
     jvm()
 
-
     sourceSets {
         commonMain.dependencies {
             implementation(libs.compose.runtime)
@@ -25,6 +24,11 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+        }
+        jvmTest.dependencies {
+            implementation(libs.compose.uiTestJUnit4)
+            implementation(compose.desktop.currentOs)
         }
     }
 }

@@ -57,12 +57,14 @@ data class RepoStatus(
     val hooksOk: Boolean,
     val error: RepoError? = null,
 ) {
-    val emailMatches: Boolean = expectedIdentity != null &&
-        actualEmail != null &&
-        actualEmail.trim().equals(expectedIdentity.userEmail.trim(), ignoreCase = true)
+    val emailMatches: Boolean =
+        expectedIdentity != null &&
+            actualEmail != null &&
+            actualEmail.trim().equals(expectedIdentity.userEmail.trim(), ignoreCase = true)
 
-    val nameMatches: Boolean = expectedIdentity != null &&
-        actualName?.trim() == expectedIdentity.userName.trim()
+    val nameMatches: Boolean =
+        expectedIdentity != null &&
+            actualName?.trim() == expectedIdentity.userName.trim()
 
     /** 守卫以邮箱为准：姓名不一致只提醒，不算漂移。 */
     val hasDrift: Boolean = expectedIdentity != null && !emailMatches
@@ -80,25 +82,28 @@ data class RepoStatus(
     val effectiveScope: ConfigScope? = effectiveEmailScope ?: effectiveNameScope
 
     /** 姓名和邮箱来自不同层级。 */
-    val mixedIdentityScopes: Boolean = effectiveNameScope != null &&
-        effectiveEmailScope != null &&
-        effectiveNameScope != effectiveEmailScope
+    val mixedIdentityScopes: Boolean =
+        effectiveNameScope != null &&
+            effectiveEmailScope != null &&
+            effectiveNameScope != effectiveEmailScope
 
     /**
      * 仓库级身份存在，但不是 Git Juggler 写入的。
      *
      * 只有项目已经配置规则时才提示：否则 local 配置本来就是用户自己的选择。
      */
-    val unmanagedLocalIdentity: Boolean = hasRules &&
-        !managedByJuggler &&
-        (effectiveScope == ConfigScope.LOCAL || effectiveScope == ConfigScope.WORKTREE)
+    val unmanagedLocalIdentity: Boolean =
+        hasRules &&
+            !managedByJuggler &&
+            (effectiveScope == ConfigScope.LOCAL || effectiveScope == ConfigScope.WORKTREE)
 
-    val health: RepoHealth = when {
-        !valid -> RepoHealth.INVALID
-        hasDrift -> RepoHealth.DRIFT
-        ruleBroken -> RepoHealth.BROKEN_RULE
-        hasRules && !hooksOk -> RepoHealth.HOOK_MISSING
-        expectedIdentity == null -> RepoHealth.NO_RULE
-        else -> RepoHealth.OK
-    }
+    val health: RepoHealth =
+        when {
+            !valid -> RepoHealth.INVALID
+            hasDrift -> RepoHealth.DRIFT
+            ruleBroken -> RepoHealth.BROKEN_RULE
+            hasRules && !hooksOk -> RepoHealth.HOOK_MISSING
+            expectedIdentity == null -> RepoHealth.NO_RULE
+            else -> RepoHealth.OK
+        }
 }

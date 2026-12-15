@@ -5,7 +5,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,12 +35,14 @@ internal fun RuleDialog(
     var error by remember(existingRule) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(repoPath, existingRule) {
-        val (allBranches, _) = withContext(Dispatchers.IO) {
-            GitRepositoryUtils.getBranches(repoPath)
-        }
-        branches = allBranches.filter { candidate ->
-            candidate == existingRule?.branchName || !usedBranches.contains(candidate)
-        }
+        val (allBranches, _) =
+            withContext(Dispatchers.IO) {
+                GitRepositoryUtils.getBranches(repoPath)
+            }
+        branches =
+            allBranches.filter { candidate ->
+                candidate == existingRule?.branchName || !usedBranches.contains(candidate)
+            }
         loading = false
     }
 
@@ -52,19 +53,20 @@ internal fun RuleDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                if (existingRule == null) strings.ruleDialog.addTitle else strings.ruleDialog.editTitle
+                if (existingRule == null) strings.ruleDialog.addTitle else strings.ruleDialog.editTitle,
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 DropdownField(
                     label = strings.ruleDialog.branch,
-                    value = branch.ifBlank {
-                        if (loading) strings.ruleDialog.loading else strings.ruleDialog.selectBranch
-                    },
+                    value =
+                        branch.ifBlank {
+                            if (loading) strings.ruleDialog.loading else strings.ruleDialog.selectBranch
+                        },
                     enabled = !loading && branches.isNotEmpty(),
                     expanded = branchMenu,
-                    onExpandedChange = { branchMenu = it }
+                    onExpandedChange = { branchMenu = it },
                 ) {
                     branches.forEach { candidate ->
                         DropdownMenuItem(
@@ -73,7 +75,7 @@ internal fun RuleDialog(
                                 branch = candidate
                                 branchMenu = false
                                 error = null
-                            }
+                            },
                         )
                     }
                 }
@@ -82,7 +84,7 @@ internal fun RuleDialog(
                     Text(
                         strings.ruleDialog.noBranches,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
 
@@ -90,7 +92,7 @@ internal fun RuleDialog(
                     Text(
                         strings.ruleDialog.editHint,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
@@ -99,21 +101,21 @@ internal fun RuleDialog(
                     value = selectedIdentity?.name ?: strings.ruleDialog.selectIdentity,
                     enabled = selectableIdentities.isNotEmpty(),
                     expanded = identityMenu,
-                    onExpandedChange = { identityMenu = it }
+                    onExpandedChange = { identityMenu = it },
                 ) {
                     selectableIdentities.forEach { identity ->
                         DropdownMenuItem(
                             text = {
                                 Text(
                                     "${identity.name} (${identity.userEmail})" +
-                                        if (identity.enable) "" else " (${strings.common.disabled})"
+                                        if (identity.enable) "" else " (${strings.common.disabled})",
                                 )
                             },
                             onClick = {
                                 identityId = identity.id
                                 identityMenu = false
                                 error = null
-                            }
+                            },
                         )
                     }
                 }
@@ -122,7 +124,7 @@ internal fun RuleDialog(
                     Text(
                         strings.ruleDialog.noIdentities,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
 
@@ -130,7 +132,7 @@ internal fun RuleDialog(
                     Text(
                         it,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
             }
@@ -147,7 +149,7 @@ internal fun RuleDialog(
                         else -> onSave(name, selected)
                     }
                 },
-                enabled = branch.isNotBlank() && selected != null
+                enabled = branch.isNotBlank() && selected != null,
             ) {
                 Text(strings.common.save)
             }
@@ -157,16 +159,17 @@ internal fun RuleDialog(
                 if (onDelete != null) {
                     TextButton(
                         onClick = onDelete,
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        )
+                        colors =
+                            ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error,
+                            ),
                     ) {
                         Text(strings.ruleDialog.deleteRule)
                     }
                 }
                 TextButton(onClick = onDismiss) { Text(strings.common.cancel) }
             }
-        }
+        },
     )
 }
 
@@ -183,20 +186,20 @@ private fun DropdownField(
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Box {
             OutlinedButton(
                 onClick = { onExpandedChange(true) },
                 enabled = enabled,
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
             ) {
                 Text(
                     value,
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
             }

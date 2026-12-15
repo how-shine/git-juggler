@@ -43,32 +43,34 @@ internal fun ProjectSidebar(
     val strings = LocalStrings.current
     var query by rememberSaveable { mutableStateOf("") }
     var sortByName by rememberSaveable { mutableStateOf(false) }
-    val filtered = bindings
-        .filter { query.isBlank() || it.repoPath.contains(query.trim(), ignoreCase = true) }
-        .let { list -> if (sortByName) list.sortedBy { it.displayName().lowercase() } else list }
+    val filtered =
+        bindings
+            .filter { query.isBlank() || it.repoPath.contains(query.trim(), ignoreCase = true) }
+            .let { list -> if (sortByName) list.sortedBy { it.displayName().lowercase() } else list }
 
     Column(
         modifier
             .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(MaterialTheme.colorScheme.surface),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = strings.sidebar.title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
             IconButton(onClick = onAddProject, modifier = Modifier.size(32.dp)) {
                 Icon(
                     Icons.Default.Add,
                     contentDescription = strings.sidebar.addProject,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -79,7 +81,7 @@ internal fun ProjectSidebar(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 OutlinedTextField(
                     value = query,
@@ -87,15 +89,15 @@ internal fun ProjectSidebar(
                     placeholder = { Text(strings.sidebar.searchPlaceholder) },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
                 TextButton(
                     onClick = { sortByName = !sortByName },
-                    contentPadding = PaddingValues(horizontal = 8.dp)
+                    contentPadding = PaddingValues(horizontal = 8.dp),
                 ) {
                     Text(
                         if (sortByName) strings.common.sortName else strings.common.sortAdded,
-                        style = MaterialTheme.typography.labelSmall
+                        style = MaterialTheme.typography.labelSmall,
                     )
                 }
             }
@@ -106,12 +108,12 @@ internal fun ProjectSidebar(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
                     strings.sidebar.empty,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         } else if (filtered.isEmpty()) {
@@ -119,26 +121,26 @@ internal fun ProjectSidebar(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
                     strings.sidebar.noMatches,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 items(filtered, key = { it.repoPath }) { binding ->
                     SidebarItem(
                         binding = binding,
                         status = statuses[binding.repoPath],
                         selected = selectedPath != null && binding.repoPath == selectedPath,
-                        onClick = { onSelect(binding.repoPath) }
+                        onClick = { onSelect(binding.repoPath) },
                     )
                 }
             }
@@ -146,10 +148,11 @@ internal fun ProjectSidebar(
 
         HorizontalDivider()
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             TextButton(onClick = onManageIdentities, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -180,25 +183,25 @@ private fun SidebarItem(
     val host = status?.remoteHost ?: strings.sidebar.noRemote
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(
-                if (selected) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                } else {
-                    Color.Transparent
-                }
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.Top
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(
+                    if (selected) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                    } else {
+                        Color.Transparent
+                    },
+                ).clickable(onClick = onClick)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.Top,
     ) {
         Box(
             Modifier
                 .padding(top = 5.dp)
                 .size(8.dp)
-                .background(health.statusColor(), CircleShape)
+                .background(health.statusColor(), CircleShape),
         )
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
@@ -207,25 +210,24 @@ private fun SidebarItem(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 "$branch · $identity",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 host,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
 
-private fun ProjectBinding.displayName(): String =
-    repoPath.substringAfterLast('/').substringAfterLast('\\').ifBlank { repoPath }
+private fun ProjectBinding.displayName(): String = repoPath.substringAfterLast('/').substringAfterLast('\\').ifBlank { repoPath }

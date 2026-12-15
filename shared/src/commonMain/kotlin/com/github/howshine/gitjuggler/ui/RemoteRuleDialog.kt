@@ -5,7 +5,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,7 +36,7 @@ internal fun RemoteRuleDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                if (existingRule == null) strings.detail.remoteRuleTitleAdd else strings.detail.remoteRuleTitleEdit
+                if (existingRule == null) strings.detail.remoteRuleTitleAdd else strings.detail.remoteRuleTitleEdit,
             )
         },
         text = {
@@ -53,14 +52,14 @@ internal fun RemoteRuleDialog(
                     supportingText = { Text(strings.detail.remoteRulePatternHint) },
                     isError = error != null,
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
 
                 if (remoteUrls.isEmpty()) {
                     Text(
                         strings.detail.remoteRuleNoUrls,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
                     Box {
@@ -69,7 +68,7 @@ internal fun RemoteRuleDialog(
                             Icon(
                                 Icons.Default.ArrowDropDown,
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                         DropdownMenu(expanded = urlMenu, onDismissRequest = { urlMenu = false }) {
@@ -80,7 +79,7 @@ internal fun RemoteRuleDialog(
                                         pattern = url
                                         urlMenu = false
                                         error = null
-                                    }
+                                    },
                                 )
                             }
                         }
@@ -92,21 +91,21 @@ internal fun RemoteRuleDialog(
                     value = selectedIdentity?.name ?: strings.ruleDialog.selectIdentity,
                     enabled = selectableIdentities.isNotEmpty(),
                     expanded = identityMenu,
-                    onExpandedChange = { identityMenu = it }
+                    onExpandedChange = { identityMenu = it },
                 ) {
                     selectableIdentities.forEach { identity ->
                         DropdownMenuItem(
                             text = {
                                 Text(
                                     "${identity.name} (${identity.userEmail})" +
-                                        if (identity.enable) "" else " (${strings.common.disabled})"
+                                        if (identity.enable) "" else " (${strings.common.disabled})",
                                 )
                             },
                             onClick = {
                                 identityId = identity.id
                                 identityMenu = false
                                 error = null
-                            }
+                            },
                         )
                     }
                 }
@@ -115,7 +114,7 @@ internal fun RemoteRuleDialog(
                     Text(
                         strings.ruleDialog.noIdentities,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
 
@@ -123,7 +122,7 @@ internal fun RemoteRuleDialog(
                     Text(
                         it,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
             }
@@ -141,7 +140,7 @@ internal fun RemoteRuleDialog(
                         else -> onSave(name, selected)
                     }
                 },
-                enabled = pattern.isNotBlank() && selected != null
+                enabled = pattern.isNotBlank() && selected != null,
             ) {
                 Text(strings.common.save)
             }
@@ -151,16 +150,17 @@ internal fun RemoteRuleDialog(
                 if (onDelete != null) {
                     TextButton(
                         onClick = onDelete,
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        )
+                        colors =
+                            ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error,
+                            ),
                     ) {
                         Text(strings.common.delete)
                     }
                 }
                 TextButton(onClick = onDismiss) { Text(strings.common.cancel) }
             }
-        }
+        },
     )
 }
 
@@ -177,20 +177,20 @@ private fun DropdownField(
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Box {
             OutlinedButton(
                 onClick = { onExpandedChange(true) },
                 enabled = enabled,
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
             ) {
                 Text(
                     value,
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
             }

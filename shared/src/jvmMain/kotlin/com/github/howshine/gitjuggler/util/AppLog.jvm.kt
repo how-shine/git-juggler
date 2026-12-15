@@ -7,7 +7,6 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 actual object AppLog {
-
     private const val MAX_BYTES = 1_000_000L
 
     private val logDir: Path = Path.of(System.getProperty("user.home"), ".git-juggler", "logs")

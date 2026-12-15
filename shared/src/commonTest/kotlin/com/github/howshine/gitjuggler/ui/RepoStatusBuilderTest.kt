@@ -18,7 +18,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class RepoStatusBuilderTest {
-
     private val work = Identity(id = "work", name = "工作", userName = "Work User", userEmail = "work@test")
     private val personal = Identity(id = "personal", name = "个人", userName = "Personal", userEmail = "personal@test")
 
@@ -49,11 +48,12 @@ class RepoStatusBuilderTest {
         remoteUrls = remoteUrls,
     )
 
-    private val installed = HookInspection(
-        postCheckoutInstalled = true,
-        prePushInstalled = true,
-        version = HookScripts.VERSION,
-    )
+    private val installed =
+        HookInspection(
+            postCheckoutInstalled = true,
+            prePushInstalled = true,
+            version = HookScripts.VERSION,
+        )
 
     @Test
     fun healthyRepoIsOk() {
@@ -65,24 +65,26 @@ class RepoStatusBuilderTest {
 
     @Test
     fun emailMismatchIsDrift() {
-        val status = buildRepoStatus(
-            binding(),
-            listOf(work, personal),
-            snapshot(email = "personal@test"),
-            installed,
-        )
+        val status =
+            buildRepoStatus(
+                binding(),
+                listOf(work, personal),
+                snapshot(email = "personal@test"),
+                installed,
+            )
         assertEquals(RepoHealth.DRIFT, status.health)
         assertTrue(status.hasDrift)
     }
 
     @Test
     fun nameMismatchAloneIsOnlyAWarning() {
-        val status = buildRepoStatus(
-            binding(),
-            listOf(work, personal),
-            snapshot(name = "Someone Else"),
-            installed,
-        )
+        val status =
+            buildRepoStatus(
+                binding(),
+                listOf(work, personal),
+                snapshot(name = "Someone Else"),
+                installed,
+            )
         assertEquals(RepoHealth.OK, status.health)
         assertFalse(status.hasDrift)
         assertTrue(status.nameMismatch)
@@ -112,32 +114,35 @@ class RepoStatusBuilderTest {
 
     @Test
     fun missingHookIsReported() {
-        val status = buildRepoStatus(
-            binding(),
-            listOf(work),
-            snapshot(),
-            installed.copy(postCheckoutInstalled = false),
-        )
+        val status =
+            buildRepoStatus(
+                binding(),
+                listOf(work),
+                snapshot(),
+                installed.copy(postCheckoutInstalled = false),
+            )
         assertEquals(RepoHealth.HOOK_MISSING, status.health)
     }
 
     @Test
     fun guardOffOnlyRequiresPostCheckout() {
-        val status = buildRepoStatus(
-            binding(guardMode = GuardMode.OFF),
-            listOf(work),
-            snapshot(),
-            installed.copy(prePushInstalled = false),
-        )
+        val status =
+            buildRepoStatus(
+                binding(guardMode = GuardMode.OFF),
+                listOf(work),
+                snapshot(),
+                installed.copy(prePushInstalled = false),
+            )
         assertEquals(RepoHealth.OK, status.health)
     }
 
     @Test
     fun localIdentityIsReportedAndWarnsWhenUnmanaged() {
-        val layers = listOf(
-            IdentityLayer(ConfigScope.GLOBAL, "Global User", "global@test"),
-            IdentityLayer(ConfigScope.LOCAL, "Work User", "work@test"),
-        )
+        val layers =
+            listOf(
+                IdentityLayer(ConfigScope.GLOBAL, "Global User", "global@test"),
+                IdentityLayer(ConfigScope.LOCAL, "Work User", "work@test"),
+            )
 
         val status = buildRepoStatus(binding(), listOf(work), snapshot(layers = layers), installed)
 
@@ -151,12 +156,13 @@ class RepoStatusBuilderTest {
     fun managedLocalIdentityDoesNotWarn() {
         val layers = listOf(IdentityLayer(ConfigScope.LOCAL, "Work User", "work@test"))
 
-        val status = buildRepoStatus(
-            binding(),
-            listOf(work),
-            snapshot(layers = layers, managed = true),
-            installed,
-        )
+        val status =
+            buildRepoStatus(
+                binding(),
+                listOf(work),
+                snapshot(layers = layers, managed = true),
+                installed,
+            )
 
         assertEquals(ConfigScope.LOCAL, status.effectiveScope)
         assertFalse(status.unmanagedLocalIdentity)
@@ -164,10 +170,11 @@ class RepoStatusBuilderTest {
 
     @Test
     fun mixedScopesUseEmailLevelForBadge() {
-        val layers = listOf(
-            IdentityLayer(ConfigScope.GLOBAL, null, "work@test"),
-            IdentityLayer(ConfigScope.LOCAL, "Work User", null),
-        )
+        val layers =
+            listOf(
+                IdentityLayer(ConfigScope.GLOBAL, null, "work@test"),
+                IdentityLayer(ConfigScope.LOCAL, "Work User", null),
+            )
 
         val status = buildRepoStatus(binding(), listOf(work), snapshot(layers = layers), installed)
 
@@ -191,31 +198,34 @@ class RepoStatusBuilderTest {
     fun localIdentityWithoutRulesDoesNotWarn() {
         val layers = listOf(IdentityLayer(ConfigScope.LOCAL, "Repo User", "repo@test"))
 
-        val status = buildRepoStatus(
-            binding().copy(branches = emptyList()),
-            listOf(work),
-            snapshot(name = "Repo User", email = "repo@test", layers = layers),
-            installed,
-        )
+        val status =
+            buildRepoStatus(
+                binding().copy(branches = emptyList()),
+                listOf(work),
+                snapshot(name = "Repo User", email = "repo@test", layers = layers),
+                installed,
+            )
 
         assertFalse(status.unmanagedLocalIdentity)
     }
 
-    private val nativeInstalled = HookInspection(
-        postCheckoutInstalled = false,
-        prePushInstalled = true,
-        version = HookScripts.VERSION,
-        includeIfInstalled = true,
-    )
+    private val nativeInstalled =
+        HookInspection(
+            postCheckoutInstalled = false,
+            prePushInstalled = true,
+            version = HookScripts.VERSION,
+            includeIfInstalled = true,
+        )
 
     @Test
     fun nativeModeIsHealthyWithIncludeIfBlock() {
-        val status = buildRepoStatus(
-            binding().copy(identityMode = IdentityMode.INCLUDE_IF),
-            listOf(work),
-            snapshot(),
-            nativeInstalled,
-        )
+        val status =
+            buildRepoStatus(
+                binding().copy(identityMode = IdentityMode.INCLUDE_IF),
+                listOf(work),
+                snapshot(),
+                nativeInstalled,
+            )
         assertEquals(RepoHealth.OK, status.health)
         assertTrue(status.includeIfInstalled)
         assertEquals(IdentityMode.INCLUDE_IF, status.identityMode)
@@ -223,69 +233,75 @@ class RepoStatusBuilderTest {
 
     @Test
     fun nativeModeWithoutIncludeIfBlockIsOutOfSync() {
-        val status = buildRepoStatus(
-            binding().copy(identityMode = IdentityMode.INCLUDE_IF),
-            listOf(work),
-            snapshot(),
-            nativeInstalled.copy(includeIfInstalled = false),
-        )
+        val status =
+            buildRepoStatus(
+                binding().copy(identityMode = IdentityMode.INCLUDE_IF),
+                listOf(work),
+                snapshot(),
+                nativeInstalled.copy(includeIfInstalled = false),
+            )
         assertEquals(RepoHealth.HOOK_MISSING, status.health)
     }
 
     @Test
     fun nativeModeWithGuardOffOnlyRequiresIncludeIf() {
-        val status = buildRepoStatus(
-            binding().copy(identityMode = IdentityMode.INCLUDE_IF, guardMode = GuardMode.OFF),
-            listOf(work),
-            snapshot(),
-            nativeInstalled.copy(prePushInstalled = false, version = null),
-        )
+        val status =
+            buildRepoStatus(
+                binding().copy(identityMode = IdentityMode.INCLUDE_IF, guardMode = GuardMode.OFF),
+                listOf(work),
+                snapshot(),
+                nativeInstalled.copy(prePushInstalled = false, version = null),
+            )
         assertEquals(RepoHealth.OK, status.health)
     }
 
     @Test
     fun nativeModeWithGuardOnRequiresPrePush() {
-        val status = buildRepoStatus(
-            binding().copy(identityMode = IdentityMode.INCLUDE_IF),
-            listOf(work),
-            snapshot(),
-            nativeInstalled.copy(prePushInstalled = false),
-        )
+        val status =
+            buildRepoStatus(
+                binding().copy(identityMode = IdentityMode.INCLUDE_IF),
+                listOf(work),
+                snapshot(),
+                nativeInstalled.copy(prePushInstalled = false),
+            )
         assertEquals(RepoHealth.HOOK_MISSING, status.health)
     }
 
     @Test
     fun fallbackIdentityIsExpectedForUnmatchedBranch() {
-        val status = buildRepoStatus(
-            binding().copy(fallbackIdentityId = personal.id),
-            listOf(work, personal),
-            snapshot(branch = "feature", name = "Personal", email = "personal@test"),
-            installed,
-        )
+        val status =
+            buildRepoStatus(
+                binding().copy(fallbackIdentityId = personal.id),
+                listOf(work, personal),
+                snapshot(branch = "feature", name = "Personal", email = "personal@test"),
+                installed,
+            )
         assertEquals(personal, status.expectedIdentity)
         assertEquals(RepoHealth.OK, status.health)
     }
 
     @Test
     fun fallbackOnlyProjectStillRequiresSync() {
-        val status = buildRepoStatus(
-            binding().copy(branches = emptyList(), fallbackIdentityId = personal.id),
-            listOf(personal),
-            snapshot(branch = "feature", name = "Personal", email = "personal@test"),
-            installed.copy(postCheckoutInstalled = false),
-        )
+        val status =
+            buildRepoStatus(
+                binding().copy(branches = emptyList(), fallbackIdentityId = personal.id),
+                listOf(personal),
+                snapshot(branch = "feature", name = "Personal", email = "personal@test"),
+                installed.copy(postCheckoutInstalled = false),
+            )
         assertEquals(RepoHealth.HOOK_MISSING, status.health)
         assertTrue(status.hasRules)
     }
 
     @Test
     fun brokenFallbackIsReported() {
-        val status = buildRepoStatus(
-            binding().copy(fallbackIdentityId = "missing"),
-            listOf(work),
-            snapshot(branch = "feature", name = "Someone", email = "someone@test"),
-            installed,
-        )
+        val status =
+            buildRepoStatus(
+                binding().copy(fallbackIdentityId = "missing"),
+                listOf(work),
+                snapshot(branch = "feature", name = "Someone", email = "someone@test"),
+                installed,
+            )
         assertEquals(RepoHealth.BROKEN_RULE, status.health)
         assertTrue(status.ruleBroken)
     }
@@ -293,52 +309,57 @@ class RepoStatusBuilderTest {
     @Test
     fun remoteRuleIsExpectedOnlyInNativeMode() {
         val urls = listOf("git@github.com:org/repo.git")
-        val native = binding().copy(
-            branches = emptyList(),
-            identityMode = IdentityMode.INCLUDE_IF,
-            fallbackIdentityId = personal.id,
-            remoteRules = listOf(RemoteUrlRule(id = "rr1", urlPattern = "git@github.com:org/**", identityId = work.id)),
-        )
+        val native =
+            binding().copy(
+                branches = emptyList(),
+                identityMode = IdentityMode.INCLUDE_IF,
+                fallbackIdentityId = personal.id,
+                remoteRules = listOf(RemoteUrlRule(id = "rr1", urlPattern = "git@github.com:org/**", identityId = work.id)),
+            )
 
-        val nativeStatus = buildRepoStatus(
-            native,
-            listOf(work, personal),
-            snapshot(branch = "feature", name = "Work User", email = "work@test", remoteUrls = urls),
-            nativeInstalled,
-        )
+        val nativeStatus =
+            buildRepoStatus(
+                native,
+                listOf(work, personal),
+                snapshot(branch = "feature", name = "Work User", email = "work@test", remoteUrls = urls),
+                nativeInstalled,
+            )
         assertEquals(work, nativeStatus.expectedIdentity)
         assertEquals(RepoHealth.OK, nativeStatus.health)
 
-        val hookStatus = buildRepoStatus(
-            native.copy(identityMode = IdentityMode.HOOK),
-            listOf(work, personal),
-            snapshot(branch = "feature", name = "Personal", email = "personal@test", remoteUrls = urls),
-            installed,
-        )
+        val hookStatus =
+            buildRepoStatus(
+                native.copy(identityMode = IdentityMode.HOOK),
+                listOf(work, personal),
+                snapshot(branch = "feature", name = "Personal", email = "personal@test", remoteUrls = urls),
+                installed,
+            )
         assertEquals(personal, hookStatus.expectedIdentity)
         assertEquals(RepoHealth.OK, hookStatus.health)
     }
 
     @Test
     fun brokenRemoteRuleIsReported() {
-        val binding = binding().copy(
-            branches = emptyList(),
-            identityMode = IdentityMode.INCLUDE_IF,
-            fallbackIdentityId = personal.id,
-            remoteRules = listOf(RemoteUrlRule(id = "rr1", urlPattern = "git@github.com:org/**", identityId = "missing")),
-        )
+        val binding =
+            binding().copy(
+                branches = emptyList(),
+                identityMode = IdentityMode.INCLUDE_IF,
+                fallbackIdentityId = personal.id,
+                remoteRules = listOf(RemoteUrlRule(id = "rr1", urlPattern = "git@github.com:org/**", identityId = "missing")),
+            )
 
-        val status = buildRepoStatus(
-            binding,
-            listOf(personal),
-            snapshot(
-                branch = "feature",
-                name = "Personal",
-                email = "personal@test",
-                remoteUrls = listOf("git@github.com:org/repo.git"),
-            ),
-            nativeInstalled,
-        )
+        val status =
+            buildRepoStatus(
+                binding,
+                listOf(personal),
+                snapshot(
+                    branch = "feature",
+                    name = "Personal",
+                    email = "personal@test",
+                    remoteUrls = listOf("git@github.com:org/repo.git"),
+                ),
+                nativeInstalled,
+            )
         assertEquals(RepoHealth.BROKEN_RULE, status.health)
         assertTrue(status.ruleBroken)
     }

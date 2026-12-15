@@ -12,5 +12,5 @@ import kotlinx.serialization.Serializable
 data class BranchRule(
     val id: String,
     val branchName: String,
-    val identityId: String? = null
+    val identityId: String? = null,
 )

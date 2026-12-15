@@ -22,6 +22,19 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Install xvfb (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+
+      - name: Lint
+        shell: bash
+        run: ./gradlew ktlintCheck --console=plain
+
       - name: Test and compile
         shell: bash
-        run: ./gradlew :shared:jvmTest :desktopApp:compileKotlin --console=plain
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a ./gradlew :shared:jvmTest :desktopApp:compileKotlin --console=plain
+          else
+            ./gradlew :shared:jvmTest :desktopApp:compileKotlin --console=plain
+          fi

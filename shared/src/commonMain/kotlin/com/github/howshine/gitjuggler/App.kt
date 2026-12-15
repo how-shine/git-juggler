@@ -64,54 +64,58 @@ fun App() {
     val saveMutex = remember { Mutex() }
 
     LaunchedEffect(Unit) {
-        val loaded = try {
-            withContext(Dispatchers.IO) { DotGitJugglerDirectoryUtils.loadSettings() }
-        } catch (e: Exception) {
-            AppLog.write("加载配置失败: ${e.message}")
-            loadError = e.message ?: "?"
-            return@LaunchedEffect
-        }
+        val loaded =
+            try {
+                withContext(Dispatchers.IO) { DotGitJugglerDirectoryUtils.loadSettings() }
+            } catch (e: Exception) {
+                AppLog.write("Failed to load settings: ${e.message}")
+                loadError = e.message ?: "?"
+                return@LaunchedEffect
+            }
 
         settings = loaded
         val strings = stringsFor(AppLanguage.resolve(loaded.preferences.language))
 
         // 启动即收敛：把每个已配置规则的项目的钩子和身份同步到设置里的期望状态
         if (loaded.preferences.syncOnLaunch) {
-            startupWarnings = withContext(Dispatchers.IO) {
-                loaded.projectBindings
-                    .filter { it.hasIdentityConfig() }
-                    .mapNotNull { binding ->
-                        val result = GitHookUtils.installHook(binding.repoPath, loaded)
-                        if (result.success) {
-                            null
-                        } else {
-                            val reason = result.error?.let { strings.hookError(it) } ?: strings.common.notSet
-                            val message = "${strings.app.startupSyncFailed}: ${binding.repoPath} — $reason"
-                            AppLog.write(message)
-                            message
+            startupWarnings =
+                withContext(Dispatchers.IO) {
+                    loaded.projectBindings
+                        .filter { it.hasIdentityConfig() }
+                        .mapNotNull { binding ->
+                            val result = GitHookUtils.installHook(binding.repoPath, loaded)
+                            if (result.success) {
+                                null
+                            } else {
+                                val reason = result.error?.let { strings.hookError(it) } ?: strings.common.notSet
+                                val message = "${strings.app.startupSyncFailed}: ${binding.repoPath} — $reason"
+                                AppLog.write(message)
+                                message
+                            }
                         }
-                    }
-            }
+                }
         }
     }
 
     // 保存回调：串行写入磁盘，失败时把原因交给调用方
-    suspend fun saveSettings(newSettings: Settings): Result<Unit> = saveMutex.withLock {
-        runCatching {
-            withContext(Dispatchers.IO) { DotGitJugglerDirectoryUtils.saveSettings(newSettings) }
-            settings = newSettings // 更新 UI 状态
-        }.onFailure {
-            AppLog.write("保存配置失败: ${it.message}")
+    suspend fun saveSettings(newSettings: Settings): Result<Unit> =
+        saveMutex.withLock {
+            runCatching {
+                withContext(Dispatchers.IO) { DotGitJugglerDirectoryUtils.saveSettings(newSettings) }
+                settings = newSettings // 更新 UI 状态
+            }.onFailure {
+                AppLog.write("Failed to save settings: ${it.message}")
+            }
         }
-    }
 
-    suspend fun reloadSettings(): Result<Unit> = runCatching {
-        settings = withContext(Dispatchers.IO) { DotGitJugglerDirectoryUtils.loadSettings() }
-        loadError = null
-    }.onFailure {
-        AppLog.write("重新加载配置失败: ${it.message}")
-        loadError = it.message ?: "?"
-    }
+    suspend fun reloadSettings(): Result<Unit> =
+        runCatching {
+            settings = withContext(Dispatchers.IO) { DotGitJugglerDirectoryUtils.loadSettings() }
+            loadError = null
+        }.onFailure {
+            AppLog.write("Failed to reload settings: ${it.message}")
+            loadError = it.message ?: "?"
+        }
 
     suspend fun resetSettings(strings: Strings) {
         val result = DotGitJugglerDirectoryUtils.backupAndReset()
@@ -126,16 +130,18 @@ fun App() {
 
     // ⭐ 计算当前主题（基于 settings）
     val currentTheme = settings?.preferences?.theme ?: "system"
-    val darkTheme = when (currentTheme) {
-        "dark" -> true
-        "light" -> false
-        else -> isSystemInDarkTheme()
-    }
-    val strings = if (settings != null) {
-        stringsFor(AppLanguage.resolve(settings!!.preferences.language))
-    } else {
-        systemStrings
-    }
+    val darkTheme =
+        when (currentTheme) {
+            "dark" -> true
+            "light" -> false
+            else -> isSystemInDarkTheme()
+        }
+    val strings =
+        if (settings != null) {
+            stringsFor(AppLanguage.resolve(settings!!.preferences.language))
+        } else {
+            systemStrings
+        }
 
     // 渲染 UI
     if (loadError != null) {
@@ -143,20 +149,20 @@ fun App() {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(24.dp)
+                modifier = Modifier.padding(24.dp),
             ) {
                 Text(systemStrings.app.loadFailedTitle, style = MaterialTheme.typography.headlineSmall)
                 Text(systemStrings.loadFailedBody(loadError!!), style = MaterialTheme.typography.bodyMedium)
                 Text(
                     systemStrings.logPath(AppLog.path()),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     systemStrings.app.resetHint,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp)
+                    modifier = Modifier.padding(top = 8.dp),
                 )
                 Row(modifier = Modifier.padding(top = 12.dp)) {
                     Button(onClick = { coroutineScope.launch { reloadSettings() } }) {
@@ -178,17 +184,18 @@ fun App() {
         // 使用 CompositionLocalProvider 包裹 MainScreen
         CompositionLocalProvider(
             LocalStrings provides strings,
-            LocalSettings provides SettingsContext(
-                settings = settings!!,
-                saveSettings = { newSettings -> saveSettings(newSettings) },
-                reloadSettings = { reloadSettings() }
-            )
+            LocalSettings provides
+                SettingsContext(
+                    settings = settings!!,
+                    saveSettings = { newSettings -> saveSettings(newSettings) },
+                    reloadSettings = { reloadSettings() },
+                ),
         ) {
             // ⭐ 用 GitJugglerTheme 包裹 MainScreen，传入计算好的 darkTheme
             GitJugglerTheme(darkTheme = darkTheme) {
                 MainScreen(
                     startupWarnings = startupWarnings,
-                    onStartupWarningsShown = { startupWarnings = emptyList() }
+                    onStartupWarningsShown = { startupWarnings = emptyList() },
                 )
             }
         }

@@ -36,9 +36,10 @@ internal fun RepoHealth.statusColor(): Color {
     }
 }
 
-internal fun RepoHealth.icon(): ImageVector = when (this) {
-    RepoHealth.OK -> Icons.Default.CheckCircle
-    RepoHealth.NO_RULE -> Icons.Default.Info
-    RepoHealth.BROKEN_RULE, RepoHealth.HOOK_MISSING -> Icons.Default.Warning
-    RepoHealth.DRIFT, RepoHealth.INVALID -> Icons.Default.Error
-}
+internal fun RepoHealth.icon(): ImageVector =
+    when (this) {
+        RepoHealth.OK -> Icons.Default.CheckCircle
+        RepoHealth.NO_RULE -> Icons.Default.Info
+        RepoHealth.BROKEN_RULE, RepoHealth.HOOK_MISSING -> Icons.Default.Warning
+        RepoHealth.DRIFT, RepoHealth.INVALID -> Icons.Default.Error
+    }
