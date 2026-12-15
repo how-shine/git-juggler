@@ -25,9 +25,12 @@ import com.github.howshine.gitjuggler.util.HookResult
 import com.github.howshine.gitjuggler.util.IdGeneratorUtils
 import com.github.howshine.gitjuggler.util.LocalSettings
 import com.github.howshine.gitjuggler.util.RepoPathUtils
+import com.github.howshine.gitjuggler.util.watchRepositories
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -94,7 +97,11 @@ fun MainScreen(
         onStartupWarningsShown()
     }
 
-    suspend fun refresh(useSettings: Settings, showSpinner: Boolean = true) {
+    suspend fun refresh(
+        useSettings: Settings,
+        showSpinner: Boolean = true,
+        notifyOnError: Boolean = true,
+    ) {
         if (showSpinner) refreshing = true
         try {
             statuses = withContext(Dispatchers.IO) {
@@ -113,7 +120,9 @@ fun MainScreen(
             lastRefreshMark = TimeSource.Monotonic.markNow()
         } catch (e: Exception) {
             AppLog.write("刷新仓库状态失败: ${e.message}")
-            notify(strings.refreshFailed(e.message ?: strings.common.notSet))
+            if (notifyOnError) {
+                notify(strings.refreshFailed(e.message ?: strings.common.notSet))
+            }
         } finally {
             refreshing = false
         }
@@ -132,6 +141,33 @@ fun MainScreen(
             refresh(settings, showSpinner = false)
         }
         wasFocused = focused
+    }
+
+    // 前台时监听仓库的分支/配置/钩子变化；后台刷新失败只写日志，不弹 Snackbar
+    val autoRefresh = settings.preferences.autoRefresh
+    val repoPaths = settings.projectBindings.map { it.repoPath }
+    val latestSettings by rememberUpdatedState(settings)
+    val latestRefreshing by rememberUpdatedState(refreshing)
+    LaunchedEffect(repoPaths, windowInfo.isWindowFocused, autoRefresh) {
+        if (!autoRefresh || !windowInfo.isWindowFocused || repoPaths.isEmpty()) return@LaunchedEffect
+        watchRepositories(repoPaths).collect {
+            if (!latestRefreshing) {
+                refresh(latestSettings, showSpinner = false, notifyOnError = false)
+            }
+        }
+    }
+
+    // 让“更新于 x 分钟前”实时变化
+    var clockTick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            clockTick++
+        }
+    }
+    val lastRefreshLabel = lastRefreshMark?.let { mark ->
+        val seconds = if (clockTick >= 0) mark.elapsedNow().inWholeSeconds else 0
+        strings.updatedAgo(seconds)
     }
 
     LaunchedEffect(settings.projectBindings) {
@@ -243,7 +279,7 @@ fun MainScreen(
                         status = selectedStatus,
                         identities = settings.identities,
                         refreshing = refreshing,
-                        lastRefresh = lastRefreshMark,
+                        lastRefreshLabel = lastRefreshLabel,
                         onRefresh = { scope.launch { refresh(settings) } },
                         onRepair = {
                             scope.launch {

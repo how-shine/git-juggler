@@ -203,6 +203,8 @@ object ZhStrings : Strings() {
         themeDark = "暗色",
         syncOnLaunch = "启动时自动同步",
         syncOnLaunchHint = "重新安装钩子并应用当前分支身份",
+        autoRefresh = "自动刷新",
+        autoRefreshHint = "窗口在前台时监听分支和配置变化（.git/HEAD、config、hooks）",
         configFile = "配置文件",
         maintenance = "维护",
         syncAll = "立即同步所有项目",

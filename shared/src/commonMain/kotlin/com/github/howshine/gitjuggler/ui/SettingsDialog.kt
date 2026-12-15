@@ -36,6 +36,7 @@ internal fun SettingsDialog(
     var theme by remember(preferences) { mutableStateOf(preferences.theme) }
     var language by remember(preferences) { mutableStateOf(preferences.language) }
     var syncOnLaunch by remember(preferences) { mutableStateOf(preferences.syncOnLaunch) }
+    var autoRefresh by remember(preferences) { mutableStateOf(preferences.autoRefresh) }
     var saving by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
     var busyAction by remember { mutableStateOf<String?>(null) }
@@ -110,6 +111,23 @@ internal fun SettingsDialog(
                         Text(strings.settings.syncOnLaunch)
                         Text(
                             strings.settings.syncOnLaunchHint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(
+                        checked = autoRefresh,
+                        onCheckedChange = { autoRefresh = it },
+                        enabled = !saving
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(strings.settings.autoRefresh)
+                        Text(
+                            strings.settings.autoRefreshHint,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -192,7 +210,8 @@ internal fun SettingsDialog(
                             preferences.copy(
                                 theme = theme,
                                 language = language,
-                                syncOnLaunch = syncOnLaunch
+                                syncOnLaunch = syncOnLaunch,
+                                autoRefresh = autoRefresh
                             )
                         )
                         saving = false

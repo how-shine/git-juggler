@@ -273,6 +273,8 @@ data class SettingsStrings(
     val themeDark: String,
     val syncOnLaunch: String,
     val syncOnLaunchHint: String,
+    val autoRefresh: String,
+    val autoRefreshHint: String,
     val configFile: String,
     val maintenance: String,
     val syncAll: String,

@@ -203,6 +203,8 @@ object EnStrings : Strings() {
         themeDark = "Dark",
         syncOnLaunch = "Sync on launch",
         syncOnLaunchHint = "Reinstall hooks and apply the current branch identity",
+        autoRefresh = "Auto refresh",
+        autoRefreshHint = "Watch branch and config changes while the window is focused (.git/HEAD, config, hooks)",
         configFile = "Configuration file",
         maintenance = "Maintenance",
         syncAll = "Sync all projects now",

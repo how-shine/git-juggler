@@ -33,7 +33,6 @@ import com.github.howshine.gitjuggler.model.RepoStatus
 import com.github.howshine.gitjuggler.util.HookScripts
 import com.github.howshine.gitjuggler.util.RepoError
 import com.github.howshine.gitjuggler.util.gitSupportsIncludeIf
-import kotlin.time.TimeMark
 
 @Composable
 internal fun ProjectDetail(
@@ -41,7 +40,7 @@ internal fun ProjectDetail(
     status: RepoStatus?,
     identities: List<Identity>,
     refreshing: Boolean,
-    lastRefresh: TimeMark? = null,
+    lastRefreshLabel: String? = null,
     onRefresh: () -> Unit,
     onRepair: () -> Unit,
     onDiagnostics: () -> Unit,
@@ -69,7 +68,7 @@ internal fun ProjectDetail(
             binding = binding,
             status = status,
             refreshing = refreshing,
-            lastRefresh = lastRefresh,
+            lastRefreshLabel = lastRefreshLabel,
             onRefresh = onRefresh,
             onOpenFolder = onOpenFolder,
             onEditPath = onEditPath,
@@ -117,7 +116,7 @@ private fun DetailHeader(
     binding: ProjectBinding,
     status: RepoStatus?,
     refreshing: Boolean,
-    lastRefresh: TimeMark?,
+    lastRefreshLabel: String?,
     onRefresh: () -> Unit,
     onOpenFolder: () -> Unit,
     onEditPath: () -> Unit,
@@ -196,9 +195,9 @@ private fun DetailHeader(
                 fontWeight = FontWeight.Medium
             )
         }
-        lastRefresh?.let {
+        lastRefreshLabel?.let {
             Text(
-                strings.updatedAgo(it.elapsedNow().inWholeSeconds),
+                it,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
