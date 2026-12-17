@@ -8,12 +8,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.i18n.LocalStrings
 import com.github.howshine.gitjuggler.model.BranchRule
 import com.github.howshine.gitjuggler.model.ProjectBinding
-import com.github.howshine.gitjuggler.model.RemoteUrlRule
 import com.github.howshine.gitjuggler.util.AppLog
 import com.github.howshine.gitjuggler.util.DesktopUtils
 import com.github.howshine.gitjuggler.util.DotGitJugglerDirectoryUtils
@@ -21,21 +22,13 @@ import com.github.howshine.gitjuggler.util.GitHookUtils
 import com.github.howshine.gitjuggler.util.IdGeneratorUtils
 import com.github.howshine.gitjuggler.util.LocalSettings
 import com.github.howshine.gitjuggler.util.RepoPathUtils
-import com.github.howshine.gitjuggler.util.watchRepositories
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private data class RuleRequest(
     val projectPath: String,
     val rule: BranchRule?,
-)
-
-private data class RemoteRuleRequest(
-    val projectPath: String,
-    val rule: RemoteUrlRule?,
 )
 
 /**
@@ -54,6 +47,7 @@ fun MainScreen(
     val saveSettings = settingsContext.saveSettings
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val clipboard = LocalClipboardManager.current
 
     // 控制器只创建一次，通过 lambda 读取最新的 settings / strings / saveSettings
     val latestSettings by rememberUpdatedState(settings)
@@ -75,14 +69,11 @@ fun MainScreen(
     }
     var showAddProject by remember { mutableStateOf(false) }
     var ruleRequest by remember { mutableStateOf<RuleRequest?>(null) }
-    var remoteRuleRequest by remember { mutableStateOf<RemoteRuleRequest?>(null) }
     var showIdentities by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
-    var showDiagnostics by remember { mutableStateOf(false) }
     var showPreviewPush by remember { mutableStateOf(false) }
     var pendingRemove by remember { mutableStateOf<ProjectBinding?>(null) }
     var pendingDeleteRule by remember { mutableStateOf<Pair<ProjectBinding, BranchRule>?>(null) }
-    var pendingDeleteRemoteRule by remember { mutableStateOf<Pair<ProjectBinding, RemoteUrlRule>?>(null) }
     var pendingUninstall by remember { mutableStateOf(false) }
     var editPathBinding by remember { mutableStateOf<ProjectBinding?>(null) }
 
@@ -108,32 +99,6 @@ fun MainScreen(
         }
         wasFocused = focused
     }
-
-    // 前台时监听仓库的分支/配置/钩子变化；后台刷新失败只写日志，不弹 Snackbar
-    val autoRefresh = settings.preferences.autoRefresh
-    val repoPaths = settings.projectBindings.map { it.repoPath }
-    LaunchedEffect(repoPaths, windowInfo.isWindowFocused, autoRefresh) {
-        if (!autoRefresh || !windowInfo.isWindowFocused || repoPaths.isEmpty()) return@LaunchedEffect
-        watchRepositories(repoPaths).collect {
-            if (!controller.refreshing) {
-                controller.refresh(latestSettings, showSpinner = false, notifyOnError = false)
-            }
-        }
-    }
-
-    // 让“更新于 x 分钟前”实时变化
-    var clockTick by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30_000)
-            clockTick++
-        }
-    }
-    val lastRefreshLabel =
-        controller.lastRefreshMark?.let { mark ->
-            val seconds = if (clockTick >= 0) mark.elapsedNow().inWholeSeconds else 0
-            strings.updatedAgo(seconds)
-        }
 
     LaunchedEffect(settings.projectBindings) {
         val current = selectedPath
@@ -180,7 +145,6 @@ fun MainScreen(
                         status = selectedStatus,
                         identities = settings.identities,
                         refreshing = controller.refreshing,
-                        lastRefreshLabel = lastRefreshLabel,
                         onRefresh = { scope.launch { controller.refresh(settings) } },
                         onRepair = {
                             scope.launch {
@@ -193,7 +157,14 @@ fun MainScreen(
                                 controller.refresh(settings)
                             }
                         },
-                        onDiagnostics = { showDiagnostics = true },
+                        onDiagnostics = {
+                            selectedStatus?.let { status ->
+                                clipboard.setText(
+                                    AnnotatedString(buildDiagnosticsText(selectedBinding, status, strings)),
+                                )
+                                controller.notify(strings.common.copied, NoticeLevel.SUCCESS)
+                            }
+                        },
                         onPreviewPush = { showPreviewPush = true },
                         onAddRule = { ruleRequest = RuleRequest(selectedBinding.repoPath, null) },
                         onEditRule = { rule -> ruleRequest = RuleRequest(selectedBinding.repoPath, rule) },
@@ -206,26 +177,11 @@ fun MainScreen(
                                 successMessage = strings.detail.fallbackSaved,
                             ) { it.copy(fallbackIdentityId = identityId) }
                         },
-                        onAddRemoteRule = {
-                            remoteRuleRequest = RemoteRuleRequest(selectedBinding.repoPath, null)
-                        },
-                        onEditRemoteRule = { rule ->
-                            remoteRuleRequest = RemoteRuleRequest(selectedBinding.repoPath, rule)
-                        },
-                        onDeleteRemoteRule = { rule ->
-                            pendingDeleteRemoteRule = selectedBinding to rule
-                        },
                         onGuardModeChange = { mode ->
                             controller.updateProject(
                                 selectedBinding,
                                 successMessage = strings.guardModeChanged(mode),
                             ) { it.copy(guardMode = mode) }
-                        },
-                        onIdentityModeChange = { mode ->
-                            controller.updateProject(
-                                selectedBinding,
-                                successMessage = strings.identityModeSwitched(mode),
-                            ) { it.copy(identityMode = mode) }
                         },
                         onOpenFolder = { DesktopUtils.openDirectory(selectedBinding.repoPath) },
                         onEditPath = { editPathBinding = selectedBinding },
@@ -306,53 +262,6 @@ fun MainScreen(
         )
     }
 
-    remoteRuleRequest?.let { request ->
-        val targetBinding = settings.projectBindings.find { it.repoPath == request.projectPath }
-        val existingRule = request.rule
-        RemoteRuleDialog(
-            existingRule = existingRule,
-            usedPatterns = targetBinding?.remoteRules?.map { it.urlPattern } ?: emptyList(),
-            identities = settings.identities,
-            remoteUrls = selectedStatus?.remoteUrls ?: emptyList(),
-            onDismiss = { remoteRuleRequest = null },
-            onSave = { urlPattern, identityId ->
-                if (targetBinding != null) {
-                    val updatedRules =
-                        if (existingRule == null) {
-                            targetBinding.remoteRules +
-                                RemoteUrlRule(
-                                    id = IdGeneratorUtils.generateId(),
-                                    urlPattern = urlPattern,
-                                    identityId = identityId,
-                                )
-                        } else {
-                            targetBinding.remoteRules.map {
-                                if (it.id == existingRule.id) {
-                                    it.copy(urlPattern = urlPattern, identityId = identityId)
-                                } else {
-                                    it
-                                }
-                            }
-                        }
-                    controller.updateProject(
-                        targetBinding,
-                        successMessage = strings.detail.remoteRuleSaved,
-                    ) { it.copy(remoteRules = updatedRules) }
-                }
-                remoteRuleRequest = null
-            },
-            onDelete =
-                if (existingRule != null && targetBinding != null) {
-                    {
-                        pendingDeleteRemoteRule = targetBinding to existingRule
-                        remoteRuleRequest = null
-                    }
-                } else {
-                    null
-                },
-        )
-    }
-
     if (showIdentities) {
         IdentitiesDialog(
             identities = settings.identities,
@@ -377,50 +286,6 @@ fun MainScreen(
             preferences = settings.preferences,
             settingsPath = DotGitJugglerDirectoryUtils.getSettingsPath(),
             onSyncAll = { controller.syncAll() },
-            onExport = {
-                val path =
-                    withContext(Dispatchers.IO) {
-                        DesktopUtils.pickSaveFile(strings.settings.exportTitle, "git-juggler-settings.json")
-                    }
-                if (path == null) {
-                    null
-                } else {
-                    val result = DotGitJugglerDirectoryUtils.exportSettings(settings, path)
-                    if (result.isSuccess) {
-                        Notice(strings.exportSuccess(path), NoticeLevel.SUCCESS)
-                    } else {
-                        Notice(
-                            strings.exportFailed(result.exceptionOrNull()?.message ?: strings.common.notSet),
-                            NoticeLevel.ERROR,
-                        )
-                    }
-                }
-            },
-            onPickImport = {
-                val path =
-                    withContext(Dispatchers.IO) {
-                        DesktopUtils.pickFile(strings.settings.importTitle)
-                    }
-                if (path == null) {
-                    ImportOutcome.Cancelled
-                } else {
-                    val result = DotGitJugglerDirectoryUtils.importSettings(path)
-                    val error = result.error
-                    val imported = result.settings
-                    when {
-                        error != null ->
-                            ImportOutcome.Error(
-                                Notice(strings.importError(error), NoticeLevel.ERROR),
-                            )
-                        imported == null ->
-                            ImportOutcome.Error(
-                                Notice(strings.errors.importInvalidContent, NoticeLevel.ERROR),
-                            )
-                        else -> ImportOutcome.Ready(imported)
-                    }
-                }
-            },
-            onApplyImport = { imported -> controller.applyImport(imported) },
             onOpenConfigDir = {
                 val dir = DotGitJugglerDirectoryUtils.getConfigDirPath()
                 if (DesktopUtils.openDirectory(dir)) {
@@ -450,21 +315,12 @@ fun MainScreen(
         )
     }
 
-    if (showDiagnostics && selectedBinding != null) {
-        DiagnosticsDialog(
-            binding = selectedBinding,
-            status = selectedStatus,
-            onDismiss = { showDiagnostics = false },
-        )
-    }
-
     if (showPreviewPush && selectedBinding != null) {
         PushPreviewDialog(
             repoPath = selectedBinding.repoPath,
             binding = selectedBinding,
             identities = settings.identities,
             currentBranch = selectedStatus?.currentBranch,
-            remoteUrls = selectedStatus?.remoteUrls ?: emptyList(),
             onDismiss = { showPreviewPush = false },
         )
     }
@@ -541,48 +397,6 @@ fun MainScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteRule = null }) { Text(strings.common.cancel) }
-            },
-        )
-    }
-
-    pendingDeleteRemoteRule?.let { (binding, rule) ->
-        AlertDialog(
-            onDismissRequest = { pendingDeleteRemoteRule = null },
-            title = { Text(strings.detail.remoteRuleDeleteTitle) },
-            text = { Text(strings.remoteRuleDeleteConfirm(rule.urlPattern)) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val updated =
-                            settings.copy(
-                                projectBindings =
-                                    settings.projectBindings.map {
-                                        if (it.repoPath == binding.repoPath) {
-                                            it.copy(remoteRules = it.remoteRules.filterNot { r -> r.id == rule.id })
-                                        } else {
-                                            it
-                                        }
-                                    },
-                            )
-                        pendingDeleteRemoteRule = null
-                        controller.persist(
-                            updated,
-                            binding.repoPath,
-                            successMessage = strings.detail.remoteRuleDeleted,
-                        )
-                    },
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                        ),
-                ) {
-                    Text(strings.common.delete)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteRemoteRule = null }) {
-                    Text(strings.common.cancel)
-                }
             },
         )
     }

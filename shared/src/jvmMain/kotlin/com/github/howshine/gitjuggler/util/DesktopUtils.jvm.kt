@@ -13,39 +13,10 @@ actual object DesktopUtils {
                 fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
                 isAcceptAllFileFilterUsed = false
             }
-        return choose(chooser) { it.showOpenDialog(null) }
-    }
-
-    actual fun pickFile(title: String): String? {
-        val chooser =
-            JFileChooser().apply {
-                dialogTitle = title
-                fileSelectionMode = JFileChooser.FILES_ONLY
-            }
-        return choose(chooser) { it.showOpenDialog(null) }
-    }
-
-    actual fun pickSaveFile(
-        title: String,
-        defaultName: String,
-    ): String? {
-        val chooser =
-            JFileChooser().apply {
-                dialogTitle = title
-                fileSelectionMode = JFileChooser.FILES_ONLY
-                selectedFile = File(defaultName)
-            }
-        return choose(chooser) { it.showSaveDialog(null) }
-    }
-
-    private fun choose(
-        chooser: JFileChooser,
-        show: (JFileChooser) -> Int,
-    ): String? {
         var selected: String? = null
         val task =
             Runnable {
-                if (show(chooser) == JFileChooser.APPROVE_OPTION) {
+                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
                     selected = chooser.selectedFile?.absolutePath
                 }
             }

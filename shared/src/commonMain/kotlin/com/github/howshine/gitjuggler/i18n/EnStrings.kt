@@ -2,10 +2,8 @@ package com.github.howshine.gitjuggler.i18n
 
 import com.github.howshine.gitjuggler.model.ConfigScope
 import com.github.howshine.gitjuggler.model.GuardMode
-import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.util.HookError
-import com.github.howshine.gitjuggler.util.ImportError
 import com.github.howshine.gitjuggler.util.RepoError
 
 object EnStrings : Strings() {
@@ -30,14 +28,12 @@ object EnStrings : Strings() {
             current = "Current",
             effective = "Effective",
             openFolder = "Open folder",
-            diagnostics = "Diagnostics",
+            copyDiagnostics = "Copy diagnostics",
             repair = "Repair",
             addProject = "Add project",
             settings = "Settings",
             identities = "Identities",
             search = "Search",
-            sortAdded = "Sort: Added",
-            sortName = "Sort: Name",
             copy = "Copy",
             copied = "Copied",
             managedSuffix = " · managed",
@@ -115,34 +111,11 @@ object EnStrings : Strings() {
             guardBlock = "Block",
             guardWarn = "Warn only",
             guardOffLabel = "Off",
-            identityMode = "Identity switching",
-            modeHook = "Git hooks",
-            modeNative = "Native includeIf",
-            modeHookHint = "post-checkout writes the identity when switching branches",
-            modeNativeHint = "Git reads includeIf config for the current branch; post-checkout is no longer installed, the push guard still uses pre-push",
-            modeUnsupported = "This Git version does not support includeIf onbranch (requires 2.36+)",
-            notApplicable = "N/A",
             ruleSaved = "Rule saved",
             ruleDeleted = "Rule deleted",
             fallbackIdentity = "Fallback identity",
             fallbackHint = "Branches not listed below use this identity; leave unset to fall back to the repository/global identity.",
             fallbackSaved = "Fallback identity updated",
-            remoteRules = "Remote URL rules",
-            remoteRulesNativeOnly = "Remote URL rules only apply in native includeIf mode; switch \"Identity switching\" above first.",
-            remoteRulesHint = "Matched against remote URLs; if several rules match, later ones win; branch rules take precedence.",
-            noRemoteRulesHint = "No remote URL rules yet.",
-            remoteRuleSaved = "Remote URL rule saved",
-            remoteRuleDeleted = "Remote URL rule deleted",
-            remoteRuleTitleAdd = "Add remote URL rule",
-            remoteRuleTitleEdit = "Edit remote URL rule",
-            remoteRulePattern = "URL pattern",
-            remoteRulePatternPlaceholder = "git@github.com:my-company/**",
-            remoteRulePatternHint = "Supports Git glob: *, ?, **/, /**; SSH and HTTPS are different URLs.",
-            remoteRuleDuplicate = "A rule with this pattern already exists",
-            remoteRulePatternRequired = "Pattern is required",
-            remoteRuleUseUrl = "Use current remote URL",
-            remoteRuleNoUrls = "This repository has no remote URLs",
-            remoteRuleDeleteTitle = "Delete remote URL rule",
             projectAdded = "Project added",
             projectPathUpdated = "Project path updated",
             projectRemoved = "Project removed",
@@ -154,7 +127,7 @@ object EnStrings : Strings() {
             ok = "All good",
             noRule = "No rule for the current branch; using the global identity",
             brokenRule = "The branch rule or fallback identity references a deleted or disabled identity",
-            hookMissing = "Out of sync: hooks or includeIf config missing or outdated",
+            hookMissing = "Out of sync: hooks missing or outdated",
             drift = "Actual identity does not match the rule",
             invalid = "Path does not exist or is not a Git repository",
             scopeSystem = "system",
@@ -225,22 +198,12 @@ object EnStrings : Strings() {
             themeSystem = "System",
             themeLight = "Light",
             themeDark = "Dark",
-            syncOnLaunch = "Sync on launch",
-            syncOnLaunchHint = "Reinstall hooks and apply the current branch identity",
-            autoRefresh = "Auto refresh",
-            autoRefreshHint = "Watch branch and config changes while the window is focused (.git/HEAD, config, hooks)",
             configFile = "Configuration file",
             maintenance = "Maintenance",
             syncAll = "Sync all projects now",
             syncing = "Syncing…",
-            exportConfig = "Export configuration…",
-            importConfig = "Import configuration…",
             openConfigDir = "Open config folder",
             openLog = "Open log",
-            exportTitle = "Export configuration",
-            importTitle = "Choose configuration to import",
-            importConfirmTitle = "Confirm import",
-            importConfirmButton = "Import and replace",
             language = "Language",
             languageSystem = "System",
             languageZh = "简体中文",
@@ -249,9 +212,7 @@ object EnStrings : Strings() {
 
     override val diagnostics =
         DiagnosticsStrings(
-            title = "Diagnostics",
             project = "Project",
-            statusLoading = "Loading",
             validPath = "Path valid",
             currentBranch = "Current branch",
             detachedHead = "Detached HEAD",
@@ -281,8 +242,6 @@ object EnStrings : Strings() {
             log = "Log",
             hooksDir = "Hooks directory",
             gitVersion = "Git version",
-            identityMode = "Identity mode",
-            includeIf = "includeIf config",
             remoteUrls = "Remote URLs",
         )
 
@@ -313,22 +272,13 @@ object EnStrings : Strings() {
             hookNotBound = "Project is not bound to Git Juggler",
             hookNoRules = "Project has no branch rules or fallback identity",
             hookCannotCreateDir = "Cannot create hooks directory",
-            hookIncludeIfUnsupported = "This Git version does not support includeIf onbranch (requires 2.36+)",
             hookUnexpected = "Hook install/uninstall failed",
             repoInvalid = "Path does not exist or is not a Git repository",
             repoReadFailed = "Failed to read repository information",
             repoDetachedHead = "Detached HEAD; cannot determine the current branch",
             uninstallSuccess = "Git Juggler hooks removed",
             repairFailed = "Repair failed",
-            importUnreadable = "Cannot read the selected file",
-            importInvalidJson = "Not a valid JSON configuration",
-            importUnsupportedVersion = "This configuration comes from a newer version and cannot be imported",
-            importDuplicateProject = "The configuration contains duplicate project paths",
-            importDuplicateIdentity = "The configuration contains duplicate identity IDs",
-            importInvalidContent = "The configuration is incomplete or malformed",
         )
-
-    override fun identityModeSwitched(mode: IdentityMode) = "Switched to ${identityModeLabel(mode)}"
 
     override fun guardModeChanged(mode: GuardMode) = "Push guard: ${guardModeLabel(mode)}"
 
@@ -340,20 +290,6 @@ object EnStrings : Strings() {
         logPath: String,
         message: String?,
     ) = "Git Juggler encountered an error. See the log:\n$logPath\n\n${message ?: ""}"
-
-    override fun updatedAgo(seconds: Long): String =
-        when {
-            seconds < 5 -> "just now"
-            seconds < 60 -> "$seconds ${if (seconds == 1L) "second" else "seconds"} ago"
-            seconds < 3600 -> {
-                val minutes = seconds / 60
-                "$minutes ${if (minutes == 1L) "minute" else "minutes"} ago"
-            }
-            else -> {
-                val hours = seconds / 3600
-                "$hours ${if (hours == 1L) "hour" else "hours"} ago"
-            }
-        }
 
     override fun rulesUsage(count: Int) =
         when (count) {
@@ -386,8 +322,6 @@ object EnStrings : Strings() {
 
     override fun ruleDeleteConfirm(branch: String) = "Delete the rule for \"$branch\"? The branch will fall back to the repository or global identity."
 
-    override fun remoteRuleDeleteConfirm(pattern: String) = "Delete remote URL rule \"$pattern\"?"
-
     override fun identityDeleteConfirm(
         name: String,
         usage: Int,
@@ -412,7 +346,6 @@ object EnStrings : Strings() {
             is HookError.HooksPathOutside ->
                 "core.hooksPath points outside the repository (${error.path}). Multiple repositories sharing " +
                     "the same hooks directory would overwrite each other; move it inside the repository or unset core.hooksPath."
-            HookError.IncludeIfUnsupported -> errors.hookIncludeIfUnsupported
             is HookError.Unexpected -> "${errors.hookUnexpected}: ${error.detail}"
         }
 
@@ -422,37 +355,6 @@ object EnStrings : Strings() {
             RepoError.ReadFailed -> errors.repoReadFailed
             RepoError.DetachedHead -> errors.repoDetachedHead
         }
-
-    override fun importError(error: ImportError): String =
-        when (error) {
-            ImportError.Unreadable -> errors.importUnreadable
-            ImportError.InvalidJson -> errors.importInvalidJson
-            is ImportError.UnsupportedVersion -> "${errors.importUnsupportedVersion} (${error.version})"
-            is ImportError.DuplicateProject -> "${errors.importDuplicateProject}: ${error.path}"
-            is ImportError.DuplicateIdentity -> "${errors.importDuplicateIdentity}: ${error.id}"
-            ImportError.InvalidContent -> errors.importInvalidContent
-        }
-
-    override fun exportSuccess(path: String) = "Exported to: $path"
-
-    override fun exportFailed(detail: String) = "Export failed: $detail"
-
-    override fun importConfirmBody(
-        identities: Int,
-        projects: Int,
-        rules: Int,
-    ) = "This will import $identities ${if (identities == 1) "identity" else "identities"}, " +
-        "$projects ${if (projects == 1) "project" else "projects"} and " +
-        "$rules ${if (rules == 1) "rule" else "rules"}.\n" +
-        "The current configuration will be backed up as settings.json.bak-<timestamp> and then replaced."
-
-    override fun importSuccess(
-        identities: Int,
-        projects: Int,
-    ) = "Imported $identities ${if (identities == 1) "identity" else "identities"} and " +
-        "$projects ${if (projects == 1) "project" else "projects"}"
-
-    override fun importFailed(detail: String) = "Import failed: $detail"
 
     override fun openFailed(path: String) = "Cannot open: $path"
 

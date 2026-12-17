@@ -9,7 +9,6 @@ import com.github.howshine.gitjuggler.model.RepoStatus
 import com.github.howshine.gitjuggler.model.Settings
 import com.github.howshine.gitjuggler.model.hasIdentityConfig
 import com.github.howshine.gitjuggler.util.AppLog
-import com.github.howshine.gitjuggler.util.DotGitJugglerDirectoryUtils
 import com.github.howshine.gitjuggler.util.GitHookUtils
 import com.github.howshine.gitjuggler.util.GitRepositoryUtils
 import com.github.howshine.gitjuggler.util.RepoPathUtils
@@ -22,14 +21,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 
 /**
  * MainScreen 的状态与仓库操作编排。
  *
  * 不依赖 Compose 组合环境：UI 只负责布局和把事件转发过来，
- * 保存配置、同步钩子、刷新状态、导入替换等逻辑可以单独做单元测试。
+ * 保存配置、同步钩子、刷新状态等逻辑可以单独做单元测试。
  */
 class MainController(
     private val scope: CoroutineScope,
@@ -43,8 +40,6 @@ class MainController(
         private set
     var refreshing by mutableStateOf(false)
         private set
-    var lastRefreshMark by mutableStateOf<TimeMark?>(null)
-        private set
 
     fun notify(notice: Notice) = onNotice(notice)
 
@@ -55,11 +50,10 @@ class MainController(
         notify(Notice(message, level))
     }
 
-    /** 读取所有项目状态；showSpinner=false 用于后台/监听刷新，notifyOnError=false 时失败只写日志。 */
+    /** 读取所有项目状态；showSpinner=false 用于静默刷新（例如窗口重新获得焦点）。 */
     suspend fun refresh(
         useSettings: Settings,
         showSpinner: Boolean = true,
-        notifyOnError: Boolean = true,
     ) {
         if (showSpinner) refreshing = true
         try {
@@ -79,12 +73,9 @@ class MainController(
                         }.awaitAll()
                         .toMap()
                 }
-            lastRefreshMark = TimeSource.Monotonic.markNow()
         } catch (e: Exception) {
             AppLog.write("Refresh repository status failed: ${e.message}")
-            if (notifyOnError) {
-                notify(strings().refreshFailed(e.message ?: strings().common.notSet))
-            }
+            notify(strings().refreshFailed(e.message ?: strings().common.notSet))
         } finally {
             refreshing = false
         }
@@ -183,48 +174,6 @@ class MainController(
             )
         } else {
             Notice(errors.first(), NoticeLevel.ERROR)
-        }
-    }
-
-    /** 备份当前配置、替换为导入配置、卸载旧项目钩子并同步新项目。 */
-    suspend fun applyImport(imported: Settings): Notice {
-        val s = strings()
-        val oldSettings = settings()
-        val backup = DotGitJugglerDirectoryUtils.backupCurrent()
-        if (backup.isFailure) {
-            return Notice(
-                s.importFailed(backup.exceptionOrNull()?.message ?: s.common.notSet),
-                NoticeLevel.ERROR,
-            )
-        }
-
-        val saved = saveSettings(imported)
-        if (saved.isFailure) {
-            return Notice(
-                s.saveFailed(saved.exceptionOrNull()?.message ?: s.common.notSet),
-                NoticeLevel.ERROR,
-            )
-        }
-
-        val oldPaths = oldSettings.projectBindings.map { it.repoPath }
-        val newPaths = imported.projectBindings.map { it.repoPath }
-        val removed = oldPaths.filter { old -> newPaths.none { RepoPathUtils.matches(old, it) } }
-        withContext(ioDispatcher) {
-            removed.forEach { old ->
-                val result = GitHookUtils.uninstallHook(old)
-                if (!result.success) {
-                    AppLog.write("Failed to uninstall hooks of old project during import: ${result.error} [$old]")
-                }
-            }
-        }
-
-        val errors = syncHooks(imported, null)
-        refresh(imported)
-        val success = s.importSuccess(imported.identities.size, imported.projectBindings.size)
-        return if (errors.isEmpty()) {
-            Notice(success, NoticeLevel.SUCCESS)
-        } else {
-            Notice("$success — ${errors.first()}", NoticeLevel.WARNING)
         }
     }
 }

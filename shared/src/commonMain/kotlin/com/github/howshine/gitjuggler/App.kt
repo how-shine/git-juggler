@@ -77,24 +77,22 @@ fun App() {
         val strings = stringsFor(AppLanguage.resolve(loaded.preferences.language))
 
         // 启动即收敛：把每个已配置规则的项目的钩子和身份同步到设置里的期望状态
-        if (loaded.preferences.syncOnLaunch) {
-            startupWarnings =
-                withContext(Dispatchers.IO) {
-                    loaded.projectBindings
-                        .filter { it.hasIdentityConfig() }
-                        .mapNotNull { binding ->
-                            val result = GitHookUtils.installHook(binding.repoPath, loaded)
-                            if (result.success) {
-                                null
-                            } else {
-                                val reason = result.error?.let { strings.hookError(it) } ?: strings.common.notSet
-                                val message = "${strings.app.startupSyncFailed}: ${binding.repoPath} — $reason"
-                                AppLog.write(message)
-                                message
-                            }
+        startupWarnings =
+            withContext(Dispatchers.IO) {
+                loaded.projectBindings
+                    .filter { it.hasIdentityConfig() }
+                    .mapNotNull { binding ->
+                        val result = GitHookUtils.installHook(binding.repoPath, loaded)
+                        if (result.success) {
+                            null
+                        } else {
+                            val reason = result.error?.let { strings.hookError(it) } ?: strings.common.notSet
+                            val message = "${strings.app.startupSyncFailed}: ${binding.repoPath} — $reason"
+                            AppLog.write(message)
+                            message
                         }
-                }
-        }
+                    }
+            }
     }
 
     // 保存回调：串行写入磁盘，失败时把原因交给调用方

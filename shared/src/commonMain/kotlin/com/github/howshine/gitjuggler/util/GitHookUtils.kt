@@ -8,8 +8,6 @@ data class HookInspection(
     val prePushInstalled: Boolean,
     /** 钩子脚本版本；没装或读不到时为 null。 */
     val version: Int?,
-    /** local 配置里是否存在 Git Juggler 托管的 includeIf 块。 */
-    val includeIfInstalled: Boolean = false,
 )
 
 /**

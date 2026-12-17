@@ -2,10 +2,8 @@ package com.github.howshine.gitjuggler.i18n
 
 import com.github.howshine.gitjuggler.model.ConfigScope
 import com.github.howshine.gitjuggler.model.GuardMode
-import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.util.HookError
-import com.github.howshine.gitjuggler.util.ImportError
 import com.github.howshine.gitjuggler.util.RepoError
 
 object ZhStrings : Strings() {
@@ -30,14 +28,12 @@ object ZhStrings : Strings() {
             current = "当前",
             effective = "生效",
             openFolder = "打开目录",
-            diagnostics = "诊断",
+            copyDiagnostics = "复制诊断",
             repair = "修复",
             addProject = "添加项目",
             settings = "设置",
             identities = "身份",
             search = "搜索",
-            sortAdded = "排序：添加",
-            sortName = "排序：名称",
             copy = "复制",
             copied = "已复制",
             managedSuffix = " · 托管",
@@ -115,34 +111,11 @@ object ZhStrings : Strings() {
             guardBlock = "阻止",
             guardWarn = "仅警告",
             guardOffLabel = "关闭",
-            identityMode = "身份切换方式",
-            modeHook = "Git 钩子",
-            modeNative = "原生 includeIf",
-            modeHookHint = "切换分支时由 post-checkout 写入身份",
-            modeNativeHint = "Git 按当前分支读取 includeIf 配置；不再安装 post-checkout，推送守卫仍使用 pre-push",
-            modeUnsupported = "当前 Git 版本不支持 includeIf onbranch（需要 2.36+）",
-            notApplicable = "不适用",
             ruleSaved = "规则已保存",
             ruleDeleted = "规则已删除",
             fallbackIdentity = "兜底身份",
             fallbackHint = "未在下方列出的分支使用这个身份；不设置则回退仓库原有 / 全局身份。",
             fallbackSaved = "兜底身份已更新",
-            remoteRules = "远端 URL 规则",
-            remoteRulesNativeOnly = "远端 URL 规则仅在原生 includeIf 模式下生效；请先在上方切换「身份切换方式」。",
-            remoteRulesHint = "按 remote URL 匹配；多条规则同时匹配时靠后的覆盖靠前；分支规则优先。",
-            noRemoteRulesHint = "还没有远端规则。",
-            remoteRuleSaved = "远端规则已保存",
-            remoteRuleDeleted = "远端规则已删除",
-            remoteRuleTitleAdd = "添加远端 URL 规则",
-            remoteRuleTitleEdit = "编辑远端 URL 规则",
-            remoteRulePattern = "URL 匹配模式",
-            remoteRulePatternPlaceholder = "git@github.com:my-company/**",
-            remoteRulePatternHint = "支持 Git glob：*、?、**/、/**；SSH 和 HTTPS 是不同 URL。",
-            remoteRuleDuplicate = "该模式已有规则",
-            remoteRulePatternRequired = "请输入匹配模式",
-            remoteRuleUseUrl = "使用当前仓库远端 URL",
-            remoteRuleNoUrls = "当前仓库没有远端 URL",
-            remoteRuleDeleteTitle = "删除远端规则",
             projectAdded = "项目已添加",
             projectPathUpdated = "项目路径已更新",
             projectRemoved = "项目已移除",
@@ -154,7 +127,7 @@ object ZhStrings : Strings() {
             ok = "一切正常",
             noRule = "当前分支没有规则，会使用全局身份",
             brokenRule = "当前分支的规则或兜底身份引用了已删除或已禁用的身份",
-            hookMissing = "同步未完成：钩子或 includeIf 配置缺失或过旧",
+            hookMissing = "同步未完成：钩子缺失或过旧",
             drift = "实际身份和规则不一致",
             invalid = "路径不存在或不是 Git 仓库",
             scopeSystem = "system",
@@ -225,22 +198,12 @@ object ZhStrings : Strings() {
             themeSystem = "跟随系统",
             themeLight = "亮色",
             themeDark = "暗色",
-            syncOnLaunch = "启动时自动同步",
-            syncOnLaunchHint = "重新安装钩子并应用当前分支身份",
-            autoRefresh = "自动刷新",
-            autoRefreshHint = "窗口在前台时监听分支和配置变化（.git/HEAD、config、hooks）",
             configFile = "配置文件",
             maintenance = "维护",
             syncAll = "立即同步所有项目",
             syncing = "同步中…",
-            exportConfig = "导出配置…",
-            importConfig = "导入配置…",
             openConfigDir = "打开配置目录",
             openLog = "打开日志",
-            exportTitle = "导出配置",
-            importTitle = "选择要导入的配置",
-            importConfirmTitle = "确认导入配置",
-            importConfirmButton = "导入并替换",
             language = "语言",
             languageSystem = "跟随系统",
             languageZh = "简体中文",
@@ -249,9 +212,7 @@ object ZhStrings : Strings() {
 
     override val diagnostics =
         DiagnosticsStrings(
-            title = "诊断",
             project = "项目",
-            statusLoading = "读取中",
             validPath = "路径有效",
             currentBranch = "当前分支",
             detachedHead = "分离 HEAD",
@@ -281,8 +242,6 @@ object ZhStrings : Strings() {
             log = "日志",
             hooksDir = "钩子目录",
             gitVersion = "Git 版本",
-            identityMode = "身份模式",
-            includeIf = "includeIf 配置",
             remoteUrls = "远端 URL",
         )
 
@@ -313,22 +272,13 @@ object ZhStrings : Strings() {
             hookNotBound = "项目未绑定到 Git Juggler",
             hookNoRules = "项目还没有分支规则或兜底身份",
             hookCannotCreateDir = "无法创建 hooks 目录",
-            hookIncludeIfUnsupported = "当前 Git 版本不支持 includeIf onbranch（需要 2.36+）",
             hookUnexpected = "安装/卸载钩子失败",
             repoInvalid = "路径不存在或不是 Git 仓库",
             repoReadFailed = "读取仓库信息失败",
             repoDetachedHead = "处于分离 HEAD，无法确定当前分支",
             uninstallSuccess = "已卸载 Git Juggler 钩子",
             repairFailed = "修复失败",
-            importUnreadable = "无法读取所选文件",
-            importInvalidJson = "不是有效的 JSON 配置",
-            importUnsupportedVersion = "配置来自更新版本，当前版本无法导入",
-            importDuplicateProject = "配置中包含重复的项目路径",
-            importDuplicateIdentity = "配置中包含重复的身份 ID",
-            importInvalidContent = "配置内容不完整或格式不正确",
         )
-
-    override fun identityModeSwitched(mode: IdentityMode) = "已切换到「${identityModeLabel(mode)}」模式"
 
     override fun guardModeChanged(mode: GuardMode) = "推送守卫已改为「${guardModeLabel(mode)}」"
 
@@ -340,14 +290,6 @@ object ZhStrings : Strings() {
         logPath: String,
         message: String?,
     ) = "Git Juggler 发生错误，详情见日志：\n$logPath\n\n${message ?: ""}"
-
-    override fun updatedAgo(seconds: Long): String =
-        when {
-            seconds < 5 -> "刚刚"
-            seconds < 60 -> "$seconds 秒前"
-            seconds < 3600 -> "${seconds / 60} 分钟前"
-            else -> "${seconds / 3600} 小时前"
-        }
 
     override fun rulesUsage(count: Int) = if (count == 0) identityDialog.unused else "被 $count 条规则使用"
 
@@ -369,8 +311,6 @@ object ZhStrings : Strings() {
     override fun projectRemoveConfirm(path: String) = "从 Git Juggler 移除「$path」并卸载钩子吗？\n仓库本身不会被删除。"
 
     override fun ruleDeleteConfirm(branch: String) = "删除「$branch」的规则吗？该分支会回退到仓库原有或全局身份。"
-
-    override fun remoteRuleDeleteConfirm(pattern: String) = "删除远端规则「$pattern」吗？"
 
     override fun identityDeleteConfirm(
         name: String,
@@ -395,7 +335,6 @@ object ZhStrings : Strings() {
             is HookError.HooksPathOutside ->
                 "core.hooksPath 指向仓库外（${error.path}）。多个仓库共用同一 hooks 目录时会互相覆盖，" +
                     "请改成仓库内的目录，或先取消 core.hooksPath。"
-            HookError.IncludeIfUnsupported -> errors.hookIncludeIfUnsupported
             is HookError.Unexpected -> "${errors.hookUnexpected}：${error.detail}"
         }
 
@@ -405,34 +344,6 @@ object ZhStrings : Strings() {
             RepoError.ReadFailed -> errors.repoReadFailed
             RepoError.DetachedHead -> errors.repoDetachedHead
         }
-
-    override fun importError(error: ImportError): String =
-        when (error) {
-            ImportError.Unreadable -> errors.importUnreadable
-            ImportError.InvalidJson -> errors.importInvalidJson
-            is ImportError.UnsupportedVersion -> "${errors.importUnsupportedVersion}（${error.version}）"
-            is ImportError.DuplicateProject -> "${errors.importDuplicateProject}：${error.path}"
-            is ImportError.DuplicateIdentity -> "${errors.importDuplicateIdentity}：${error.id}"
-            ImportError.InvalidContent -> errors.importInvalidContent
-        }
-
-    override fun exportSuccess(path: String) = "已导出到：$path"
-
-    override fun exportFailed(detail: String) = "导出失败：$detail"
-
-    override fun importConfirmBody(
-        identities: Int,
-        projects: Int,
-        rules: Int,
-    ) = "将导入 $identities 个身份、$projects 个项目、$rules 条规则。\n" +
-        "当前配置会先备份为 settings.json.bak-<时间戳>，然后被替换。"
-
-    override fun importSuccess(
-        identities: Int,
-        projects: Int,
-    ) = "已导入 $identities 个身份、$projects 个项目"
-
-    override fun importFailed(detail: String) = "导入失败：$detail"
 
     override fun openFailed(path: String) = "无法打开：$path"
 

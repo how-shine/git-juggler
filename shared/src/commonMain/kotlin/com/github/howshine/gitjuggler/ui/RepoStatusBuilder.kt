@@ -2,7 +2,6 @@ package com.github.howshine.gitjuggler.ui
 
 import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.Identity
-import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.RepoStatus
 import com.github.howshine.gitjuggler.model.hasIdentityConfig
@@ -17,42 +16,20 @@ internal fun buildRepoStatus(
     snapshot: RepoSnapshot,
     hooks: HookInspection,
 ): RepoStatus {
-    // 远端 URL 规则只在原生 includeIf 模式下生效
-    val effectiveRemoteUrls =
-        if (binding.identityMode == IdentityMode.INCLUDE_IF) {
-            snapshot.remoteUrls
-        } else {
-            emptyList()
-        }
-    val expected = RuleResolver.resolve(binding, identities, snapshot.currentBranch, effectiveRemoteUrls)
+    val expected = RuleResolver.resolve(binding, identities, snapshot.currentBranch)
     val currentRule =
         snapshot.currentBranch?.let { branch ->
             binding.branches.firstOrNull { it.branchName == branch }
         }
-    val remoteIdentity =
-        if (currentRule == null) {
-            RuleResolver.resolveRemote(binding, identities, effectiveRemoteUrls)
-        } else {
-            null
-        }
-    val remoteBroken =
-        currentRule == null &&
-            RuleResolver.remoteRuleBroken(binding, identities, effectiveRemoteUrls)
     val fallbackBroken =
         currentRule == null &&
-            remoteIdentity == null &&
             RuleResolver.fallbackBroken(binding, identities)
-    val ruleBroken = (currentRule != null && expected == null) || remoteBroken || fallbackBroken
+    val ruleBroken = (currentRule != null && expected == null) || fallbackBroken
     val guardEnabled = binding.guardMode != GuardMode.OFF
     val hooksOk =
-        if (binding.identityMode == IdentityMode.INCLUDE_IF) {
-            hooks.includeIfInstalled &&
-                (!guardEnabled || (hooks.prePushInstalled && hooks.version == HookScripts.VERSION))
-        } else {
-            hooks.postCheckoutInstalled &&
-                hooks.version == HookScripts.VERSION &&
-                (!guardEnabled || hooks.prePushInstalled)
-        }
+        hooks.postCheckoutInstalled &&
+            hooks.version == HookScripts.VERSION &&
+            (!guardEnabled || hooks.prePushInstalled)
 
     return RepoStatus(
         repoPath = binding.repoPath,
@@ -67,8 +44,6 @@ internal fun buildRepoStatus(
         hookVersion = hooks.version,
         hooksDir = snapshot.hooksDir,
         gitVersion = snapshot.gitVersion,
-        identityMode = binding.identityMode,
-        includeIfInstalled = hooks.includeIfInstalled,
         identityLayers = snapshot.identityLayers,
         remoteUrls = snapshot.remoteUrls,
         managedByJuggler = snapshot.managedByJuggler,

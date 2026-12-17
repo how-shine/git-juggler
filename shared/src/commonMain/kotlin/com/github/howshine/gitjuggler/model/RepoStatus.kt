@@ -1,9 +1,5 @@
 package com.github.howshine.gitjuggler.model
 
-import com.github.howshine.gitjuggler.model.ConfigScope
-import com.github.howshine.gitjuggler.model.IdentityLayer
-import com.github.howshine.gitjuggler.model.IdentityMode
-import com.github.howshine.gitjuggler.model.hasIdentityConfig
 import com.github.howshine.gitjuggler.util.RepoError
 
 /** 项目在列表里的健康状态，对应绿 / 灰 / 黄 / 红四种灯。 */
@@ -43,8 +39,6 @@ data class RepoStatus(
     val hookVersion: Int?,
     val hooksDir: String? = null,
     val gitVersion: String? = null,
-    val identityMode: IdentityMode = IdentityMode.HOOK,
-    val includeIfInstalled: Boolean = false,
     /** user.name / user.email 各层级的值，按优先级从低到高。 */
     val identityLayers: List<IdentityLayer> = emptyList(),
     val remoteUrls: List<String> = emptyList(),

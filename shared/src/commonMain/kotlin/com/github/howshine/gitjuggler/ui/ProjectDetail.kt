@@ -18,7 +18,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -27,15 +26,12 @@ import com.github.howshine.gitjuggler.model.BranchRule
 import com.github.howshine.gitjuggler.model.ConfigScope
 import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.Identity
-import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.ProjectBinding
-import com.github.howshine.gitjuggler.model.RemoteUrlRule
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.model.RepoStatus
 import com.github.howshine.gitjuggler.model.hasIdentityConfig
 import com.github.howshine.gitjuggler.util.HookScripts
 import com.github.howshine.gitjuggler.util.RepoError
-import com.github.howshine.gitjuggler.util.gitSupportsIncludeIf
 
 @Composable
 internal fun ProjectDetail(
@@ -43,7 +39,6 @@ internal fun ProjectDetail(
     status: RepoStatus?,
     identities: List<Identity>,
     refreshing: Boolean,
-    lastRefreshLabel: String? = null,
     onRefresh: () -> Unit,
     onRepair: () -> Unit,
     onDiagnostics: () -> Unit,
@@ -52,11 +47,7 @@ internal fun ProjectDetail(
     onEditRule: (BranchRule) -> Unit,
     onDeleteRule: (BranchRule) -> Unit,
     onFallbackIdentityChange: (String?) -> Unit,
-    onAddRemoteRule: () -> Unit,
-    onEditRemoteRule: (RemoteUrlRule) -> Unit,
-    onDeleteRemoteRule: (RemoteUrlRule) -> Unit,
     onGuardModeChange: (GuardMode) -> Unit,
-    onIdentityModeChange: (IdentityMode) -> Unit,
     onOpenFolder: () -> Unit,
     onEditPath: () -> Unit,
     onUninstallHooks: () -> Unit,
@@ -74,7 +65,6 @@ internal fun ProjectDetail(
             binding = binding,
             status = status,
             refreshing = refreshing,
-            lastRefreshLabel = lastRefreshLabel,
             onRefresh = onRefresh,
             onOpenFolder = onOpenFolder,
             onEditPath = onEditPath,
@@ -98,11 +88,6 @@ internal fun ProjectDetail(
                 onDiagnostics = onDiagnostics,
                 onPreviewPush = onPreviewPush,
             )
-            IdentityModeSection(
-                binding = binding,
-                status = status,
-                onIdentityModeChange = onIdentityModeChange,
-            )
             RulesSection(
                 binding = binding,
                 identities = identities,
@@ -111,14 +96,6 @@ internal fun ProjectDetail(
                 onEditRule = onEditRule,
                 onDeleteRule = onDeleteRule,
                 onFallbackIdentityChange = onFallbackIdentityChange,
-            )
-            RemoteRulesSection(
-                binding = binding,
-                identities = identities,
-                nativeMode = binding.identityMode == IdentityMode.INCLUDE_IF,
-                onAdd = onAddRemoteRule,
-                onEdit = onEditRemoteRule,
-                onDelete = onDeleteRemoteRule,
             )
             GuardSection(binding = binding, onGuardModeChange = onGuardModeChange)
         }
@@ -130,7 +107,6 @@ private fun DetailHeader(
     binding: ProjectBinding,
     status: RepoStatus?,
     refreshing: Boolean,
-    lastRefreshLabel: String?,
     onRefresh: () -> Unit,
     onOpenFolder: () -> Unit,
     onEditPath: () -> Unit,
@@ -223,13 +199,6 @@ private fun DetailHeader(
                 status?.currentBranch ?: "—",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
-            )
-        }
-        lastRefreshLabel?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -330,20 +299,11 @@ private fun StatusCard(
                     }
                 }
                 InfoLine(
-                    strings.detail.identityMode,
-                    strings.identityModeLabel(status.identityMode),
-                )
-                InfoLine(
                     strings.detail.currentBranch,
                     status.currentBranch ?: strings.detail.detachedHead,
                 )
                 InfoLine(strings.detail.remote, status.remoteHost ?: strings.detail.noRemote)
-                val postCheckout =
-                    when {
-                        status.identityMode == IdentityMode.INCLUDE_IF -> strings.detail.notApplicable
-                        status.postCheckoutInstalled -> "✓"
-                        else -> "✗"
-                    }
+                val postCheckout = if (status.postCheckoutInstalled) "✓" else "✗"
                 val prePush =
                     when {
                         status.guardMode == GuardMode.OFF -> strings.detail.guardOff
@@ -374,7 +334,7 @@ private fun StatusCard(
                 TextButton(onClick = onPreviewPush, enabled = health != RepoHealth.INVALID) {
                     Text(strings.detail.previewPush)
                 }
-                TextButton(onClick = onDiagnostics) { Text(strings.common.diagnostics) }
+                TextButton(onClick = onDiagnostics) { Text(strings.common.copyDiagnostics) }
             }
         }
     }
@@ -393,70 +353,6 @@ private fun InfoLine(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(value, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-@Composable
-private fun IdentityModeSection(
-    binding: ProjectBinding,
-    status: RepoStatus?,
-    onIdentityModeChange: (IdentityMode) -> Unit,
-) {
-    val strings = LocalStrings.current
-    val nativeSupported = gitSupportsIncludeIf(status?.gitVersion)
-    val current = binding.identityMode
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shape = RoundedCornerShape(12.dp),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                strings.detail.identityMode,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    IdentityMode.HOOK to strings.detail.modeHook,
-                    IdentityMode.INCLUDE_IF to strings.detail.modeNative,
-                ).forEach { (mode, label) ->
-                    val enabled = mode != IdentityMode.INCLUDE_IF || nativeSupported
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier =
-                            Modifier.clickable(enabled = enabled) {
-                                if (mode != current) onIdentityModeChange(mode)
-                            },
-                    ) {
-                        RadioButton(
-                            selected = current == mode,
-                            onClick = { if (mode != current) onIdentityModeChange(mode) },
-                            enabled = enabled,
-                        )
-                        Text(label, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-            Text(
-                if (current == IdentityMode.INCLUDE_IF) {
-                    strings.detail.modeNativeHint
-                } else {
-                    strings.detail.modeHookHint
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (!nativeSupported) {
-                Text(
-                    strings.detail.modeUnsupported,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-        }
     }
 }
 
@@ -653,128 +549,6 @@ private fun RuleRow(
                     modifier = Modifier.size(14.dp),
                     tint = MaterialTheme.colorScheme.error,
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RemoteRulesSection(
-    binding: ProjectBinding,
-    identities: List<Identity>,
-    nativeMode: Boolean,
-    onAdd: () -> Unit,
-    onEdit: (RemoteUrlRule) -> Unit,
-    onDelete: (RemoteUrlRule) -> Unit,
-) {
-    val strings = LocalStrings.current
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shape = RoundedCornerShape(12.dp),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    strings.detail.remoteRules,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onAdd, enabled = nativeMode) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(strings.detail.addRule)
-                }
-            }
-
-            Text(
-                if (nativeMode) strings.detail.remoteRulesHint else strings.detail.remoteRulesNativeOnly,
-                style = MaterialTheme.typography.bodySmall,
-                color =
-                    if (nativeMode) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
-            )
-
-            if (binding.remoteRules.isEmpty()) {
-                Text(
-                    strings.detail.noRemoteRulesHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                HorizontalDivider()
-                binding.remoteRules.forEach { rule ->
-                    val identity = identities.find { it.id == rule.identityId }
-                    val state =
-                        when {
-                            rule.identityId == null -> strings.detail.stateNoIdentity
-                            identity == null -> strings.detail.stateIdentityMissing
-                            !identity.enable -> strings.detail.stateIdentityDisabled
-                            else -> strings.detail.stateEffective
-                        }
-                    val stateColor =
-                        when {
-                            rule.identityId == null || identity == null || !identity.enable ->
-                                MaterialTheme.colorScheme.error
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                rule.urlPattern,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontFamily = FontFamily.Monospace,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                identity?.name ?: "—",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Text(
-                            state,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = stateColor,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            IconButton(
-                                onClick = { onEdit(rule) },
-                                enabled = nativeMode,
-                                modifier = Modifier.size(28.dp),
-                            ) {
-                                Icon(
-                                    Icons.Default.Edit,
-                                    contentDescription = strings.common.edit,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                            }
-                            IconButton(
-                                onClick = { onDelete(rule) },
-                                enabled = nativeMode,
-                                modifier = Modifier.size(28.dp),
-                            ) {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = strings.common.delete,
-                                    modifier = Modifier.size(14.dp),
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
-                            }
-                        }
-                    }
-                    HorizontalDivider()
-                }
             }
         }
     }

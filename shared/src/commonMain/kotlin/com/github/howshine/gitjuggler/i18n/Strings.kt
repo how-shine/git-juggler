@@ -3,10 +3,8 @@ package com.github.howshine.gitjuggler.i18n
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.github.howshine.gitjuggler.model.ConfigScope
 import com.github.howshine.gitjuggler.model.GuardMode
-import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.RepoHealth
 import com.github.howshine.gitjuggler.util.HookError
-import com.github.howshine.gitjuggler.util.ImportError
 import com.github.howshine.gitjuggler.util.RepoError
 
 /** 一整套界面文案。中文和英文各实现一份，漏实现会编译失败。 */
@@ -24,8 +22,6 @@ abstract class Strings {
     abstract val pushPreview: PushPreviewStrings
     abstract val errors: ErrorStrings
 
-    abstract fun identityModeSwitched(mode: IdentityMode): String
-
     abstract fun guardModeChanged(mode: GuardMode): String
 
     abstract fun loadFailedBody(error: String): String
@@ -36,8 +32,6 @@ abstract class Strings {
         logPath: String,
         message: String?,
     ): String
-
-    abstract fun updatedAgo(seconds: Long): String
 
     abstract fun rulesUsage(count: Int): String
 
@@ -60,8 +54,6 @@ abstract class Strings {
 
     abstract fun ruleDeleteConfirm(branch: String): String
 
-    abstract fun remoteRuleDeleteConfirm(pattern: String): String
-
     abstract fun identityDeleteConfirm(
         name: String,
         usage: Int,
@@ -75,36 +67,11 @@ abstract class Strings {
 
     abstract fun repoError(error: RepoError): String
 
-    abstract fun importError(error: ImportError): String
-
-    abstract fun exportSuccess(path: String): String
-
-    abstract fun exportFailed(detail: String): String
-
-    abstract fun importConfirmBody(
-        identities: Int,
-        projects: Int,
-        rules: Int,
-    ): String
-
-    abstract fun importSuccess(
-        identities: Int,
-        projects: Int,
-    ): String
-
-    abstract fun importFailed(detail: String): String
-
     abstract fun openFailed(path: String): String
 
     abstract fun scopeLabel(scope: ConfigScope): String
 
     abstract fun healthTitle(health: RepoHealth): String
-
-    fun identityModeLabel(mode: IdentityMode): String =
-        when (mode) {
-            IdentityMode.HOOK -> detail.modeHook
-            IdentityMode.INCLUDE_IF -> detail.modeNative
-        }
 
     fun hookMessage(error: HookError?): String = error?.let { hookError(it) } ?: common.notSet
 
@@ -155,14 +122,12 @@ data class CommonStrings(
     val current: String,
     val effective: String,
     val openFolder: String,
-    val diagnostics: String,
+    val copyDiagnostics: String,
     val repair: String,
     val addProject: String,
     val settings: String,
     val identities: String,
     val search: String,
-    val sortAdded: String,
-    val sortName: String,
     val copy: String,
     val copied: String,
     val managedSuffix: String,
@@ -237,34 +202,11 @@ data class DetailStrings(
     val guardBlock: String,
     val guardWarn: String,
     val guardOffLabel: String,
-    val identityMode: String,
-    val modeHook: String,
-    val modeNative: String,
-    val modeHookHint: String,
-    val modeNativeHint: String,
-    val modeUnsupported: String,
-    val notApplicable: String,
     val ruleSaved: String,
     val ruleDeleted: String,
     val fallbackIdentity: String,
     val fallbackHint: String,
     val fallbackSaved: String,
-    val remoteRules: String,
-    val remoteRulesNativeOnly: String,
-    val remoteRulesHint: String,
-    val noRemoteRulesHint: String,
-    val remoteRuleSaved: String,
-    val remoteRuleDeleted: String,
-    val remoteRuleTitleAdd: String,
-    val remoteRuleTitleEdit: String,
-    val remoteRulePattern: String,
-    val remoteRulePatternPlaceholder: String,
-    val remoteRulePatternHint: String,
-    val remoteRuleDuplicate: String,
-    val remoteRulePatternRequired: String,
-    val remoteRuleUseUrl: String,
-    val remoteRuleNoUrls: String,
-    val remoteRuleDeleteTitle: String,
     val projectAdded: String,
     val projectPathUpdated: String,
     val projectRemoved: String,
@@ -342,22 +284,12 @@ data class SettingsStrings(
     val themeSystem: String,
     val themeLight: String,
     val themeDark: String,
-    val syncOnLaunch: String,
-    val syncOnLaunchHint: String,
-    val autoRefresh: String,
-    val autoRefreshHint: String,
     val configFile: String,
     val maintenance: String,
     val syncAll: String,
     val syncing: String,
-    val exportConfig: String,
-    val importConfig: String,
     val openConfigDir: String,
     val openLog: String,
-    val exportTitle: String,
-    val importTitle: String,
-    val importConfirmTitle: String,
-    val importConfirmButton: String,
     val language: String,
     val languageSystem: String,
     val languageZh: String,
@@ -365,9 +297,7 @@ data class SettingsStrings(
 )
 
 data class DiagnosticsStrings(
-    val title: String,
     val project: String,
-    val statusLoading: String,
     val validPath: String,
     val currentBranch: String,
     val detachedHead: String,
@@ -397,8 +327,6 @@ data class DiagnosticsStrings(
     val log: String,
     val hooksDir: String,
     val gitVersion: String,
-    val identityMode: String,
-    val includeIf: String,
     val remoteUrls: String,
 )
 
@@ -427,17 +355,10 @@ data class ErrorStrings(
     val hookNotBound: String,
     val hookNoRules: String,
     val hookCannotCreateDir: String,
-    val hookIncludeIfUnsupported: String,
     val hookUnexpected: String,
     val repoInvalid: String,
     val repoReadFailed: String,
     val repoDetachedHead: String,
     val uninstallSuccess: String,
     val repairFailed: String,
-    val importUnreadable: String,
-    val importInvalidJson: String,
-    val importUnsupportedVersion: String,
-    val importDuplicateProject: String,
-    val importDuplicateIdentity: String,
-    val importInvalidContent: String,
 )

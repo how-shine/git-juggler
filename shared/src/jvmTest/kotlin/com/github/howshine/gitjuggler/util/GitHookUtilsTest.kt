@@ -4,13 +4,12 @@ import com.github.howshine.gitjuggler.model.BranchRule
 import com.github.howshine.gitjuggler.model.ConfigScope
 import com.github.howshine.gitjuggler.model.GuardMode
 import com.github.howshine.gitjuggler.model.Identity
-import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.ProjectBinding
-import com.github.howshine.gitjuggler.model.RemoteUrlRule
 import com.github.howshine.gitjuggler.model.Settings
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
+import java.security.MessageDigest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -66,19 +65,6 @@ class GitHookUtilsTest {
         git(repo, "config", "user.name", "Repo User")
         git(repo, "config", "user.email", "repo@test")
         return repo
-    }
-
-    private fun nativeSettingsFor(
-        repo: File,
-        guardMode: GuardMode = GuardMode.BLOCK,
-    ): Settings {
-        val base = settingsFor(repo)
-        return base.copy(
-            projectBindings =
-                base.projectBindings.map {
-                    it.copy(identityMode = IdentityMode.INCLUDE_IF, guardMode = guardMode)
-                },
-        )
     }
 
     private fun settingsFor(
@@ -622,160 +608,6 @@ class GitHookUtilsTest {
         }
 
     @Test
-    fun nativeModeUsesIncludeIfAndFallsBackToOriginal() =
-        runBlocking {
-            val repo = createRepo()
-            try {
-                assertTrue(GitHookUtils.installHook(repo.absolutePath, nativeSettingsFor(repo)).success)
-
-                val hooks = GitHookUtils.inspectHooks(repo.absolutePath)
-                assertFalse(hooks.postCheckoutInstalled, "原生模式不应安装 post-checkout")
-                assertTrue(hooks.prePushInstalled, "守卫仍应安装 pre-push")
-                assertTrue(hooks.includeIfInstalled)
-                assertTrue(File(repo, ".git/config").readText().contains("git-juggler:includeIf"))
-
-                // master 命中规则：includeIf onbranch 生效
-                assertEquals("Work User", git(repo, "config", "user.name").trim())
-                assertEquals("work@test", git(repo, "config", "user.email").trim())
-
-                File(repo, "init.txt").writeText("init")
-                git(repo, "add", "init.txt")
-                git(repo, "commit", "-q", "-m", "init")
-
-                // 未匹配分支回退到安装前的原有 local 身份
-                git(repo, "checkout", "-q", "-b", "develop")
-                assertEquals("Repo User", git(repo, "config", "user.name").trim())
-                assertEquals("repo@test", git(repo, "config", "user.email").trim())
-
-                File(repo, "d.txt").writeText("d")
-                git(repo, "add", "d.txt")
-                git(repo, "commit", "-q", "-m", "develop")
-                assertEquals("Repo User", git(repo, "log", "-1", "--pretty=%an").trim())
-
-                // 切回 master 又能命中规则
-                git(repo, "checkout", "-q", "master")
-                assertEquals("Work User", git(repo, "config", "user.name").trim())
-            } finally {
-                repo.deleteRecursively()
-            }
-        }
-
-    @Test
-    fun switchingBetweenNativeAndHookModes() =
-        runBlocking {
-            val repo = createRepo()
-            try {
-                assertTrue(GitHookUtils.installHook(repo.absolutePath, nativeSettingsFor(repo)).success)
-                assertTrue(GitHookUtils.inspectHooks(repo.absolutePath).includeIfInstalled)
-
-                // 切回钩子模式：移除 includeIf 块，重新安装 post-checkout，并立即应用身份
-                assertTrue(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo)).success)
-
-                val hooks = GitHookUtils.inspectHooks(repo.absolutePath)
-                assertTrue(hooks.postCheckoutInstalled)
-                assertTrue(hooks.prePushInstalled)
-                assertFalse(hooks.includeIfInstalled)
-                assertFalse(File(repo, ".git/config").readText().contains("git-juggler:includeIf"))
-                assertEquals("Work User", git(repo, "config", "user.name").trim())
-            } finally {
-                repo.deleteRecursively()
-            }
-        }
-
-    @Test
-    fun nativeUninstallRestoresLocalIdentityAndRemovesBlock() =
-        runBlocking {
-            val repo = createRepo()
-            try {
-                assertTrue(GitHookUtils.installHook(repo.absolutePath, nativeSettingsFor(repo)).success)
-                assertEquals("Work User", git(repo, "config", "user.name").trim())
-
-                assertTrue(GitHookUtils.uninstallHook(repo.absolutePath).success)
-
-                val hooks = GitHookUtils.inspectHooks(repo.absolutePath)
-                assertFalse(hooks.postCheckoutInstalled)
-                assertFalse(hooks.prePushInstalled)
-                assertFalse(hooks.includeIfInstalled)
-                assertFalse(File(repo, ".git/config").readText().contains("git-juggler:includeIf"))
-                assertEquals("Repo User", git(repo, "config", "user.name").trim())
-                assertEquals("repo@test", git(repo, "config", "user.email").trim())
-            } finally {
-                repo.deleteRecursively()
-            }
-        }
-
-    @Test
-    fun nativeModeWithGuardOffInstallsNoHooks() =
-        runBlocking {
-            val repo = createRepo()
-            try {
-                assertTrue(
-                    GitHookUtils
-                        .installHook(
-                            repo.absolutePath,
-                            nativeSettingsFor(repo, GuardMode.OFF),
-                        ).success,
-                )
-
-                val hooks = GitHookUtils.inspectHooks(repo.absolutePath)
-                assertFalse(hooks.postCheckoutInstalled)
-                assertFalse(hooks.prePushInstalled)
-                assertTrue(hooks.includeIfInstalled)
-                assertEquals("Work User", git(repo, "config", "user.name").trim())
-
-                git(repo, "checkout", "-q", "-b", "develop")
-                assertEquals("Repo User", git(repo, "config", "user.name").trim())
-            } finally {
-                repo.deleteRecursively()
-            }
-        }
-
-    @Test
-    fun nativeModeWorksInLinkedWorktree() =
-        runBlocking {
-            val repo = createRepo()
-            val worktree = Files.createTempDirectory("gj-native-wt").toFile()
-            try {
-                File(repo, "a.txt").writeText("a")
-                git(repo, "add", "a.txt")
-                git(repo, "commit", "-q", "-m", "init")
-
-                worktree.deleteRecursively()
-                git(repo, "worktree", "add", "-q", "-b", "wt-branch", worktree.absolutePath)
-
-                val baseSettings = nativeSettingsFor(repo)
-                val settings =
-                    baseSettings.copy(
-                        projectBindings =
-                            baseSettings.projectBindings.map { binding ->
-                                binding.copy(
-                                    branches =
-                                        binding.branches +
-                                            BranchRule(
-                                                id = "r2",
-                                                branchName = "wt-branch",
-                                                identityId = "work",
-                                            ),
-                                )
-                            },
-                    )
-                assertTrue(GitHookUtils.installHook(repo.absolutePath, settings).success)
-
-                // 主工作区 master 和 linked worktree 的 wt-branch 各自命中 includeIf
-                assertEquals("Work User", git(repo, "config", "user.name").trim())
-                assertEquals("Work User", git(worktree, "config", "user.name").trim())
-
-                // worktree 切到未匹配分支，只影响自己；主工作区仍是 master 的身份
-                git(worktree, "checkout", "-q", "-b", "other")
-                assertEquals("Repo User", git(worktree, "config", "user.name").trim())
-                assertEquals("Work User", git(repo, "config", "user.name").trim())
-            } finally {
-                repo.deleteRecursively()
-                worktree.deleteRecursively()
-            }
-        }
-
-    @Test
     fun fallbackIdentityAppliesAndGuardsUnmatchedBranches() =
         runBlocking {
             val (repo, remote) = setupRepoWithRemote()
@@ -811,78 +643,50 @@ class GitHookUtilsTest {
             }
         }
 
+    private fun legacyIncludeDir(
+        repo: File,
+        home: File,
+    ): File {
+        val normalized = RepoPathUtils.normalize(repo.absolutePath).replace('\\', '/')
+        val windows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
+        val canonical = if (windows) normalized.lowercase() else normalized
+        val digest = MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8))
+        val key = digest.take(8).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        return File(home, "include/$key")
+    }
+
     @Test
-    fun nativeModeUsesFallbackIdentity() =
+    fun installingCleansLegacyIncludeIfBlockAndFragments() =
         runBlocking {
             val repo = createRepo()
             try {
-                val base = nativeSettingsFor(repo)
-                val settings =
-                    base.copy(
-                        projectBindings =
-                            base.projectBindings.map {
-                                it.copy(branches = emptyList(), fallbackIdentityId = "work")
-                            },
-                    )
+                assertTrue(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo)).success)
 
-                assertTrue(GitHookUtils.installHook(repo.absolutePath, settings).success)
-                assertEquals("Work User", git(repo, "config", "user.name").trim())
+                val legacyDir = legacyIncludeDir(repo, testJugglerHome)
+                legacyDir.mkdirs()
+                File(legacyDir, "default.gitconfig").writeText("[user]\n\tname = Legacy\n")
+                val config = File(repo, ".git/config")
+                val fragment = "${legacyDir.absolutePath.replace('\\', '/')}/rule-1.gitconfig"
+                config.appendText(
+                    "\n# >>> git-juggler:includeIf (managed) >>>\n" +
+                        "[includeIf \"onbranch:master\"]\n" +
+                        "\tpath = \"$fragment\"\n" +
+                        "# <<< git-juggler:includeIf (managed) <<<\n",
+                )
+                git(repo, "config", "--local", "git-juggler.identityMode", "includeIf")
 
-                git(repo, "checkout", "-q", "-b", "develop")
-                assertEquals("Work User", git(repo, "config", "user.name").trim())
+                assertTrue(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo)).success)
+
+                val text = config.readText()
+                assertFalse(text.contains("git-juggler:includeIf"), "legacy managed block should be removed")
+                assertFalse(legacyDir.exists(), "legacy include fragments should be removed")
+                assertTrue(
+                    gitResult(repo, "config", "--local", "--get", "git-juggler.identityMode").first != 0,
+                    "legacy identityMode key should be removed",
+                )
+                assertEquals("Work User", git(repo, "config", "--local", "--get", "user.name").trim())
             } finally {
                 repo.deleteRecursively()
-            }
-        }
-
-    @Test
-    fun nativeModeMatchesRemoteUrlRulesAndGuards() =
-        runBlocking {
-            val (repo, remote) = setupRepoWithRemote()
-            try {
-                // 用正斜杠路径作为 remote URL，避免 Windows 反斜杠在 glob 里转义
-                val originUrl = remote.absolutePath.replace('\\', '/')
-                git(repo, "remote", "set-url", "origin", originUrl)
-
-                val work = Identity(id = "work", name = "工作", userName = "Work User", userEmail = "work@test")
-                val personal = Identity(id = "personal", name = "个人", userName = "Personal", userEmail = "personal@test")
-                val settings =
-                    Settings(
-                        identities = listOf(work, personal),
-                        projectBindings =
-                            listOf(
-                                ProjectBinding(
-                                    repoPath = repo.absolutePath,
-                                    guardMode = GuardMode.BLOCK,
-                                    identityMode = IdentityMode.INCLUDE_IF,
-                                    fallbackIdentityId = personal.id,
-                                    remoteRules =
-                                        listOf(
-                                            RemoteUrlRule(id = "rr1", urlPattern = originUrl, identityId = work.id),
-                                        ),
-                                ),
-                            ),
-                    )
-
-                assertTrue(GitHookUtils.installHook(repo.absolutePath, settings).success)
-
-                val configText = File(repo, ".git/config").readText()
-                assertTrue(configText.contains("hasconfig:remote.*.url:"), "应写入 hasconfig includeIf")
-                assertEquals("Work User", git(repo, "config", "user.name").trim())
-                assertEquals("work@test", git(repo, "config", "user.email").trim())
-
-                // 未匹配分支也应用远端规则身份
-                git(repo, "checkout", "-q", "-b", "feature/x")
-                assertEquals("Work User", git(repo, "config", "user.name").trim())
-
-                // 守卫按远端规则检查：错误身份提交被拦截
-                commitAs(repo, "Personal User", "personal@test", "wrong identity on remote-rule branch")
-                val (exitCode, output) = gitResult(repo, "push", "-u", "origin", "feature/x")
-                assertTrue(exitCode != 0, "远端规则身份应被守卫检查: $output")
-                assertContains(output, "Git Juggler")
-            } finally {
-                repo.deleteRecursively()
-                remote.deleteRecursively()
             }
         }
 }

@@ -42,11 +42,8 @@ internal fun ProjectSidebar(
 ) {
     val strings = LocalStrings.current
     var query by rememberSaveable { mutableStateOf("") }
-    var sortByName by rememberSaveable { mutableStateOf(false) }
     val filtered =
-        bindings
-            .filter { query.isBlank() || it.repoPath.contains(query.trim(), ignoreCase = true) }
-            .let { list -> if (sortByName) list.sortedBy { it.displayName().lowercase() } else list }
+        bindings.filter { query.isBlank() || it.repoPath.contains(query.trim(), ignoreCase = true) }
 
     Column(
         modifier
@@ -77,30 +74,17 @@ internal fun ProjectSidebar(
         HorizontalDivider()
 
         if (bindings.isNotEmpty()) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text(strings.sidebar.searchPlaceholder) },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = { sortByName = !sortByName },
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                ) {
-                    Text(
-                        if (sortByName) strings.common.sortName else strings.common.sortAdded,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-            }
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text(strings.sidebar.searchPlaceholder) },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodySmall,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+            )
         }
 
         if (bindings.isEmpty()) {

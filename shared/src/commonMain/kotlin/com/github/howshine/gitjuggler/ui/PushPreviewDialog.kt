@@ -15,7 +15,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.i18n.LocalStrings
 import com.github.howshine.gitjuggler.model.Identity
-import com.github.howshine.gitjuggler.model.IdentityMode
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.util.GitRepositoryUtils
 import com.github.howshine.gitjuggler.util.PushGuard
@@ -37,7 +36,6 @@ internal fun PushPreviewDialog(
     binding: ProjectBinding,
     identities: List<Identity>,
     currentBranch: String?,
-    remoteUrls: List<String>,
     onDismiss: () -> Unit,
 ) {
     val strings = LocalStrings.current
@@ -82,17 +80,7 @@ internal fun PushPreviewDialog(
         loading = false
     }
 
-    val expected =
-        RuleResolver.resolve(
-            binding,
-            identities,
-            target.trim(),
-            if (binding.identityMode == IdentityMode.INCLUDE_IF) {
-                remoteUrls
-            } else {
-                emptyList()
-            },
-        )
+    val expected = RuleResolver.resolve(binding, identities, target.trim())
     val evaluation = preview?.let { PushGuard.evaluate(it.commits, expected, identities) }
 
     AlertDialog(

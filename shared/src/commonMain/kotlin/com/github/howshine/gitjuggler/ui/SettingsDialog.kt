@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.i18n.AppLanguage
 import com.github.howshine.gitjuggler.i18n.LocalStrings
 import com.github.howshine.gitjuggler.model.Preferences
-import com.github.howshine.gitjuggler.model.Settings
 import kotlinx.coroutines.launch
 
 @Composable
@@ -20,12 +19,6 @@ internal fun SettingsDialog(
     settingsPath: String,
     /** 返回提示（含级别），成功和失败都用弹窗内提示展示。 */
     onSyncAll: suspend () -> Notice,
-    /** 返回 null 表示用户取消。 */
-    onExport: suspend () -> Notice?,
-    /** 选择并解析导入文件；确认前不修改当前配置。 */
-    onPickImport: suspend () -> ImportOutcome,
-    /** 用户确认后应用导入配置。 */
-    onApplyImport: suspend (Settings) -> Notice,
     onOpenConfigDir: () -> Notice?,
     onOpenLog: () -> Notice?,
     /** 返回 null 表示保存成功；返回字符串表示失败原因。 */
@@ -35,13 +28,10 @@ internal fun SettingsDialog(
     val strings = LocalStrings.current
     var theme by remember(preferences) { mutableStateOf(preferences.theme) }
     var language by remember(preferences) { mutableStateOf(preferences.language) }
-    var syncOnLaunch by remember(preferences) { mutableStateOf(preferences.syncOnLaunch) }
-    var autoRefresh by remember(preferences) { mutableStateOf(preferences.autoRefresh) }
     var saving by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
     var busyAction by remember { mutableStateOf<String?>(null) }
     var maintenanceMessage by remember { mutableStateOf<Notice?>(null) }
-    var pendingImport by remember { mutableStateOf<Settings?>(null) }
     val scope = rememberCoroutineScope()
     val busy = busyAction != null
     val locked = saving || busy
@@ -103,40 +93,6 @@ internal fun SettingsDialog(
                     }
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(
-                        checked = syncOnLaunch,
-                        onCheckedChange = { syncOnLaunch = it },
-                        enabled = !saving,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(strings.settings.syncOnLaunch)
-                        Text(
-                            strings.settings.syncOnLaunchHint,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(
-                        checked = autoRefresh,
-                        onCheckedChange = { autoRefresh = it },
-                        enabled = !saving,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(strings.settings.autoRefresh)
-                        Text(
-                            strings.settings.autoRefreshHint,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
                 Text(strings.settings.configFile, style = MaterialTheme.typography.labelMedium)
                 Text(
                     settingsPath,
@@ -156,30 +112,6 @@ internal fun SettingsDialog(
                         Spacer(Modifier.width(8.dp))
                     }
                     Text(if (busyAction == "sync") strings.settings.syncing else strings.settings.syncAll)
-                }
-
-                TextButton(
-                    onClick = { runMaintenance("export") { onExport() } },
-                    enabled = !locked,
-                ) {
-                    Text(strings.settings.exportConfig)
-                }
-
-                TextButton(
-                    onClick = {
-                        scope.launch {
-                            busyAction = "import"
-                            when (val outcome = onPickImport()) {
-                                ImportOutcome.Cancelled -> Unit
-                                is ImportOutcome.Error -> maintenanceMessage = outcome.notice
-                                is ImportOutcome.Ready -> pendingImport = outcome.settings
-                            }
-                            busyAction = null
-                        }
-                    },
-                    enabled = !locked,
-                ) {
-                    Text(strings.settings.importConfig)
                 }
 
                 TextButton(
@@ -214,8 +146,6 @@ internal fun SettingsDialog(
                                 preferences.copy(
                                     theme = theme,
                                     language = language,
-                                    syncOnLaunch = syncOnLaunch,
-                                    autoRefresh = autoRefresh,
                                 ),
                             )
                         saving = false
@@ -241,44 +171,4 @@ internal fun SettingsDialog(
             }
         },
     )
-
-    pendingImport?.let { imported ->
-        AlertDialog(
-            onDismissRequest = { if (!busy) pendingImport = null },
-            title = { Text(strings.settings.importConfirmTitle) },
-            text = {
-                Text(
-                    strings.importConfirmBody(
-                        imported.identities.size,
-                        imported.projectBindings.size,
-                        imported.projectBindings.sumOf { it.branches.size },
-                    ),
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        scope.launch {
-                            busyAction = "applyImport"
-                            val notice = onApplyImport(imported)
-                            pendingImport = null
-                            maintenanceMessage = notice
-                            busyAction = null
-                        }
-                    },
-                    enabled = !busy,
-                ) {
-                    Text(strings.settings.importConfirmButton)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { pendingImport = null },
-                    enabled = !busy,
-                ) {
-                    Text(strings.common.cancel)
-                }
-            },
-        )
-    }
 }
