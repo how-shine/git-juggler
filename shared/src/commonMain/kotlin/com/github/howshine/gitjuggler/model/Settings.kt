@@ -12,8 +12,6 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data class Settings(
-    /** 配置结构版本，未来字段迁移时使用。 */
-    val schemaVersion: Int = 1,
     val identities: List<Identity> = emptyList(),
     val projectBindings: List<ProjectBinding> = emptyList(),
     val preferences: Preferences = Preferences(),

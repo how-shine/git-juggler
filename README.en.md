@@ -93,13 +93,12 @@ Git hooks are used uniformly:
 - `post-checkout` writes the identity for the matching rule into the repository (or worktree) config on branch switch;
 - `pre-push` handles the push guard;
 - Branches without a matching rule use the fallback identity, or the repository's original local / global identity if unset;
-- Installing hooks or changing rules/identities applies the identity to the current branch immediately;
-- Legacy `git-juggler:includeIf` managed blocks and `~/.git-juggler/include/` fragments from older versions are cleaned up automatically on sync/uninstall.
+- Installing hooks or changing rules/identities applies the identity to the current branch immediately.
 
 ### UI
 
 Single window: the left side is the project list (current branch, identity, remote host, status indicator); the right side shows the selected project (status card, branch rules, push guard). Identity management and settings are separate dialogs.
-The project list supports path search and switching between "added order / name". Settings includes "Sync all projects now".
+The project list supports path search. Settings includes "Sync all projects now".
 Settings lets you switch the language (follow system / Simplified Chinese / English), effective immediately; non-Chinese/English systems fall back to English.
 Git hook terminal output is always English.
 "Preview push" on the status card lists commits that the guard would block without pushing (defaults to the same-named remote, target branch selectable; the dialog shows the actual comparison baseline such as `origin/main`, and the fix command can be copied with one click; results are based on local remote-tracking refs, so `git fetch` is recommended).

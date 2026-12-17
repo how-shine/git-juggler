@@ -12,7 +12,6 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermission
-import java.security.MessageDigest
 import java.time.LocalDateTime
 
 /**
@@ -27,14 +26,12 @@ import java.time.LocalDateTime
  * 安全约定：
  * - 只修改带 [HookScripts.MARKER] 标记的钩子文件；
  * - 用户已有的同名钩子会先备份为 `*.git-juggler-backup`，由托管钩子链式调用；
- * - 卸载时恢复备份，并还原安装前的仓库级身份；
- * - 旧版本写入的 includeIf 托管块与片段会在同步/卸载时自动清理。
+ * - 卸载时恢复备份，并还原安装前的仓库级身份。
  *
  * 所有文件/配置异常都会转成 [HookResult]，由 UI 展示并写入日志，不再冒泡成未捕获异常。
  */
 actual object GitHookUtils {
     private const val MANAGED_KEY = "git-juggler.managed"
-    private const val IDENTITY_MODE_KEY = "git-juggler.identityMode"
     private const val ORIGINAL_NAME_KEY = "git-juggler.original.userName"
     private const val ORIGINAL_EMAIL_KEY = "git-juggler.original.userEmail"
 
@@ -43,9 +40,6 @@ actual object GitHookUtils {
 
     private const val POST_CHECKOUT = "post-checkout"
     private const val PRE_PUSH = "pre-push"
-
-    private const val LEGACY_INCLUDE_IF_START = "# >>> git-juggler:includeIf (managed) >>>"
-    private const val LEGACY_INCLUDE_IF_END = "# <<< git-juggler:includeIf (managed) <<<"
 
     private val HOOK_VERSION_REGEX = Regex("""git-juggler:managed v(\d+)""")
 
@@ -99,7 +93,6 @@ actual object GitHookUtils {
         // 判断当前是否已经由 Git Juggler 托管：避免把上一次写入的身份误记成“用户原有身份”
         val alreadyManaged = getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, MANAGED_KEY) == "true"
         val hasManagedHook = listOf(POST_CHECKOUT, PRE_PUSH).any { isManagedHook(File(hooksDir, it)) }
-        val hadLegacyIncludeIf = hasManagedLegacyIncludeIf(resolvedPath)
 
         // 按目标状态安装或撤掉钩子；不用的那个若之前由我们托管，则删除并恢复用户备份
         listOf(POST_CHECKOUT, PRE_PUSH).forEach { name ->
@@ -133,13 +126,10 @@ actual object GitHookUtils {
             writeHook(File(hooksDir, name), script)
         }
 
-        if (!alreadyManaged && !hasManagedHook && !hadLegacyIncludeIf) {
+        if (!alreadyManaged && !hasManagedHook) {
             recordOriginalIdentity(resolvedPath)
         }
 
-        // 旧版 includeIf 模式已移除：顺手清理 local 托管块与片段目录
-        removeLegacyIncludeIfConfig(resolvedPath)
-        unsetConfig(resolvedPath, CONFIG_SCOPE_LOCAL, IDENTITY_MODE_KEY)
         setConfig(resolvedPath, CONFIG_SCOPE_LOCAL, MANAGED_KEY, "true")
         enableWorktreeConfigIfNeeded(resolvedPath)
         // 规则刚改完时立即生效，不必等到下一次 checkout / commit
@@ -203,18 +193,15 @@ actual object GitHookUtils {
             removeManagedHook(hooksDir, name)
         }
 
-        val hadLegacyIncludeIf = hasManagedLegacyIncludeIf(resolvedPath)
-        removeLegacyIncludeIfConfig(resolvedPath)
-
         val managed = getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, MANAGED_KEY) == "true"
         val recordedOriginal =
             getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, ORIGINAL_NAME_KEY) != null ||
                 getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, ORIGINAL_EMAIL_KEY) != null
 
-        if (managed || recordedOriginal || hadLegacyIncludeIf) {
+        if (managed || recordedOriginal) {
             clearWorktreeOverrides(resolvedPath)
             restoreOriginalIdentity(resolvedPath, CONFIG_SCOPE_LOCAL)
-            listOf(MANAGED_KEY, IDENTITY_MODE_KEY, ORIGINAL_NAME_KEY, ORIGINAL_EMAIL_KEY).forEach { key ->
+            listOf(MANAGED_KEY, ORIGINAL_NAME_KEY, ORIGINAL_EMAIL_KEY).forEach { key ->
                 unsetConfig(resolvedPath, CONFIG_SCOPE_LOCAL, key)
             }
         }
@@ -314,98 +301,6 @@ actual object GitHookUtils {
         if (worktreeCount > 1 && getConfig(repoPath, CONFIG_SCOPE_LOCAL, "extensions.worktreeConfig") != "true") {
             setConfig(repoPath, CONFIG_SCOPE_LOCAL, "extensions.worktreeConfig", "true")
             println("[GitHook] Enabled extensions.worktreeConfig for multi-worktree repository.")
-        }
-    }
-
-    // ------------------------------------------------------------------
-    // 旧版 includeIf 配置清理
-    // ------------------------------------------------------------------
-
-    /** 旧版本写入的 includeIf 片段目录（按归一化仓库路径哈希）。 */
-    private fun legacyIncludeDirFor(repoPath: String): File {
-        val normalized = RepoPathUtils.normalize(repoPath).replace('\\', '/')
-        val canonical = if (IS_WINDOWS) normalized.lowercase() else normalized
-        val digest =
-            MessageDigest
-                .getInstance("SHA-256")
-                .digest(canonical.toByteArray(StandardCharsets.UTF_8))
-        val key = digest.take(8).joinToString("") { "%02x".format(it.toInt() and 0xff) }
-        val home =
-            System.getProperty("git-juggler.home")
-                ?: File(System.getProperty("user.home"), ".git-juggler").path
-        return File(home, "include/$key")
-    }
-
-    private fun resolveLocalConfigFile(repoPath: String): File {
-        val absolute = runGit(repoPath, "rev-parse", "--path-format=absolute", "--git-path", "config")
-        if (absolute.exitCode == 0 && absolute.output.isNotBlank()) {
-            return File(absolute.output)
-        }
-        return File(File(repoPath, ".git"), "config")
-    }
-
-    private fun hasManagedLegacyIncludeIf(repoPath: String): Boolean {
-        val configFile = resolveLocalConfigFile(repoPath)
-        if (!configFile.isFile) return false
-        val text = runCatching { configFile.readText(StandardCharsets.UTF_8) }.getOrNull() ?: return false
-        return text.contains(LEGACY_INCLUDE_IF_START) && text.contains(LEGACY_INCLUDE_IF_END)
-    }
-
-    private fun removeLegacyIncludeIfConfig(repoPath: String) {
-        val configFile = resolveLocalConfigFile(repoPath)
-        if (configFile.isFile) {
-            runCatching {
-                val existing = configFile.readText(StandardCharsets.UTF_8)
-                if (existing.contains(LEGACY_INCLUDE_IF_START)) {
-                    val stripped = stripLegacyIncludeIfBlock(existing).trimEnd()
-                    writeTextAtomic(configFile, if (stripped.isEmpty()) "" else "$stripped\n")
-                }
-            }
-        }
-
-        val includeDir = legacyIncludeDirFor(repoPath)
-        if (includeDir.exists()) includeDir.deleteRecursively()
-        val includeRoot = includeDir.parentFile
-        if (includeRoot?.isDirectory == true && includeRoot.listFiles()?.isEmpty() == true) {
-            includeRoot.delete()
-        }
-    }
-
-    private fun stripLegacyIncludeIfBlock(text: String): String {
-        var result = text
-        while (true) {
-            val start = result.indexOf(LEGACY_INCLUDE_IF_START)
-            if (start < 0) return result
-            val end = result.indexOf(LEGACY_INCLUDE_IF_END, start)
-            if (end < 0) return result
-            var endIndex = end + LEGACY_INCLUDE_IF_END.length
-            if (endIndex < result.length && result[endIndex] == '\r') endIndex++
-            if (endIndex < result.length && result[endIndex] == '\n') endIndex++
-            result = result.substring(0, start) + result.substring(endIndex)
-        }
-    }
-
-    private fun writeTextAtomic(
-        file: File,
-        content: String,
-    ) {
-        val directory = file.parentFile ?: error("目录不存在：${file.absolutePath}")
-        if (!directory.exists()) directory.mkdirs()
-        val temp = File(directory, "${file.name}.tmp-${System.nanoTime()}")
-        try {
-            temp.writeText(content, StandardCharsets.UTF_8)
-            try {
-                Files.move(
-                    temp.toPath(),
-                    file.toPath(),
-                    StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING,
-                )
-            } catch (_: Exception) {
-                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            }
-        } finally {
-            if (temp.exists()) temp.delete()
         }
     }
 

@@ -9,7 +9,6 @@ import com.github.howshine.gitjuggler.model.Settings
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
-import java.security.MessageDigest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -640,53 +639,6 @@ class GitHookUtilsTest {
             } finally {
                 repo.deleteRecursively()
                 remote.deleteRecursively()
-            }
-        }
-
-    private fun legacyIncludeDir(
-        repo: File,
-        home: File,
-    ): File {
-        val normalized = RepoPathUtils.normalize(repo.absolutePath).replace('\\', '/')
-        val windows = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
-        val canonical = if (windows) normalized.lowercase() else normalized
-        val digest = MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8))
-        val key = digest.take(8).joinToString("") { "%02x".format(it.toInt() and 0xff) }
-        return File(home, "include/$key")
-    }
-
-    @Test
-    fun installingCleansLegacyIncludeIfBlockAndFragments() =
-        runBlocking {
-            val repo = createRepo()
-            try {
-                assertTrue(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo)).success)
-
-                val legacyDir = legacyIncludeDir(repo, testJugglerHome)
-                legacyDir.mkdirs()
-                File(legacyDir, "default.gitconfig").writeText("[user]\n\tname = Legacy\n")
-                val config = File(repo, ".git/config")
-                val fragment = "${legacyDir.absolutePath.replace('\\', '/')}/rule-1.gitconfig"
-                config.appendText(
-                    "\n# >>> git-juggler:includeIf (managed) >>>\n" +
-                        "[includeIf \"onbranch:master\"]\n" +
-                        "\tpath = \"$fragment\"\n" +
-                        "# <<< git-juggler:includeIf (managed) <<<\n",
-                )
-                git(repo, "config", "--local", "git-juggler.identityMode", "includeIf")
-
-                assertTrue(GitHookUtils.installHook(repo.absolutePath, settingsFor(repo)).success)
-
-                val text = config.readText()
-                assertFalse(text.contains("git-juggler:includeIf"), "legacy managed block should be removed")
-                assertFalse(legacyDir.exists(), "legacy include fragments should be removed")
-                assertTrue(
-                    gitResult(repo, "config", "--local", "--get", "git-juggler.identityMode").first != 0,
-                    "legacy identityMode key should be removed",
-                )
-                assertEquals("Work User", git(repo, "config", "--local", "--get", "user.name").trim())
-            } finally {
-                repo.deleteRecursively()
             }
         }
 }
