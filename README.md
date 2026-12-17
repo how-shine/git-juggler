@@ -2,7 +2,7 @@
 
 中文 | [English](README.en.md)
 
-Git Juggler 是一个跨平台桌面工具，用来管理 Git 仓库的提交身份与推送守卫：按分支或远端 URL 自动切换 `user.name` / `user.email`，在 `git push` 前检查本次推送的提交身份，避免把工作身份提交推到个人仓库或反之。
+Git Juggler 是一个跨平台桌面工具，用来管理 Git 仓库的提交身份与推送守卫：按分支自动切换 `user.name` / `user.email`，在 `git push` 前检查本次推送的提交身份，避免把工作身份提交推到个人仓库或反之。
 
 ### 截图
 
@@ -12,7 +12,7 @@ Git Juggler 是一个跨平台桌面工具，用来管理 Git 仓库的提交身
 |---|---|
 | `docs/screenshots/main-window.png` | 主窗口：项目列表与项目详情 |
 | `docs/screenshots/rule-dialog.png` | 分支规则配置弹窗 |
-| `docs/screenshots/settings.png` | 设置与导入导出弹窗 |
+| `docs/screenshots/settings.png` | 设置弹窗 |
 
 <!--
 ![主窗口](docs/screenshots/main-window.png)
@@ -24,7 +24,6 @@ Git Juggler 是一个跨平台桌面工具，用来管理 Git 仓库的提交身
 
 - JDK 21（设置 `JAVA_HOME` 或使用 IDE 指定的 JDK）
 - Windows / macOS / Linux 桌面环境
-- 使用原生 includeIf 模式时需要 Git 2.36+
 
 ### 构建与运行
 
@@ -91,24 +90,13 @@ Git Juggler 是一个跨平台桌面工具，用来管理 Git 仓库的提交身
 
 ### 身份切换方式
 
-每个项目可单独选择：
+统一使用 Git 钩子：
 
-- **Git 钩子（默认）**：`post-checkout` 在切换分支时写入身份；`pre-push` 负责推送守卫。
-- **原生 includeIf（需要 Git 2.36+）**：在仓库 local 配置末尾写入托管块，用
-  `includeIf "onbranch:<branch>"` 指向 `~/.git-juggler/include/<repo-id>/` 下的身份片段；
-  不再安装 `post-checkout`，推送守卫仍使用 `pre-push`。
-  - 未匹配规则的分支和分离 HEAD 回退到兜底身份或安装前的原有 local 身份（都没有则回退全局）；
-  - 托管块以 `# >>> git-juggler:includeIf (managed) >>>` 起止，切换回钩子模式或卸载时自动移除；
-  - 片段包含兜底身份或原有 local 身份（`default.gitconfig`，优先项目兜底身份）和各分支规则（`rule-N.gitconfig`）。
-
-#### 远端 URL 规则（仅原生 includeIf 模式）
-
-- 项目可配置「远端 URL 规则」：把 Git 的 `hasconfig:remote.*.url:<pattern>` 写进 local includeIf 块；
-- URL 匹配模式支持 Git glob（`*`、`?`、`**`），例如 `git@github.com:my-company/**`；
-  弹窗里可从当前仓库的 remote URL 快捷填入；
-- 优先级：分支规则 > 远端 URL 规则（多条同时匹配时靠后的覆盖靠前）> 兜底身份 > 原有 local / 全局身份；
-- 匹配到的远端规则同样参与期望身份展示、推送预检和 `pre-push` 守卫；
-- 切换回 Git 钩子模式后，远端规则保留但不生效。
+- `post-checkout` 在切换分支时把对应规则的身份写入仓库（或 worktree）级配置；
+- `pre-push` 负责推送守卫；
+- 未匹配规则的分支使用兜底身份；未设置兜底时回退仓库原有 local / 全局身份；
+- 安装、修改规则或身份后会立即对当前分支应用身份；
+- 旧版本留下的 `git-juggler:includeIf` 托管块和 `~/.git-juggler/include/` 片段会在同步/卸载时自动清理。
 
 ### 界面
 
@@ -119,13 +107,12 @@ Git Juggler 是一个跨平台桌面工具，用来管理 Git 仓库的提交身
 Git 钩子在终端里的输出统一英文；
 状态卡片的「预检推送」不实际 push 就能列出会被守卫拦下的提交（默认同名远端，可切换目标分支；
 弹窗显示实际比较基线如 `origin/main`，修复命令支持一键复制；结果基于本地远端跟踪引用，建议先 `git fetch`）；
-设置里支持配置导出 / 导入（导入前确认并自动备份）以及打开配置目录、日志；
-诊断弹窗可一键复制诊断信息；
+设置里支持打开配置目录、日志（可直接手动备份 `settings.json`）；
+状态卡片可一键复制诊断信息（包含 hooks 目录、Git 版本、配置文件和日志路径）；
 身份行会显示配置来源（全局 / 仓库 local / worktree），可展开查看各层级；
 仓库级身份如果不是 Git Juggler 写入的，会提示可能被覆盖；
-窗口重新获得焦点时会自动刷新；在前台时通过 WatchService 监听 `.git/HEAD`、`config`、`config.worktree` 和 `hooks` 自动更新（不可用时退化为 60 秒轮询，可在设置关闭）；详情页的“更新于 x 分钟前”每 30 秒刷新，后台刷新失败只写日志；
-项目支持修改路径，删除规则和卸载钩子都有确认；
-诊断弹窗会显示 hooks 目录、Git 版本、配置文件和日志路径。
+窗口重新获得焦点时会自动刷新，也可手动刷新；
+项目支持修改路径，删除规则和卸载钩子都有确认。
 
 状态灯：
 
@@ -137,7 +124,7 @@ Git 钩子在终端里的输出统一英文；
 | 红 | 实际身份和规则不一致（以邮箱为准），或路径不存在 |
 
 应用**不需要常驻**：运行时完全依赖仓库里的钩子，app 只负责配置、状态展示和一键修复。
-启动时会按设置里的「启动时自动同步」重新安装钩子并应用身份。
+启动时会自动重新安装钩子并应用身份。
 
 保存配置、装/卸钩子、刷新状态等操作失败时会在界面用 Snackbar 提示，并写入
 `~/.git-juggler/logs/app.log`（超过 1MB 自动轮转为 `app.log.1`）。

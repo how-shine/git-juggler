@@ -2,7 +2,7 @@
 
 [中文](README.md) | English
 
-Git Juggler is a cross-platform desktop tool for managing Git commit identities and push guards. It automatically switches `user.name` / `user.email` by branch or remote URL, and checks the identity of commits being pushed before `git push`, so work commits do not accidentally land in personal repositories (or vice versa).
+Git Juggler is a cross-platform desktop tool for managing Git commit identities and push guards. It automatically switches `user.name` / `user.email` by branch, and checks the identity of commits being pushed before `git push`, so work commits do not accidentally land in personal repositories (or vice versa).
 
 ### Screenshots
 
@@ -12,7 +12,7 @@ Git Juggler is a cross-platform desktop tool for managing Git commit identities 
 |---|---|
 | `docs/screenshots/main-window.png` | Main window: project list and project details |
 | `docs/screenshots/rule-dialog.png` | Branch rule dialog |
-| `docs/screenshots/settings.png` | Settings and import/export dialog |
+| `docs/screenshots/settings.png` | Settings dialog |
 
 <!--
 ![Main window](docs/screenshots/main-window.png)
@@ -24,7 +24,6 @@ Git Juggler is a cross-platform desktop tool for managing Git commit identities 
 
 - JDK 21 (`JAVA_HOME` configured, or select a JDK 21 in your IDE)
 - Windows, macOS, or Linux desktop environment
-- Git 2.36+ for native includeIf mode
 
 ### Build & Run
 
@@ -87,25 +86,15 @@ Install / uninstall rules:
 - Installation is refused when `core.hooksPath` points outside the repository: a shared hooks directory would make repositories overwrite each other's rules;
 - `post-checkout` only acts on branch switches (file-level `git checkout -- <file>` does not rewrite the identity).
 
-### Identity switching modes
+### Identity switching
 
-Each project can choose independently:
+Git hooks are used uniformly:
 
-- **Git hooks (default)**: `post-checkout` writes the identity on branch switch; `pre-push` handles the push guard.
-- **Native includeIf (Git 2.36+)**: writes a managed block at the end of the repository's local config, pointing `includeIf "onbranch:<branch>"` to identity fragments under `~/.git-juggler/include/<repo-id>/`.
-  `post-checkout` is not installed, while the push guard still uses `pre-push`.
-  - Branches without a matching rule and detached HEAD fall back to the fallback identity or the original local identity before installation (or global identity if neither exists);
-  - The managed block starts/ends with `# >>> git-juggler:includeIf (managed) >>>` and is removed automatically when switching back to hook mode or uninstalling;
-  - Fragments include the fallback or original local identity (`default.gitconfig`, preferring the project fallback identity) and branch rules (`rule-N.gitconfig`).
-
-#### Remote URL rules (native includeIf mode only)
-
-- A project can configure **remote URL rules** that write Git's `hasconfig:remote.*.url:<pattern>` into the local includeIf block;
-- URL patterns use Git glob syntax (`*`, `?`, `**`), for example `git@github.com:my-company/**`;
-  the dialog can fill in the current repository's remote URL with one click;
-- Precedence: branch rules > remote URL rules (later entries override earlier ones when multiple match) > fallback identity > original local / global identity;
-- Matching remote rules participate in the expected identity display, push preview, and `pre-push` guard;
-- Switching back to Git hook mode keeps the remote rules but they no longer take effect.
+- `post-checkout` writes the identity for the matching rule into the repository (or worktree) config on branch switch;
+- `pre-push` handles the push guard;
+- Branches without a matching rule use the fallback identity, or the repository's original local / global identity if unset;
+- Installing hooks or changing rules/identities applies the identity to the current branch immediately;
+- Legacy `git-juggler:includeIf` managed blocks and `~/.git-juggler/include/` fragments from older versions are cleaned up automatically on sync/uninstall.
 
 ### UI
 
@@ -114,13 +103,12 @@ The project list supports path search and switching between "added order / name"
 Settings lets you switch the language (follow system / Simplified Chinese / English), effective immediately; non-Chinese/English systems fall back to English.
 Git hook terminal output is always English.
 "Preview push" on the status card lists commits that the guard would block without pushing (defaults to the same-named remote, target branch selectable; the dialog shows the actual comparison baseline such as `origin/main`, and the fix command can be copied with one click; results are based on local remote-tracking refs, so `git fetch` is recommended).
-Settings supports exporting / importing configuration (confirmation and automatic backup before import) as well as opening the config directory and logs.
-The diagnostics dialog can copy diagnostic information with one click.
+Settings lets you open the config directory and log (you can back up `settings.json` manually).
+The status card can copy diagnostic information with one click (including hooks directory, Git version, settings path, and log path).
 Identity rows show the configuration source (global / repository local / worktree) and can be expanded to inspect each layer.
 If the repository-level identity was not written by Git Juggler, the UI warns that it may be overwritten.
-The window refreshes on focus gain; while focused it watches `.git/HEAD`, `config`, `config.worktree`, and `hooks` via WatchService (falls back to 60-second polling when unavailable, can be disabled in settings). The "updated x minutes ago" label refreshes every 30 seconds, and background refresh failures only go to the log.
+The window refreshes on focus gain, and can also be refreshed manually.
 Projects support changing paths; deleting rules and uninstalling hooks require confirmation.
-The diagnostics dialog shows the hooks directory, Git version, settings path, and log path.
 
 Status indicators:
 
@@ -132,7 +120,7 @@ Status indicators:
 | Red | Actual identity does not match the rule (email is authoritative), or the path does not exist |
 
 The app **does not need to stay running**: runtime behavior relies entirely on repository hooks; the app only manages configuration, status display, and one-click repair.
-On startup it reinstalls hooks and applies identities according to "Sync on launch" in settings.
+On startup it automatically reinstalls hooks and applies identities.
 
 Failures (saving settings, installing/removing hooks, refreshing status, etc.) are shown as a Snackbar in the UI and written to `~/.git-juggler/logs/app.log` (rotated to `app.log.1` above 1 MB).
 
