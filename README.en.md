@@ -98,8 +98,8 @@ Git hooks are used uniformly:
 ### UI
 
 Single window: the left side is the project list (current branch, identity, remote host, status indicator); the right side shows the selected project (status card, branch rules, push guard). Identity management and settings are separate dialogs.
-The project list supports path search. Settings includes "Sync all projects now".
-Settings lets you switch the language (follow system / Simplified Chinese / English), effective immediately; non-Chinese/English systems fall back to English.
+The project list supports searching by path, branch, or identity. Settings includes "Sync all projects now".
+Settings lets you switch the language (follow system / Simplified Chinese / English), taking effect after saving; non-Chinese/English systems fall back to English.
 Git hook terminal output is always English.
 "Preview push" on the status card lists commits that the guard would block without pushing (defaults to the same-named remote, target branch selectable; the dialog shows the actual comparison baseline such as `origin/main`, and the fix command can be copied with one click; results are based on local remote-tracking refs, so `git fetch` is recommended).
 Settings lets you open the config directory and log (you can back up `settings.json` manually).
