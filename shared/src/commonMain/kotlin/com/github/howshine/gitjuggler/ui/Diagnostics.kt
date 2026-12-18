@@ -1,5 +1,7 @@
 package com.github.howshine.gitjuggler.ui
 
+import com.github.howshine.gitjuggler.AppInfo
+import com.github.howshine.gitjuggler.getPlatform
 import com.github.howshine.gitjuggler.i18n.Strings
 import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.model.RepoStatus
@@ -16,6 +18,8 @@ internal fun buildDiagnosticsText(
     buildString {
         val d = strings.diagnostics
         appendLine("${d.project}: ${binding.repoPath}")
+        appendLine("${d.appVersion}: ${AppInfo.VERSION}")
+        appendLine("${d.environment}: ${getPlatform().name}")
         appendLine("${d.validPath}: ${status.valid}")
         appendLine("${d.currentBranch}: ${status.currentBranch ?: d.detachedHead}")
         appendLine("${d.remote}: ${status.remoteHost ?: d.none}")

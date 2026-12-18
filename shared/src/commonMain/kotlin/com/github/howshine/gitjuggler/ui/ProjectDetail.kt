@@ -196,7 +196,7 @@ private fun DetailHeader(
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                status?.currentBranch ?: "—",
+                status?.currentBranch ?: if (status != null) strings.detail.detachedHead else "—",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
             )
@@ -298,10 +298,6 @@ private fun StatusCard(
                         IdentityLayers(status)
                     }
                 }
-                InfoLine(
-                    strings.detail.currentBranch,
-                    status.currentBranch ?: strings.detail.detachedHead,
-                )
                 InfoLine(strings.detail.remote, status.remoteHost ?: strings.detail.noRemote)
                 val postCheckout = if (status.postCheckoutInstalled) "✓" else "✗"
                 val prePush =
@@ -369,6 +365,13 @@ private fun RulesSection(
     val strings = LocalStrings.current
     var fallbackMenu by remember { mutableStateOf(false) }
     val fallbackIdentity = identities.find { it.id == binding.fallbackIdentityId }
+    val fallbackLabel =
+        when {
+            fallbackIdentity != null ->
+                fallbackIdentity.name + if (fallbackIdentity.enable) "" else " (${strings.common.disabled})"
+            binding.fallbackIdentityId != null -> strings.detail.stateIdentityMissing
+            else -> strings.common.notSet
+        }
     val selectableFallback = identities.filter { it.enable || it.id == binding.fallbackIdentityId }
 
     Card(
@@ -400,7 +403,7 @@ private fun RulesSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        fallbackIdentity?.name ?: strings.common.notSet,
+                        fallbackLabel,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -409,7 +412,7 @@ private fun RulesSection(
                         onClick = { fallbackMenu = true },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     ) {
-                        Text(fallbackIdentity?.name ?: strings.common.notSet)
+                        Text(fallbackLabel)
                         Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                     }
                     DropdownMenu(

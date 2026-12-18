@@ -8,6 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.github.howshine.gitjuggler.AppInfo
+import com.github.howshine.gitjuggler.getPlatform
 import com.github.howshine.gitjuggler.i18n.AppLanguage
 import com.github.howshine.gitjuggler.i18n.LocalStrings
 import com.github.howshine.gitjuggler.model.Preferences
@@ -127,6 +129,23 @@ internal fun SettingsDialog(
                 ) {
                     Text(strings.settings.openLog)
                 }
+
+                HorizontalDivider()
+                Text(strings.settings.about, style = MaterialTheme.typography.labelMedium)
+                Text(
+                    "Git Juggler v${AppInfo.VERSION}",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(
+                    getPlatform().name,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    strings.settings.license,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
 
                 maintenanceMessage?.let { NoticeText(it) }
 

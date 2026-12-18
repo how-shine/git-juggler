@@ -33,9 +33,10 @@ object ZhStrings : Strings() {
             addProject = "添加项目",
             settings = "设置",
             identities = "身份",
-            search = "搜索",
             copy = "复制",
             copied = "已复制",
+            copyFailed = "复制失败",
+            clear = "清空",
             managedSuffix = " · 托管",
             manualSuffix = " · 手动",
         )
@@ -57,7 +58,7 @@ object ZhStrings : Strings() {
             emptyHint = "添加一个 Git 仓库，为不同分支绑定身份",
             firstIdentityHint = "第一步：创建一个身份",
             noMatches = "没有匹配的项目",
-            searchPlaceholder = "搜索项目",
+            searchPlaceholder = "搜索项目 / 分支 / 身份",
             notConfigured = "未配置",
             noRemote = "无远端",
         )
@@ -177,6 +178,7 @@ object ZhStrings : Strings() {
             title = "身份",
             disabled = "已禁用",
             unused = "未使用",
+            emptyHint = "还没有身份，点击下方「添加身份」创建。",
             add = "添加身份",
             deleteTitle = "删除身份",
             formAddTitle = "添加身份",
@@ -208,6 +210,8 @@ object ZhStrings : Strings() {
             languageSystem = "跟随系统",
             languageZh = "简体中文",
             languageEn = "English",
+            about = "关于",
+            license = "许可证：MIT",
         )
 
     override val diagnostics =
@@ -243,6 +247,9 @@ object ZhStrings : Strings() {
             hooksDir = "钩子目录",
             gitVersion = "Git 版本",
             remoteUrls = "远端 URL",
+            appVersion = "应用版本",
+            environment = "运行环境",
+            copied = "诊断信息已复制",
         )
 
     override val pushPreview =

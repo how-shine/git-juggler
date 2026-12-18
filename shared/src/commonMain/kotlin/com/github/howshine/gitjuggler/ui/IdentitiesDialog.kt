@@ -19,6 +19,15 @@ import com.github.howshine.gitjuggler.model.ProjectBinding
 import com.github.howshine.gitjuggler.util.IdGeneratorUtils
 import kotlinx.coroutines.launch
 
+private fun identityUsage(
+    identityId: String,
+    bindings: List<ProjectBinding>,
+): Int =
+    bindings.sumOf { binding ->
+        binding.branches.count { it.identityId == identityId } +
+            if (binding.fallbackIdentityId == identityId) 1 else 0
+    }
+
 @Composable
 internal fun IdentitiesDialog(
     identities: List<Identity>,
@@ -65,9 +74,12 @@ internal fun IdentitiesDialog(
                     } else {
                         identities.map { if (it.id == identity.id) identity else it }
                     }
-                apply(updated, strings.identityDialog.saved)
-                adding = false
-                editing = null
+                val failure = onUpdate(updated)
+                if (failure == null) {
+                    error = null
+                    success = strings.identityDialog.saved
+                }
+                failure
             },
         )
     } else {
@@ -86,16 +98,13 @@ internal fun IdentitiesDialog(
                     success?.let { NoticeText(Notice(it, NoticeLevel.SUCCESS)) }
                     if (identities.isEmpty()) {
                         Text(
-                            strings.ruleDialog.noIdentities,
+                            strings.identityDialog.emptyHint,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else {
                         identities.forEach { identity ->
-                            val usage =
-                                bindings.sumOf { binding ->
-                                    binding.branches.count { it.identityId == identity.id }
-                                }
+                            val usage = identityUsage(identity.id, bindings)
                             Row(
                                 Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -142,7 +151,11 @@ internal fun IdentitiesDialog(
                                     },
                                 )
                                 IconButton(
-                                    onClick = { editing = identity },
+                                    onClick = {
+                                        error = null
+                                        success = null
+                                        editing = identity
+                                    },
                                     enabled = !saving,
                                     modifier = Modifier.size(32.dp),
                                 ) {
@@ -171,7 +184,14 @@ internal fun IdentitiesDialog(
                 }
             },
             confirmButton = {
-                Button(onClick = { adding = true }, enabled = !saving) {
+                Button(
+                    onClick = {
+                        error = null
+                        success = null
+                        adding = true
+                    },
+                    enabled = !saving,
+                ) {
                     Text(strings.identityDialog.add)
                 }
             },
@@ -182,10 +202,7 @@ internal fun IdentitiesDialog(
     }
 
     deleting?.let { target ->
-        val usage =
-            bindings.sumOf { binding ->
-                binding.branches.count { it.identityId == target.id }
-            }
+        val usage = identityUsage(target.id, bindings)
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text(strings.identityDialog.deleteTitle) },
@@ -215,7 +232,7 @@ internal fun IdentitiesDialog(
 private fun IdentityForm(
     identity: Identity?,
     onDismiss: () -> Unit,
-    onSave: (Identity) -> Unit,
+    onSave: suspend (Identity) -> String?,
 ) {
     val strings = LocalStrings.current
     var name by remember(identity) { mutableStateOf(identity?.name ?: "") }
@@ -223,11 +240,13 @@ private fun IdentityForm(
     var userEmail by remember(identity) { mutableStateOf(identity?.userEmail ?: "") }
     var enabled by remember(identity) { mutableStateOf(identity?.enable ?: true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     fun invalid(value: String): Boolean = value.trim().isEmpty() || value.any { it.code < 0x20 || it.code == 0x7F }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving) onDismiss() },
         title = {
             Text(
                 if (identity == null) strings.identityDialog.formAddTitle else strings.identityDialog.formEditTitle,
@@ -244,6 +263,7 @@ private fun IdentityForm(
                     label = { Text(strings.identityDialog.displayName) },
                     placeholder = { Text(strings.identityDialog.displayNamePlaceholder) },
                     singleLine = true,
+                    enabled = !saving,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -254,6 +274,7 @@ private fun IdentityForm(
                     },
                     label = { Text(strings.identityDialog.userName) },
                     singleLine = true,
+                    enabled = !saving,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -264,10 +285,11 @@ private fun IdentityForm(
                     },
                     label = { Text(strings.identityDialog.userEmail) },
                     singleLine = true,
+                    enabled = !saving,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(checked = enabled, onCheckedChange = { enabled = it })
+                    Switch(checked = enabled, onCheckedChange = { enabled = it }, enabled = !saving)
                     Spacer(Modifier.width(8.dp))
                     Text(strings.identityDialog.enable)
                 }
@@ -283,22 +305,37 @@ private fun IdentityForm(
                         error = strings.identityDialog.validationError
                         return@Button
                     }
-                    onSave(
+                    val candidate =
                         Identity(
                             id = identity?.id ?: IdGeneratorUtils.generateId(),
                             name = name.trim(),
                             userName = userName.trim(),
                             userEmail = userEmail.trim(),
                             enable = enabled,
-                        ),
-                    )
+                        )
+                    scope.launch {
+                        saving = true
+                        error = null
+                        val failure = onSave(candidate)
+                        saving = false
+                        if (failure == null) {
+                            onDismiss()
+                        } else {
+                            error = failure
+                        }
+                    }
                 },
+                enabled = !saving,
             ) {
+                if (saving) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
                 Text(strings.common.save)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(strings.common.cancel) }
+            TextButton(onClick = onDismiss, enabled = !saving) { Text(strings.common.cancel) }
         },
     )
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -42,8 +43,27 @@ internal fun ProjectSidebar(
 ) {
     val strings = LocalStrings.current
     var query by rememberSaveable { mutableStateOf("") }
+    val normalizedQuery = query.trim()
+    val ambiguousNames =
+        bindings
+            .groupingBy { it.baseName() }
+            .eachCount()
+            .filterValues { it > 1 }
+            .keys
     val filtered =
-        bindings.filter { query.isBlank() || it.repoPath.contains(query.trim(), ignoreCase = true) }
+        bindings.filter { binding ->
+            if (normalizedQuery.isEmpty()) {
+                true
+            } else {
+                val status = statuses[binding.repoPath]
+                val expected = status?.expectedIdentity
+                binding.repoPath.contains(normalizedQuery, ignoreCase = true) ||
+                    status?.currentBranch?.contains(normalizedQuery, ignoreCase = true) == true ||
+                    expected?.name?.contains(normalizedQuery, ignoreCase = true) == true ||
+                    expected?.userName?.contains(normalizedQuery, ignoreCase = true) == true ||
+                    expected?.userEmail?.contains(normalizedQuery, ignoreCase = true) == true
+            }
+        }
 
     Column(
         modifier
@@ -78,6 +98,20 @@ internal fun ProjectSidebar(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = { Text(strings.sidebar.searchPlaceholder) },
+                trailingIcon =
+                    if (query.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = strings.common.clear,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodySmall,
                 modifier =
@@ -121,7 +155,7 @@ internal fun ProjectSidebar(
             ) {
                 items(filtered, key = { it.repoPath }) { binding ->
                     SidebarItem(
-                        binding = binding,
+                        title = binding.sidebarTitle(binding.baseName() in ambiguousNames),
                         status = statuses[binding.repoPath],
                         selected = selectedPath != null && binding.repoPath == selectedPath,
                         onClick = { onSelect(binding.repoPath) },
@@ -154,14 +188,13 @@ internal fun ProjectSidebar(
 
 @Composable
 private fun SidebarItem(
-    binding: ProjectBinding,
+    title: String,
     status: RepoStatus?,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
     val strings = LocalStrings.current
     val health = status?.health ?: RepoHealth.NO_RULE
-    val name = binding.displayName()
     val branch = status?.currentBranch ?: "—"
     val identity = status?.expectedIdentity?.name ?: strings.sidebar.notConfigured
     val host = status?.remoteHost ?: strings.sidebar.noRemote
@@ -190,7 +223,7 @@ private fun SidebarItem(
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                name,
+                title,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -214,4 +247,22 @@ private fun SidebarItem(
     }
 }
 
-private fun ProjectBinding.displayName(): String = repoPath.substringAfterLast('/').substringAfterLast('\\').ifBlank { repoPath }
+private fun ProjectBinding.baseName(): String =
+    repoPath
+        .trimEnd('/', '\\')
+        .substringAfterLast('/')
+        .substringAfterLast('\\')
+        .ifBlank { repoPath }
+
+private fun ProjectBinding.sidebarTitle(ambiguous: Boolean): String {
+    val base = baseName()
+    if (!ambiguous) return base
+    val parent =
+        repoPath
+            .trimEnd('/', '\\')
+            .substringBeforeLast('/', "")
+            .substringBeforeLast('\\', "")
+            .substringAfterLast('/')
+            .substringAfterLast('\\')
+    return if (parent.isBlank()) base else "$parent/$base"
+}

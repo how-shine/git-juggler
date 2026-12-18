@@ -127,9 +127,10 @@ data class CommonStrings(
     val addProject: String,
     val settings: String,
     val identities: String,
-    val search: String,
     val copy: String,
     val copied: String,
+    val copyFailed: String,
+    val clear: String,
     val managedSuffix: String,
     val manualSuffix: String,
 )
@@ -264,6 +265,7 @@ data class IdentityDialogStrings(
     val title: String,
     val disabled: String,
     val unused: String,
+    val emptyHint: String,
     val add: String,
     val deleteTitle: String,
     val formAddTitle: String,
@@ -294,6 +296,8 @@ data class SettingsStrings(
     val languageSystem: String,
     val languageZh: String,
     val languageEn: String,
+    val about: String,
+    val license: String,
 )
 
 data class DiagnosticsStrings(
@@ -328,6 +332,9 @@ data class DiagnosticsStrings(
     val hooksDir: String,
     val gitVersion: String,
     val remoteUrls: String,
+    val appVersion: String,
+    val environment: String,
+    val copied: String,
 )
 
 data class PushPreviewStrings(

@@ -13,4 +13,7 @@ expect object DesktopUtils {
 
     /** 用系统默认程序打开文件。 */
     fun openFile(path: String): Boolean
+
+    /** 把文本复制到系统剪贴板。 */
+    fun copyText(text: String): Boolean
 }

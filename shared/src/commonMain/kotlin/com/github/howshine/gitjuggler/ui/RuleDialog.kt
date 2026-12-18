@@ -24,10 +24,14 @@ internal fun RuleDialog(
     onDismiss: () -> Unit,
     onSave: (branchName: String, identityId: String) -> Unit,
     onDelete: (() -> Unit)?,
+    initialBranch: String? = null,
 ) {
     val strings = LocalStrings.current
-    var branch by remember(existingRule) { mutableStateOf(existingRule?.branchName ?: "") }
-    var identityId by remember(existingRule) { mutableStateOf(existingRule?.identityId) }
+    var branch by remember(existingRule, initialBranch) {
+        mutableStateOf(existingRule?.branchName ?: initialBranch.orEmpty())
+    }
+    val existingIdentityId = existingRule?.identityId?.takeIf { id -> identities.any { it.id == id } }
+    var identityId by remember(existingRule, existingIdentityId) { mutableStateOf(existingIdentityId) }
     var branches by remember { mutableStateOf<List<String>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var branchMenu by remember { mutableStateOf(false) }

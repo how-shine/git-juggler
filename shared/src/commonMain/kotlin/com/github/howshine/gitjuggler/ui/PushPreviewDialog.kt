@@ -9,13 +9,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.i18n.LocalStrings
 import com.github.howshine.gitjuggler.model.Identity
 import com.github.howshine.gitjuggler.model.ProjectBinding
+import com.github.howshine.gitjuggler.util.DesktopUtils
 import com.github.howshine.gitjuggler.util.GitRepositoryUtils
 import com.github.howshine.gitjuggler.util.PushGuard
 import com.github.howshine.gitjuggler.util.PushGuardViolationKind
@@ -47,7 +46,6 @@ internal fun PushPreviewDialog(
     var menuExpanded by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableStateOf(0) }
     var copiedCommand by remember { mutableStateOf<String?>(null) }
-    val clipboard = LocalClipboardManager.current
 
     LaunchedEffect(copiedCommand) {
         if (copiedCommand != null) {
@@ -242,8 +240,9 @@ internal fun PushPreviewDialog(
                                     copyLabel = strings.common.copy,
                                     copiedLabel = strings.common.copied,
                                     onCopy = {
-                                        clipboard.setText(AnnotatedString("git commit --amend --reset-author"))
-                                        copiedCommand = "git commit --amend --reset-author"
+                                        if (DesktopUtils.copyText("git commit --amend --reset-author")) {
+                                            copiedCommand = "git commit --amend --reset-author"
+                                        }
                                     },
                                 )
                                 CommandRow(
@@ -252,10 +251,10 @@ internal fun PushPreviewDialog(
                                     copyLabel = strings.common.copy,
                                     copiedLabel = strings.common.copied,
                                     onCopy = {
-                                        clipboard.setText(
-                                            AnnotatedString("git rebase -i --exec 'git commit --amend --reset-author --no-edit'"),
-                                        )
-                                        copiedCommand = "git rebase -i --exec 'git commit --amend --reset-author --no-edit'"
+                                        val cmd = "git rebase -i --exec 'git commit --amend --reset-author --no-edit'"
+                                        if (DesktopUtils.copyText(cmd)) {
+                                            copiedCommand = cmd
+                                        }
                                     },
                                 )
                                 Text(
@@ -269,8 +268,9 @@ internal fun PushPreviewDialog(
                                     copyLabel = strings.common.copy,
                                     copiedLabel = strings.common.copied,
                                     onCopy = {
-                                        clipboard.setText(AnnotatedString("git push --no-verify"))
-                                        copiedCommand = "git push --no-verify"
+                                        if (DesktopUtils.copyText("git push --no-verify")) {
+                                            copiedCommand = "git push --no-verify"
+                                        }
                                     },
                                 )
                             }

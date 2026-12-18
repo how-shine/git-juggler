@@ -5,10 +5,24 @@ plugins {
     alias(libs.plugins.kotlinSerialization)
 }
 
+val appVersion = providers.gradleProperty("appVersion").getOrElse("1.0.0")
+
+val generateAppInfo =
+    tasks.register<Copy>("generateAppInfo") {
+        from("src/commonMain/appInfo")
+        include("AppInfo.kt.tmpl")
+        into(layout.buildDirectory.dir("generated/appInfo/kotlin/com/github/howshine/gitjuggler"))
+        expand("version" to appVersion)
+        rename { "AppInfo.kt" }
+    }
+
 kotlin {
     jvm()
 
     sourceSets {
+        named("commonMain") {
+            kotlin.srcDir(generateAppInfo)
+        }
         commonMain.dependencies {
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)

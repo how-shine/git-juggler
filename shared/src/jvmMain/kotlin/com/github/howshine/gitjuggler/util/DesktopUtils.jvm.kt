@@ -1,6 +1,8 @@
 package com.github.howshine.gitjuggler.util
 
 import java.awt.Desktop
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
 import java.io.File
 import javax.swing.JFileChooser
 import javax.swing.SwingUtilities
@@ -31,6 +33,12 @@ actual object DesktopUtils {
     actual fun openDirectory(path: String): Boolean = openPath(path)
 
     actual fun openFile(path: String): Boolean = openPath(path)
+
+    actual fun copyText(text: String): Boolean =
+        runCatching {
+            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+            true
+        }.getOrDefault(false)
 
     private fun openPath(path: String): Boolean =
         runCatching {

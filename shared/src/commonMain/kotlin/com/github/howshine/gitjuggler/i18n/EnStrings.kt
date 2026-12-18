@@ -33,9 +33,10 @@ object EnStrings : Strings() {
             addProject = "Add project",
             settings = "Settings",
             identities = "Identities",
-            search = "Search",
             copy = "Copy",
             copied = "Copied",
+            copyFailed = "Copy failed",
+            clear = "Clear",
             managedSuffix = " · managed",
             manualSuffix = " · manual",
         )
@@ -57,7 +58,7 @@ object EnStrings : Strings() {
             emptyHint = "Add a Git repository and bind identities to branches.",
             firstIdentityHint = "First: create an identity",
             noMatches = "No matching projects",
-            searchPlaceholder = "Search projects",
+            searchPlaceholder = "Search projects, branches, identities",
             notConfigured = "Not configured",
             noRemote = "No remote",
         )
@@ -177,6 +178,7 @@ object EnStrings : Strings() {
             title = "Identities",
             disabled = "Disabled",
             unused = "Unused",
+            emptyHint = "No identities yet. Click \"Add identity\" below to create one.",
             add = "Add identity",
             deleteTitle = "Delete identity",
             formAddTitle = "Add identity",
@@ -208,6 +210,8 @@ object EnStrings : Strings() {
             languageSystem = "System",
             languageZh = "简体中文",
             languageEn = "English",
+            about = "About",
+            license = "License: MIT",
         )
 
     override val diagnostics =
@@ -243,6 +247,9 @@ object EnStrings : Strings() {
             hooksDir = "Hooks directory",
             gitVersion = "Git version",
             remoteUrls = "Remote URLs",
+            appVersion = "App version",
+            environment = "Environment",
+            copied = "Diagnostics copied",
         )
 
     override val pushPreview =

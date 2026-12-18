@@ -8,9 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.github.howshine.gitjuggler.i18n.LocalStrings
 import com.github.howshine.gitjuggler.model.BranchRule
@@ -29,6 +27,7 @@ import kotlinx.coroutines.withContext
 private data class RuleRequest(
     val projectPath: String,
     val rule: BranchRule?,
+    val initialBranch: String? = null,
 )
 
 /**
@@ -47,7 +46,6 @@ fun MainScreen(
     val saveSettings = settingsContext.saveSettings
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val clipboard = LocalClipboardManager.current
 
     // 控制器只创建一次，通过 lambda 读取最新的 settings / strings / saveSettings
     val latestSettings by rememberUpdatedState(settings)
@@ -112,6 +110,10 @@ fun MainScreen(
             selectedPath != null && RepoPathUtils.matches(it.repoPath, selectedPath!!)
         }
     val selectedStatus = selectedBinding?.let { controller.statuses[it.repoPath] }
+    val initialRuleBranch =
+        selectedStatus?.currentBranch?.takeIf { branch ->
+            selectedBinding?.branches?.none { it.branchName == branch } == true
+        }
 
     Scaffold(
         snackbarHost = { AppSnackbarHost(snackbarHostState) },
@@ -159,14 +161,19 @@ fun MainScreen(
                         },
                         onDiagnostics = {
                             selectedStatus?.let { status ->
-                                clipboard.setText(
-                                    AnnotatedString(buildDiagnosticsText(selectedBinding, status, strings)),
-                                )
-                                controller.notify(strings.common.copied, NoticeLevel.SUCCESS)
+                                val copied =
+                                    DesktopUtils.copyText(buildDiagnosticsText(selectedBinding, status, strings))
+                                if (copied) {
+                                    controller.notify(strings.diagnostics.copied, NoticeLevel.SUCCESS)
+                                } else {
+                                    controller.notify(strings.common.copyFailed, NoticeLevel.ERROR)
+                                }
                             }
                         },
                         onPreviewPush = { showPreviewPush = true },
-                        onAddRule = { ruleRequest = RuleRequest(selectedBinding.repoPath, null) },
+                        onAddRule = {
+                            ruleRequest = RuleRequest(selectedBinding.repoPath, null, initialRuleBranch)
+                        },
                         onEditRule = { rule -> ruleRequest = RuleRequest(selectedBinding.repoPath, rule) },
                         onDeleteRule = { rule ->
                             pendingDeleteRule = selectedBinding to rule
@@ -221,6 +228,7 @@ fun MainScreen(
         RuleDialog(
             repoPath = request.projectPath,
             existingRule = existingRule,
+            initialBranch = request.initialBranch,
             usedBranches = targetBinding?.branches?.map { it.branchName } ?: emptyList(),
             identities = settings.identities,
             onDismiss = { ruleRequest = null },
