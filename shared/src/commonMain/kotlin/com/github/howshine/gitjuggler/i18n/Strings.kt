@@ -255,6 +255,7 @@ data class RuleDialogStrings(
     val identity: String,
     val selectIdentity: String,
     val noIdentities: String,
+    val createIdentity: String,
     val errorSelectBranch: String,
     val errorSelectIdentity: String,
     val errorDuplicate: String,

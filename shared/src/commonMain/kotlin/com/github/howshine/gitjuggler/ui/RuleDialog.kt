@@ -2,6 +2,7 @@ package com.github.howshine.gitjuggler.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,6 +22,7 @@ internal fun RuleDialog(
     existingRule: BranchRule?,
     usedBranches: List<String>,
     identities: List<Identity>,
+    onCreateIdentity: suspend (Identity) -> String?,
     onDismiss: () -> Unit,
     onSave: (branchName: String, identityId: String) -> Unit,
     onDelete: (() -> Unit)?,
@@ -32,6 +34,8 @@ internal fun RuleDialog(
     }
     val existingIdentityId = existingRule?.identityId?.takeIf { id -> identities.any { it.id == id } }
     var identityId by remember(existingRule, existingIdentityId) { mutableStateOf(existingIdentityId) }
+    var createdIdentities by remember { mutableStateOf<List<Identity>>(emptyList()) }
+    var creatingIdentity by remember { mutableStateOf(false) }
     var branches by remember { mutableStateOf<List<String>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var branchMenu by remember { mutableStateOf(false) }
@@ -50,8 +54,26 @@ internal fun RuleDialog(
         loading = false
     }
 
-    val selectableIdentities = identities.filter { it.enable || it.id == identityId }
-    val selectedIdentity = identities.find { it.id == identityId }
+    val availableIdentities = (identities + createdIdentities).distinctBy { it.id }
+    val selectableIdentities = availableIdentities.filter { it.enable || it.id == identityId }
+    val selectedIdentity = availableIdentities.find { it.id == identityId }
+
+    if (creatingIdentity) {
+        IdentityForm(
+            identity = null,
+            onDismiss = { creatingIdentity = false },
+            onSave = { identity ->
+                val failure = onCreateIdentity(identity)
+                if (failure == null) {
+                    createdIdentities = createdIdentities + identity
+                    if (identity.enable) identityId = identity.id
+                    error = null
+                }
+                failure
+            },
+        )
+        return
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -130,6 +152,11 @@ internal fun RuleDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
+                    TextButton(onClick = { creatingIdentity = true }) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(strings.ruleDialog.createIdentity)
+                    }
                 }
 
                 error?.let {

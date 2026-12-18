@@ -231,6 +231,15 @@ fun MainScreen(
             initialBranch = request.initialBranch,
             usedBranches = targetBinding?.branches?.map { it.branchName } ?: emptyList(),
             identities = settings.identities,
+            onCreateIdentity = { identity ->
+                val updated = settings.copy(identities = settings.identities + identity)
+                val saved = saveSettings(updated)
+                if (saved.isFailure) {
+                    strings.saveFailed(saved.exceptionOrNull()?.message ?: strings.common.notSet)
+                } else {
+                    null
+                }
+            },
             onDismiss = { ruleRequest = null },
             onSave = { branch, identityId ->
                 if (targetBinding != null) {

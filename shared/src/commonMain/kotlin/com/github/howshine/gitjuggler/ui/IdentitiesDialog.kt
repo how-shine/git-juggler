@@ -229,7 +229,7 @@ internal fun IdentitiesDialog(
 }
 
 @Composable
-private fun IdentityForm(
+internal fun IdentityForm(
     identity: Identity?,
     onDismiss: () -> Unit,
     onSave: suspend (Identity) -> String?,
