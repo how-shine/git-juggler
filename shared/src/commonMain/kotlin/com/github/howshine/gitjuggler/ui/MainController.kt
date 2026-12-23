@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -106,18 +107,26 @@ class MainController(
                     }
                 if (result.success) emptyList() else listOf(s.hookMessage(result.error))
             } else {
-                updated.projectBindings
-                    .filter { it.hasIdentityConfig() }
-                    .mapNotNull { binding ->
-                        val result = GitHookUtils.installHook(binding.repoPath, updated)
-                        if (result.success) {
-                            null
-                        } else {
-                            val message = "${binding.repoPath}: ${s.hookMessage(result.error)}"
-                            AppLog.write(message)
-                            message
-                        }
-                    }
+                coroutineScope {
+                    val semaphore = Semaphore(4)
+                    updated.projectBindings
+                        .filter { it.hasIdentityConfig() }
+                        .map { binding ->
+                            async {
+                                semaphore.withPermit {
+                                    val result = GitHookUtils.installHook(binding.repoPath, updated)
+                                    if (result.success) {
+                                        null
+                                    } else {
+                                        val message = "${binding.repoPath}: ${s.hookMessage(result.error)}"
+                                        AppLog.write(message)
+                                        message
+                                    }
+                                }
+                            }
+                        }.awaitAll()
+                        .filterNotNull()
+                }
             }
         }
 

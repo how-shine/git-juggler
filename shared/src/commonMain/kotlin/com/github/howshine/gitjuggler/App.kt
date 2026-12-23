@@ -32,9 +32,13 @@ import com.github.howshine.gitjuggler.util.GitHookUtils
 import com.github.howshine.gitjuggler.util.LocalSettings
 import com.github.howshine.gitjuggler.util.SettingsContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /**
@@ -76,22 +80,28 @@ fun App() {
         settings = loaded
         val strings = stringsFor(AppLanguage.resolve(loaded.preferences.language))
 
-        // 启动即收敛：把每个已配置规则的项目的钩子和身份同步到设置里的期望状态
+        // 启动即收敛：并发同步每个已配置规则的项目的钩子和身份
         startupWarnings =
             withContext(Dispatchers.IO) {
+                val semaphore = Semaphore(4)
                 loaded.projectBindings
                     .filter { it.hasIdentityConfig() }
-                    .mapNotNull { binding ->
-                        val result = GitHookUtils.installHook(binding.repoPath, loaded)
-                        if (result.success) {
-                            null
-                        } else {
-                            val reason = result.error?.let { strings.hookError(it) } ?: strings.common.notSet
-                            val message = "${strings.app.startupSyncFailed}: ${binding.repoPath} — $reason"
-                            AppLog.write(message)
-                            message
+                    .map { binding ->
+                        async {
+                            semaphore.withPermit {
+                                val result = GitHookUtils.installHook(binding.repoPath, loaded)
+                                if (result.success) {
+                                    null
+                                } else {
+                                    val reason = result.error?.let { strings.hookError(it) } ?: strings.common.notSet
+                                    val message = "${strings.app.startupSyncFailed}: ${binding.repoPath} — $reason"
+                                    AppLog.write(message)
+                                    message
+                                }
+                            }
                         }
-                    }
+                    }.awaitAll()
+                    .filterNotNull()
             }
     }
 
@@ -186,7 +196,6 @@ fun App() {
                 SettingsContext(
                     settings = settings!!,
                     saveSettings = { newSettings -> saveSettings(newSettings) },
-                    reloadSettings = { reloadSettings() },
                 ),
         ) {
             // ⭐ 用 GitJugglerTheme 包裹 MainScreen，传入计算好的 darkTheme

@@ -15,11 +15,10 @@ actual object DotGitJugglerDirectoryUtils {
     private val dotGitJugglerPath: Path = Path.of(System.getProperty("user.home"), ".git-juggler")
     private val settingsJsonPath: Path = dotGitJugglerPath.resolve("settings.json")
 
-    // 配置 JSON 序列化器：启用美化打印（方便用户手动查看/编辑），忽略未知键（兼容旧版本配置）
+    // 配置 JSON 序列化器：启用美化打印（方便用户手动查看/编辑）
     private val json =
         Json {
             prettyPrint = true
-            ignoreUnknownKeys = true
             encodeDefaults = true // 即使字段为 null 也会显式写出，让配置文件更完整
         }
 
