@@ -24,6 +24,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private const val PROJECT_REPO_URL = "https://github.com/how-shine/git-juggler"
+
 private data class RuleRequest(
     val projectPath: String,
     val rule: BranchRule?,
@@ -77,9 +79,13 @@ fun MainScreen(
 
     LaunchedEffect(startupWarnings) {
         if (startupWarnings.isEmpty()) return@LaunchedEffect
-        startupWarnings.forEach {
-            snackbarHostState.showNotice(Notice(it, NoticeLevel.WARNING))
-        }
+        val message =
+            if (startupWarnings.size == 1) {
+                startupWarnings.single()
+            } else {
+                strings.startupSyncFailedCount(startupWarnings.size)
+            }
+        snackbarHostState.showNotice(Notice(message, NoticeLevel.WARNING))
         onStartupWarningsShown()
     }
 
@@ -320,6 +326,20 @@ fun MainScreen(
                     Notice(strings.openFailed(path), NoticeLevel.ERROR)
                 }
             },
+            onOpenRepo = {
+                if (DesktopUtils.openUrl(PROJECT_REPO_URL)) {
+                    null
+                } else {
+                    Notice(strings.openFailed(PROJECT_REPO_URL), NoticeLevel.ERROR)
+                }
+            },
+            onOpenLicense = {
+                if (DesktopUtils.openLicense()) {
+                    null
+                } else {
+                    Notice(strings.openFailed("LICENSE"), NoticeLevel.ERROR)
+                }
+            },
             onSave = { preferences ->
                 val saved = saveSettings(settings.copy(preferences = preferences))
                 if (saved.isFailure) {
@@ -383,111 +403,68 @@ fun MainScreen(
     }
 
     pendingDeleteRule?.let { (binding, rule) ->
-        AlertDialog(
-            onDismissRequest = { pendingDeleteRule = null },
-            title = { Text(strings.detail.branchRules) },
-            text = { Text(strings.ruleDeleteConfirm(rule.branchName)) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val updated =
-                            settings.copy(
-                                projectBindings =
-                                    settings.projectBindings.map {
-                                        if (it.repoPath == binding.repoPath) {
-                                            it.copy(branches = it.branches.filterNot { r -> r.id == rule.id })
-                                        } else {
-                                            it
-                                        }
-                                    },
-                            )
-                        pendingDeleteRule = null
-                        controller.persist(updated, binding.repoPath, successMessage = strings.detail.ruleDeleted)
-                    },
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                        ),
-                ) {
-                    Text(strings.common.delete)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteRule = null }) { Text(strings.common.cancel) }
+        DeleteRuleConfirmDialog(
+            branchName = rule.branchName,
+            onDismiss = { pendingDeleteRule = null },
+            onConfirm = {
+                val updated =
+                    settings.copy(
+                        projectBindings =
+                            settings.projectBindings.map {
+                                if (it.repoPath == binding.repoPath) {
+                                    it.copy(branches = it.branches.filterNot { r -> r.id == rule.id })
+                                } else {
+                                    it
+                                }
+                            },
+                    )
+                pendingDeleteRule = null
+                controller.persist(updated, binding.repoPath, successMessage = strings.detail.ruleDeleted)
             },
         )
     }
 
     if (pendingUninstall) {
         selectedBinding?.let { binding ->
-            AlertDialog(
-                onDismissRequest = { pendingUninstall = false },
-                title = { Text(strings.detail.uninstallHooks) },
-                text = { Text(strings.detail.uninstallConfirm) },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            pendingUninstall = false
-                            scope.launch {
-                                val result = GitHookUtils.uninstallHook(binding.repoPath)
-                                if (result.success) {
-                                    controller.notify(strings.errors.uninstallSuccess, NoticeLevel.SUCCESS)
-                                } else {
-                                    controller.notify(strings.hookMessage(result.error))
-                                }
-                                controller.refresh(settings)
-                            }
-                        },
-                        colors =
-                            ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error,
-                            ),
-                    ) {
-                        Text(strings.common.uninstall)
+            UninstallHooksConfirmDialog(
+                onDismiss = { pendingUninstall = false },
+                onConfirm = {
+                    pendingUninstall = false
+                    scope.launch {
+                        val result = GitHookUtils.uninstallHook(binding.repoPath)
+                        if (result.success) {
+                            controller.notify(strings.errors.uninstallSuccess, NoticeLevel.SUCCESS)
+                        } else {
+                            controller.notify(strings.hookMessage(result.error))
+                        }
+                        controller.refresh(settings)
                     }
-                },
-                dismissButton = {
-                    TextButton(onClick = { pendingUninstall = false }) { Text(strings.common.cancel) }
                 },
             )
         }
     }
 
     pendingRemove?.let { binding ->
-        AlertDialog(
-            onDismissRequest = { pendingRemove = null },
-            title = { Text(strings.detail.removeProject) },
-            text = { Text(strings.projectRemoveConfirm(binding.repoPath)) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val updated =
-                            settings.copy(
-                                projectBindings =
-                                    settings.projectBindings.filterNot {
-                                        it.repoPath == binding.repoPath
-                                    },
-                            )
-                        controller.persist(
-                            updated,
-                            binding.repoPath,
-                            successMessage = strings.detail.projectRemoved,
-                        )
-                        if (selectedBinding?.repoPath == binding.repoPath) {
-                            selectedPath = null
-                        }
-                        pendingRemove = null
-                    },
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                        ),
-                ) {
-                    Text(strings.common.remove)
+        RemoveProjectConfirmDialog(
+            repoPath = binding.repoPath,
+            onDismiss = { pendingRemove = null },
+            onConfirm = {
+                val updated =
+                    settings.copy(
+                        projectBindings =
+                            settings.projectBindings.filterNot {
+                                it.repoPath == binding.repoPath
+                            },
+                    )
+                controller.persist(
+                    updated,
+                    binding.repoPath,
+                    successMessage = strings.detail.projectRemoved,
+                )
+                if (selectedBinding?.repoPath == binding.repoPath) {
+                    selectedPath = null
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingRemove = null }) { Text(strings.common.cancel) }
+                pendingRemove = null
             },
         )
     }

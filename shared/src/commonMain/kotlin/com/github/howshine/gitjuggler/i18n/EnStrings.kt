@@ -14,20 +14,15 @@ object EnStrings : Strings() {
             delete = "Delete",
             close = "Close",
             retry = "Retry",
-            refresh = "Refresh",
             add = "Add",
             remove = "Remove",
             uninstall = "Uninstall",
             edit = "Edit",
-            none = "None",
             notSet = "Not set",
             yes = "Yes",
             no = "No",
-            enabled = "Enabled",
             disabled = "Disabled",
-            current = "Current",
-            effective = "Effective",
-            openFolder = "Open folder",
+            disable = "Disable",
             copyDiagnostics = "Copy diagnostics",
             repair = "Repair",
             addProject = "Add project",
@@ -77,7 +72,6 @@ object EnStrings : Strings() {
             actual = "Actual",
             expectedUnavailable = "Rule or fallback identity unavailable",
             expectedNoRule = "No matching rule (global identity)",
-            identity = "Identity",
             source = "Source",
             nameMismatchHint = "Name differs from the rule (informational only; the push guard checks email).",
             unmanagedLocalWarning = "⚠ The repository-level identity was not written by Git Juggler and may be overwritten when switching branches.",
@@ -182,6 +176,7 @@ object EnStrings : Strings() {
             emptyHint = "No identities yet. Click \"Add identity\" below to create one.",
             add = "Add identity",
             deleteTitle = "Delete identity",
+            disableTitle = "Disable identity",
             formAddTitle = "Add identity",
             formEditTitle = "Edit identity",
             displayName = "Display name",
@@ -213,6 +208,8 @@ object EnStrings : Strings() {
             languageEn = "English",
             about = "About",
             license = "License: MIT",
+            openRepo = "GitHub repository",
+            openLicense = "View license",
         )
 
     override val diagnostics =
@@ -299,14 +296,22 @@ object EnStrings : Strings() {
         message: String?,
     ) = "Git Juggler encountered an error. See the log:\n$logPath\n\n${message ?: ""}"
 
-    override fun rulesUsage(count: Int) =
-        when (count) {
-            0 -> identityDialog.unused
-            1 -> "Used by 1 rule"
-            else -> "Used by $count rules"
+    override fun identityUsage(
+        branchRules: Int,
+        fallbacks: Int,
+    ): String =
+        when {
+            branchRules == 0 && fallbacks == 0 -> identityDialog.unused
+            fallbacks == 0 -> "Used by $branchRules ${if (branchRules == 1) "rule" else "rules"}"
+            branchRules == 0 -> "Fallback for $fallbacks ${if (fallbacks == 1) "project" else "projects"}"
+            else ->
+                "Used by $branchRules ${if (branchRules == 1) "rule" else "rules"} · " +
+                    "fallback for $fallbacks ${if (fallbacks == 1) "project" else "projects"}"
         }
 
     override fun syncedProjects(count: Int) = if (count == 1) "Synced 1 project" else "Synced $count projects"
+
+    override fun startupSyncFailedCount(count: Int) = "Startup sync failed for $count ${if (count == 1) "project" else "projects"}; see the log for details."
 
     override fun hookVersionMismatch(
         actual: Int,
@@ -330,15 +335,37 @@ object EnStrings : Strings() {
 
     override fun ruleDeleteConfirm(branch: String) = "Delete the rule for \"$branch\"? The branch will fall back to the repository or global identity."
 
+    private fun usagePhrase(
+        branchRules: Int,
+        fallbacks: Int,
+    ): String =
+        buildList {
+            if (branchRules > 0) add("$branchRules ${if (branchRules == 1) "rule" else "rules"}")
+            if (fallbacks > 0) add("$fallbacks ${if (fallbacks == 1) "project fallback" else "project fallbacks"}")
+        }.joinToString(" and ")
+
     override fun identityDeleteConfirm(
         name: String,
-        usage: Int,
+        branchRules: Int,
+        fallbacks: Int,
     ): String =
-        if (usage == 0) {
+        if (branchRules == 0 && fallbacks == 0) {
             "Delete \"$name\"?"
         } else {
-            "Delete \"$name\"? It is used by $usage ${if (usage == 1) "rule" else "rules"}; " +
+            "Delete \"$name\"? It is used by ${usagePhrase(branchRules, fallbacks)}; " +
                 "those rules will show \"Identity unavailable\"."
+        }
+
+    override fun identityDisableConfirm(
+        name: String,
+        branchRules: Int,
+        fallbacks: Int,
+    ): String =
+        if (branchRules == 0 && fallbacks == 0) {
+            "Disable \"$name\"?"
+        } else {
+            "Disable \"$name\"? It is used by ${usagePhrase(branchRules, fallbacks)}; " +
+                "those rules will show \"Identity disabled\"."
         }
 
     override fun saveFailed(detail: String) = "Save failed: $detail"

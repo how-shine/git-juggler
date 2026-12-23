@@ -23,6 +23,8 @@ internal fun SettingsDialog(
     onSyncAll: suspend () -> Notice,
     onOpenConfigDir: () -> Notice?,
     onOpenLog: () -> Notice?,
+    onOpenRepo: () -> Notice?,
+    onOpenLicense: () -> Notice?,
     /** 返回 null 表示保存成功；返回字符串表示失败原因。 */
     onSave: suspend (Preferences) -> String?,
     onDismiss: () -> Unit,
@@ -146,6 +148,20 @@ internal fun SettingsDialog(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = { onOpenRepo()?.let { maintenanceMessage = it } },
+                        enabled = !saving,
+                    ) {
+                        Text(strings.settings.openRepo)
+                    }
+                    TextButton(
+                        onClick = { onOpenLicense()?.let { maintenanceMessage = it } },
+                        enabled = !saving,
+                    ) {
+                        Text(strings.settings.openLicense)
+                    }
+                }
 
                 maintenanceMessage?.let { NoticeText(it) }
 

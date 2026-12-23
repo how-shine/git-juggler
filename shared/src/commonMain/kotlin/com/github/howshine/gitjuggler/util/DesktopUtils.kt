@@ -16,4 +16,10 @@ expect object DesktopUtils {
 
     /** 把文本复制到系统剪贴板。 */
     fun copyText(text: String): Boolean
+
+    /** 用系统默认浏览器打开链接。 */
+    fun openUrl(url: String): Boolean
+
+    /** 用系统默认程序打开内置的许可证文件。 */
+    fun openLicense(): Boolean
 }

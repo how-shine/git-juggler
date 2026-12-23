@@ -14,20 +14,15 @@ object ZhStrings : Strings() {
             delete = "删除",
             close = "关闭",
             retry = "重试",
-            refresh = "刷新",
             add = "添加",
             remove = "移除",
             uninstall = "卸载",
             edit = "编辑",
-            none = "无",
             notSet = "未设置",
             yes = "是",
             no = "否",
-            enabled = "已启用",
             disabled = "已禁用",
-            current = "当前",
-            effective = "生效",
-            openFolder = "打开目录",
+            disable = "禁用",
             copyDiagnostics = "复制诊断",
             repair = "修复",
             addProject = "添加项目",
@@ -77,7 +72,6 @@ object ZhStrings : Strings() {
             actual = "实际",
             expectedUnavailable = "规则或兜底身份不可用",
             expectedNoRule = "未匹配规则（使用全局身份）",
-            identity = "身份",
             source = "来源",
             nameMismatchHint = "姓名与规则不一致（仅提醒，推送守卫以邮箱为准）",
             unmanagedLocalWarning = "⚠ 仓库级身份不是 Git Juggler 写入的，切换分支时可能被覆盖。",
@@ -182,6 +176,7 @@ object ZhStrings : Strings() {
             emptyHint = "还没有身份，点击下方「添加身份」创建。",
             add = "添加身份",
             deleteTitle = "删除身份",
+            disableTitle = "禁用身份",
             formAddTitle = "添加身份",
             formEditTitle = "编辑身份",
             displayName = "显示名称",
@@ -213,6 +208,8 @@ object ZhStrings : Strings() {
             languageEn = "English",
             about = "关于",
             license = "许可证：MIT",
+            openRepo = "GitHub 仓库",
+            openLicense = "查看许可证",
         )
 
     override val diagnostics =
@@ -299,9 +296,20 @@ object ZhStrings : Strings() {
         message: String?,
     ) = "Git Juggler 发生错误，详情见日志：\n$logPath\n\n${message ?: ""}"
 
-    override fun rulesUsage(count: Int) = if (count == 0) identityDialog.unused else "被 $count 条规则使用"
+    override fun identityUsage(
+        branchRules: Int,
+        fallbacks: Int,
+    ): String =
+        when {
+            branchRules == 0 && fallbacks == 0 -> identityDialog.unused
+            fallbacks == 0 -> "被 $branchRules 条分支规则使用"
+            branchRules == 0 -> "作为 $fallbacks 个项目的兜底身份"
+            else -> "被 $branchRules 条分支规则使用 · $fallbacks 个项目兜底"
+        }
 
     override fun syncedProjects(count: Int) = "已同步 $count 个项目"
+
+    override fun startupSyncFailedCount(count: Int) = "$count 个项目启动同步失败，详情见日志。"
 
     override fun hookVersionMismatch(
         actual: Int,
@@ -320,14 +328,35 @@ object ZhStrings : Strings() {
 
     override fun ruleDeleteConfirm(branch: String) = "删除「$branch」的规则吗？该分支会回退到仓库原有或全局身份。"
 
+    private fun usagePhrase(
+        branchRules: Int,
+        fallbacks: Int,
+    ): String =
+        buildList {
+            if (branchRules > 0) add("$branchRules 条分支规则")
+            if (fallbacks > 0) add("$fallbacks 个项目兜底")
+        }.joinToString("、")
+
     override fun identityDeleteConfirm(
         name: String,
-        usage: Int,
+        branchRules: Int,
+        fallbacks: Int,
     ): String =
-        if (usage == 0) {
+        if (branchRules == 0 && fallbacks == 0) {
             "确定删除「$name」吗？"
         } else {
-            "确定删除「$name」吗？它正被 $usage 条规则使用，删除后这些规则会显示「身份已失效」。"
+            "确定删除「$name」吗？它正用于${usagePhrase(branchRules, fallbacks)}，删除后相关规则会显示「身份已失效」。"
+        }
+
+    override fun identityDisableConfirm(
+        name: String,
+        branchRules: Int,
+        fallbacks: Int,
+    ): String =
+        if (branchRules == 0 && fallbacks == 0) {
+            "确定禁用「$name」吗？"
+        } else {
+            "确定禁用「$name」吗？它正用于${usagePhrase(branchRules, fallbacks)}，禁用后相关规则会显示「身份已禁用」。"
         }
 
     override fun saveFailed(detail: String) = "保存失败：$detail"

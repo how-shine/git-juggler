@@ -33,9 +33,14 @@ abstract class Strings {
         message: String?,
     ): String
 
-    abstract fun rulesUsage(count: Int): String
+    abstract fun identityUsage(
+        branchRules: Int,
+        fallbacks: Int,
+    ): String
 
     abstract fun syncedProjects(count: Int): String
+
+    abstract fun startupSyncFailedCount(count: Int): String
 
     abstract fun hookVersionMismatch(
         actual: Int,
@@ -56,7 +61,14 @@ abstract class Strings {
 
     abstract fun identityDeleteConfirm(
         name: String,
-        usage: Int,
+        branchRules: Int,
+        fallbacks: Int,
+    ): String
+
+    abstract fun identityDisableConfirm(
+        name: String,
+        branchRules: Int,
+        fallbacks: Int,
     ): String
 
     abstract fun saveFailed(detail: String): String
@@ -108,20 +120,15 @@ data class CommonStrings(
     val delete: String,
     val close: String,
     val retry: String,
-    val refresh: String,
     val add: String,
     val remove: String,
     val uninstall: String,
     val edit: String,
-    val none: String,
     val notSet: String,
     val yes: String,
     val no: String,
-    val enabled: String,
     val disabled: String,
-    val current: String,
-    val effective: String,
-    val openFolder: String,
+    val disable: String,
     val copyDiagnostics: String,
     val repair: String,
     val addProject: String,
@@ -168,7 +175,6 @@ data class DetailStrings(
     val actual: String,
     val expectedUnavailable: String,
     val expectedNoRule: String,
-    val identity: String,
     val source: String,
     val nameMismatchHint: String,
     val unmanagedLocalWarning: String,
@@ -269,6 +275,7 @@ data class IdentityDialogStrings(
     val emptyHint: String,
     val add: String,
     val deleteTitle: String,
+    val disableTitle: String,
     val formAddTitle: String,
     val formEditTitle: String,
     val displayName: String,
@@ -299,6 +306,8 @@ data class SettingsStrings(
     val languageEn: String,
     val about: String,
     val license: String,
+    val openRepo: String,
+    val openLicense: String,
 )
 
 data class DiagnosticsStrings(

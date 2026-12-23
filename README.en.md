@@ -107,7 +107,7 @@ The status card can copy diagnostic information with one click (including hooks 
 Identity rows show the configuration source (global / repository local / worktree) and can be expanded to inspect each layer.
 If the repository-level identity was not written by Git Juggler, the UI warns that it may be overwritten.
 The window refreshes on focus gain, and can also be refreshed manually.
-Projects support changing paths; deleting rules and uninstalling hooks require confirmation. When no identity is available, the rule dialog lets you create one on the spot.
+Projects support changing paths; deleting rules and uninstalling hooks require confirmation. The rule dialog lets you create a new identity at any time.
 
 Status indicators:
 
