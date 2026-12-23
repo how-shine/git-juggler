@@ -17,6 +17,9 @@ val generateAppInfo =
     }
 
 kotlin {
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
     jvm()
 
     sourceSets {
@@ -42,7 +45,9 @@ kotlin {
         }
         jvmTest.dependencies {
             implementation(libs.compose.uiTestJUnit4)
-            implementation(compose.desktop.currentOs)
+            implementation(libs.compose.ui)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
         }
     }
 }

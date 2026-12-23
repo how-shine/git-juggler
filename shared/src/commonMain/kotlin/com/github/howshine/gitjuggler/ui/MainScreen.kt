@@ -117,8 +117,12 @@ fun MainScreen(
         }
     val selectedStatus = selectedBinding?.let { controller.statuses[it.repoPath] }
     val initialRuleBranch =
-        selectedStatus?.currentBranch?.takeIf { branch ->
-            selectedBinding?.branches?.none { it.branchName == branch } == true
+        if (selectedBinding == null) {
+            null
+        } else {
+            selectedStatus?.currentBranch?.takeIf { branch ->
+                selectedBinding.branches.none { it.branchName == branch }
+            }
         }
 
     Scaffold(

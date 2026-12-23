@@ -16,7 +16,7 @@ actual object AppLog {
 
     actual fun write(message: String) {
         println("[Git Juggler] $message")
-        runCatching {
+        try {
             Files.createDirectories(logDir)
             synchronized(lock) {
                 if (Files.exists(logFile) && Files.size(logFile) > MAX_BYTES) {
@@ -33,13 +33,17 @@ actual object AppLog {
                     StandardOpenOption.APPEND,
                 )
             }
+        } catch (_: Exception) {
+            // Logging must never crash the app.
         }
     }
 
     actual fun ensureExists() {
-        runCatching {
+        try {
             Files.createDirectories(logDir)
             if (!Files.exists(logFile)) Files.createFile(logFile)
+        } catch (_: Exception) {
+            // Best effort: the caller will show an error if the file cannot be opened.
         }
     }
 
