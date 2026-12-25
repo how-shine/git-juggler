@@ -47,11 +47,29 @@ Common tasks:
 .\gradlew.bat ktlintCheck
 .\gradlew.bat ktlintFormat
 
-# Package for the current OS (version comes from appVersion in gradle.properties)
+# Local debug package (no ProGuard shrinking)
 .\gradlew.bat :desktopApp:packageDistributionForCurrentOS
+
+# Release package (ProGuard-shrunk, recommended for distribution; version comes from appVersion in gradle.properties)
+.\gradlew.bat :desktopApp:packageReleaseDistributionForCurrentOS
 ```
 
 > Running UI tests on headless Linux requires `xvfb-run -a`; CI handles this per platform.
+> Debug packages go to `desktopApp/build/compose/binaries/main`; release packages go to `desktopApp/build/compose/binaries/main-release`.
+
+### Release process
+
+1. Update `appVersion` in `gradle.properties` (for example `1.0.1`) and commit the change.
+2. Create and push a matching tag:
+   ```powershell
+   git tag v1.0.1
+   git push origin v1.0.1
+   ```
+3. The GitHub Actions `Release` workflow verifies that the tag matches `appVersion`, runs `packageReleaseMsi` / `packageReleaseDmg` / `packageReleaseDeb` on Windows / macOS / Linux respectively, uploads MSI / DMG / DEB, and creates the GitHub Release.
+4. Manually triggering `workflow_dispatch` only builds and uploads Actions artifacts; it does not create a Release.
+
+> Windows MSI uses a fixed `upgradeUuid` so newer versions can replace older installations; do not change it after release.
+> Installers are not code-signed / notarized yet; publishing publicly requires Windows code signing and macOS notarization certificates configured as GitHub Secrets. macOS builds produce Apple Silicon (arm64) packages by default.
 
 ### Commit identity and push guard (core features)
 

@@ -47,11 +47,29 @@ Git Juggler 是一个跨平台桌面工具，用来管理 Git 仓库的提交身
 .\gradlew.bat ktlintCheck
 .\gradlew.bat ktlintFormat
 
-# 编译打包（版本号读取 gradle.properties 中的 appVersion）
+# 本地调试打包（不做 ProGuard 精简）
 .\gradlew.bat :desktopApp:packageDistributionForCurrentOS
+
+# 发布打包（ProGuard 精简，推荐用于分发；版本号读取 gradle.properties 中的 appVersion）
+.\gradlew.bat :desktopApp:packageReleaseDistributionForCurrentOS
 ```
 
 > 在 Linux 无显示环境运行 UI 测试时需要 `xvfb-run -a`；CI 已按平台处理。
+> 调试打包输出到 `desktopApp/build/compose/binaries/main`，发布打包输出到 `desktopApp/build/compose/binaries/main-release`。
+
+### 发布流程
+
+1. 修改 `gradle.properties` 中的 `appVersion`（例如 `1.0.1`）并提交代码。
+2. 创建并推送同版本 tag：
+   ```powershell
+   git tag v1.0.1
+   git push origin v1.0.1
+   ```
+3. GitHub Actions 的 `Release` workflow 会校验 tag 与 `appVersion` 一致，在 Windows / macOS / Linux 上分别执行 `packageReleaseMsi` / `packageReleaseDmg` / `packageReleaseDeb`，上传 MSI / DMG / DEB 并创建 GitHub Release。
+4. 手动触发 `workflow_dispatch` 只会打包并上传 Actions artifact，不会创建 Release。
+
+> Windows MSI 使用固定的 `upgradeUuid` 支持新版本覆盖升级，发布后不要修改该值。
+> 当前安装包尚未配置 Windows 代码签名和 macOS 公证；公开发布前需要准备对应证书和 GitHub Secrets。macOS 构建默认产出 Apple Silicon（arm64）包。
 
 ### 提交身份与推送守卫（核心功能）
 
