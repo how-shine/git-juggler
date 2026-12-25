@@ -11,16 +11,19 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 
+internal val settingsJsonFormat =
+    Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+        encodeDefaults = true // 即使字段为 null 也会显式写出，让配置文件更完整
+    }
+
 actual object DotGitJugglerDirectoryUtils {
     private val dotGitJugglerPath: Path = Path.of(System.getProperty("user.home"), ".git-juggler")
     private val settingsJsonPath: Path = dotGitJugglerPath.resolve("settings.json")
 
     // 配置 JSON 序列化器：启用美化打印（方便用户手动查看/编辑）
-    private val json =
-        Json {
-            prettyPrint = true
-            encodeDefaults = true // 即使字段为 null 也会显式写出，让配置文件更完整
-        }
+    private val json = settingsJsonFormat
 
     // 串行化写入，避免连续修改时后一次保存被前一次覆盖
     private val writeMutex = Mutex()
