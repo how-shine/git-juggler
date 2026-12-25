@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
@@ -82,7 +81,7 @@ fun noticeIcon(level: NoticeLevel): ImageVector =
         NoticeLevel.SUCCESS -> Icons.Default.CheckCircle
         NoticeLevel.INFO -> Icons.Default.Info
         NoticeLevel.WARNING -> Icons.Default.Warning
-        NoticeLevel.ERROR -> Icons.Default.Error
+        NoticeLevel.ERROR -> ErrorIcon
     }
 
 private data class AppSnackbarVisuals(

@@ -2,7 +2,6 @@ package com.github.howshine.gitjuggler.ui
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.MaterialTheme
@@ -41,5 +40,5 @@ internal fun RepoHealth.icon(): ImageVector =
         RepoHealth.OK -> Icons.Default.CheckCircle
         RepoHealth.NO_RULE -> Icons.Default.Info
         RepoHealth.BROKEN_RULE, RepoHealth.HOOK_MISSING -> Icons.Default.Warning
-        RepoHealth.DRIFT, RepoHealth.INVALID -> Icons.Default.Error
+        RepoHealth.DRIFT, RepoHealth.INVALID -> ErrorIcon
     }
