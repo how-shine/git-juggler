@@ -1,9 +1,0 @@
-package com.github.howshine.gitjuggler
-
-class JVMPlatform : Platform {
-    override val name: String =
-        "${System.getProperty("os.name")} ${System.getProperty("os.version")} · " +
-            "Java ${System.getProperty("java.version")}"
-}
-
-actual fun getPlatform(): Platform = JVMPlatform()

@@ -13,7 +13,7 @@ val generateAppInfo =
     tasks.register<Copy>("generateAppInfo") {
         from("src/commonMain/appInfo")
         include("AppInfo.kt.tmpl")
-        into(layout.buildDirectory.dir("generated/appInfo/kotlin/com/github/howshine/gitjuggler"))
+        into(layout.buildDirectory.dir("generated/appInfo/kotlin/org/howshine/gitjuggler"))
         expand("version" to appVersion)
         rename { "AppInfo.kt" }
     }

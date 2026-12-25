@@ -19,7 +19,7 @@ dependencies {
 
 compose.desktop {
     application {
-        mainClass = "com.github.howshine.gitjuggler.MainKt"
+        mainClass = "org.howshine.gitjuggler.MainKt"
 
         nativeDistributions {
             // 1. 指定要生成的安装包格式（必填）
@@ -69,13 +69,16 @@ compose.desktop {
                 iconFile.set(project.file("icons/app_icon.icns"))
 
                 // 应用包标识符（遵循反向域名格式）
-                bundleID = "com.howshine.gitjuggler"
+                bundleID = "org.howshine.gitjuggler"
             }
 
             // Linux 专属配置
             linux {
                 // 应用图标（必须是 .png 格式）
                 iconFile.set(project.file("icons/app_icon.png"))
+
+                // Debian 包名（小写、稳定）
+                packageName = "git-juggler"
 
                 // 软件包维护者邮箱
                 debMaintainer = "hello@howshine.org"
