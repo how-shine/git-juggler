@@ -15,8 +15,6 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
     implementation(libs.kotlinx.coroutinesSwing)
-
-    implementation(libs.compose.uiToolingPreview)
 }
 
 compose.desktop {
@@ -60,6 +58,9 @@ compose.desktop {
 
                 // 允许用户在安装时选择安装目录
                 dirChooser = true
+
+                // 固定的升级标识，发布后不要修改，用于新版本覆盖升级旧版本
+                upgradeUuid = "41621a21-1e5f-442e-83ab-6212d34e0ad3"
             }
 
             // macOS 专属配置
