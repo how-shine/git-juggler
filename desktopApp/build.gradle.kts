@@ -31,7 +31,7 @@ compose.desktop {
             packageVersion = appVersion
 
             // 4. 应用程序描述
-            description = "Git identity and push guard manager"
+            description = "Git commit identity manager and push guard"
 
             // 5. 供应商/作者名称
             vendor = "How Shine"
