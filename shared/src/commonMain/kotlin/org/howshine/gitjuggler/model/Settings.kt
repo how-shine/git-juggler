@@ -15,4 +15,5 @@ data class Settings(
     val identities: List<Identity> = emptyList(),
     val projectBindings: List<ProjectBinding> = emptyList(),
     val preferences: Preferences = Preferences(),
+    val window: WindowGeometry = WindowGeometry(),
 )

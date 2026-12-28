@@ -1,11 +1,13 @@
 package org.howshine.gitjuggler.util
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import org.howshine.gitjuggler.model.Settings
+import org.howshine.gitjuggler.model.WindowGeometry
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -91,4 +93,35 @@ actual object DotGitJugglerDirectoryUtils {
     actual fun getSettingsPath(): String = settingsJsonPath.toString()
 
     actual fun getConfigDirPath(): String = dotGitJugglerPath.toString()
+
+    actual fun loadWindowGeometry(): WindowGeometry =
+        try {
+            if (!Files.exists(settingsJsonPath)) {
+                WindowGeometry()
+            } else {
+                json.decodeFromString<Settings>(Files.readString(settingsJsonPath)).window.normalized()
+            }
+        } catch (e: Exception) {
+            AppLog.write("Failed to load window geometry: ${e.message}")
+            WindowGeometry()
+        }
+
+    actual fun saveWindowGeometry(geometry: WindowGeometry) {
+        runBlocking {
+            writeMutex.withLock {
+                withContext(Dispatchers.IO) {
+                    try {
+                        if (!Files.exists(settingsJsonPath)) return@withContext
+                        val current = json.decodeFromString<Settings>(Files.readString(settingsJsonPath))
+                        writeAtomic(
+                            settingsJsonPath,
+                            json.encodeToString(current.copy(window = geometry.normalized())),
+                        )
+                    } catch (e: Exception) {
+                        AppLog.write("Failed to save window geometry: ${e.message}")
+                    }
+                }
+            }
+        }
+    }
 }
