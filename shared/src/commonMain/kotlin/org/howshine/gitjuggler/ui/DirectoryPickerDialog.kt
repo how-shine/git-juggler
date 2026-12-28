@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -94,6 +95,7 @@ internal fun DirectoryPickerDialog(
     var showHidden by remember { mutableStateOf(false) }
     var selectedEntry by remember(currentPath, showHidden) { mutableStateOf<DirectoryEntry?>(null) }
     val focusRequester = remember { FocusRequester() }
+    val listState = rememberLazyListState()
 
     val snapshot by produceState<DirectorySnapshot?>(null, currentPath, showHidden, browser) {
         val path = currentPath ?: return@produceState
@@ -103,6 +105,12 @@ internal fun DirectoryPickerDialog(
     val loading = currentPath != null && snapshot?.path != currentPath
     LaunchedEffect(snapshot) {
         snapshot?.takeIf { it.error == null }?.let { loaded -> addressText = loaded.path }
+    }
+    LaunchedEffect(selectedEntry?.path, snapshot?.path) {
+        val selectedPath = selectedEntry?.path ?: return@LaunchedEffect
+        val entries = snapshot?.entries ?: return@LaunchedEffect
+        val index = entries.indexOfFirst { it.path == selectedPath }
+        if (index >= 0) listState.animateScrollToItem(index)
     }
 
     fun focusList() {
@@ -363,6 +371,7 @@ internal fun DirectoryPickerDialog(
 
                         else -> {
                             LazyColumn(
+                                state = listState,
                                 modifier =
                                     Modifier
                                         .fillMaxSize()

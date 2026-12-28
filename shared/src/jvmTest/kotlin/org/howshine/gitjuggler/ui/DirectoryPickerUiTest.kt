@@ -342,6 +342,62 @@ class DirectoryPickerUiTest {
         }
 
     @Test
+    fun keyboardSelectionScrollsIntoView() =
+        runComposeUiTest {
+            val names = (0 until 30).map { index -> "folder-${index.toString().padStart(2, '0')}" }
+            val entries =
+                names.map { name ->
+                    DirectoryEntry(name = name, path = "/many/$name", isGitRepo = false)
+                }
+            val snapshot = DirectorySnapshot("/many", parentPath = null, entries = entries, isGitRepo = false)
+            val provider =
+                object : DirectoryBrowserProvider {
+                    override fun homePath(): String = "/many"
+
+                    override fun rootPaths(): List<String> = listOf("/many")
+
+                    override fun resolvePath(
+                        input: String,
+                        basePath: String?,
+                    ): String = input.trim()
+
+                    override fun isDirectory(path: String): Boolean = path == "/many"
+
+                    override fun parentPath(path: String): String? = null
+
+                    override fun read(
+                        path: String,
+                        includeHidden: Boolean,
+                    ): DirectorySnapshot = snapshot
+                }
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        DirectoryPickerDialog(
+                            title = ZhStrings.addProject.pickerTitle,
+                            initialPath = "/many",
+                            onDismiss = {},
+                            onSelect = {},
+                            browser = provider,
+                        )
+                    }
+                }
+            }
+
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("folder-00").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithText("folder-25").assertDoesNotExist()
+            onNodeWithTag(DIRECTORY_PICKER_TAG).performKeyInput {
+                repeat(26) { pressKey(Key.DirectionDown) }
+            }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("folder-25").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithText("folder-25").assertIsDisplayed()
+        }
+
+    @Test
     fun missingInitialPathFallsBackToNearestExistingParent() =
         runComposeUiTest {
             var selected: String? = null
