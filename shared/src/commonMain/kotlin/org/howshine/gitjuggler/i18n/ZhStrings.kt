@@ -56,6 +56,7 @@ object ZhStrings : Strings() {
             noMatches = "没有匹配的项目",
             searchPlaceholder = "搜索项目 / 分支 / 身份",
             notConfigured = "未匹配规则",
+            actualIdentity = "实际身份",
             noRemote = "无远端",
         )
 

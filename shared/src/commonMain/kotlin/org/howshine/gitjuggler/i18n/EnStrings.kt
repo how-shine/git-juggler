@@ -56,6 +56,7 @@ object EnStrings : Strings() {
             noMatches = "No matching projects",
             searchPlaceholder = "Search projects, branches, identities",
             notConfigured = "No rule",
+            actualIdentity = "Actual identity",
             noRemote = "No remote",
         )
 

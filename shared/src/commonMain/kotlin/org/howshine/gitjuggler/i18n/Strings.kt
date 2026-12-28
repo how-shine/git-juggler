@@ -170,6 +170,7 @@ data class SidebarStrings(
     val noMatches: String,
     val searchPlaceholder: String,
     val notConfigured: String,
+    val actualIdentity: String,
     val noRemote: String,
 )
 

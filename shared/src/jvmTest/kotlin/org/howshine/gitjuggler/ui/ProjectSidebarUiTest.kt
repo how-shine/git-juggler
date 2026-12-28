@@ -53,6 +53,7 @@ class ProjectSidebarUiTest {
                 }
             }
 
+            onNodeWithText("${ZhStrings.sidebar.actualIdentity}: Manual User").assertIsDisplayed()
             onNode(hasSetTextAction()).performTextInput("manual@test")
             onNodeWithText("alpha").assertIsDisplayed()
             onNodeWithText("beta").assertDoesNotExist()

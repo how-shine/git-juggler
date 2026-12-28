@@ -198,7 +198,14 @@ private fun SidebarItem(
     val strings = LocalStrings.current
     val health = status?.health ?: RepoHealth.NO_RULE
     val branch = status?.currentBranch ?: "—"
-    val identity = status?.expectedIdentity?.name ?: strings.sidebar.notConfigured
+    val expectedName = status?.expectedIdentity?.name
+    val identity =
+        when {
+            expectedName != null -> expectedName
+            status?.ruleBroken == true -> strings.detail.stateIdentityMissing
+            else -> strings.sidebar.notConfigured
+        }
+    val actualName = status?.actualName?.takeIf { it.isNotBlank() }
     val host = status?.remoteHost ?: strings.sidebar.noRemote
 
     Row(
@@ -238,6 +245,15 @@ private fun SidebarItem(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (actualName != null && actualName != expectedName) {
+                Text(
+                    "${strings.sidebar.actualIdentity}: $actualName",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 host,
                 style = MaterialTheme.typography.labelSmall,
