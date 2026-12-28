@@ -95,11 +95,27 @@ actual object GitRepositoryUtils {
             )
 
         if (nameCode == 0 || emailCode == 0) {
-            val layers = parseIdentityLayers(nameOutput, emailOutput)
+            val layers =
+                parseIdentityLayers(nameOutput, emailOutput).map { layer ->
+                    val origin = layer.origin?.let { resolveConfigOrigin(repoPath, it) }
+                    if (origin != layer.origin) layer.copy(origin = origin) else layer
+                }
             if (layers.isNotEmpty()) return layers
         }
         return readIdentityLayersFallback(repoPath)
     }
+
+    /** Git 对仓库级配置输出的可能是相对路径（如 `.git/config`），统一展开成绝对路径。 */
+    internal fun resolveConfigOrigin(
+        repoPath: String,
+        origin: String,
+    ): String =
+        try {
+            val file = java.io.File(origin)
+            if (file.isAbsolute) origin else java.io.File(repoPath, origin).canonicalPath
+        } catch (_: Exception) {
+            origin
+        }
 
     private fun readIdentityLayersFallback(repoPath: String): List<IdentityLayer> {
         val scopes =
