@@ -48,12 +48,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
@@ -93,7 +93,6 @@ internal fun DirectoryPickerDialog(
     var inputError by remember { mutableStateOf<String?>(null) }
     var showHidden by remember { mutableStateOf(false) }
     var selectedEntry by remember(currentPath, showHidden) { mutableStateOf<DirectoryEntry?>(null) }
-    var pathFieldFocused by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
 
     val snapshot by produceState<DirectorySnapshot?>(null, currentPath, showHidden, browser) {
@@ -174,8 +173,8 @@ internal fun DirectoryPickerDialog(
                         .testTag(DIRECTORY_PICKER_TAG)
                         .focusRequester(focusRequester)
                         .focusable()
-                        .onPreviewKeyEvent { event ->
-                            if (pathFieldFocused || event.type != KeyEventType.KeyDown) {
+                        .onKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) {
                                 false
                             } else {
                                 when (event.key) {
@@ -281,7 +280,6 @@ internal fun DirectoryPickerDialog(
                             Modifier
                                 .weight(1f)
                                 .testTag(DIRECTORY_PATH_FIELD_TAG)
-                                .onFocusChanged { pathFieldFocused = it.isFocused }
                                 .onPreviewKeyEvent { event ->
                                     if (event.type == KeyEventType.KeyDown && event.key == Key.Enter) {
                                         submitAddress()

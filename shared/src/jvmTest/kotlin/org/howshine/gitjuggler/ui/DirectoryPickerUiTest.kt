@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.howshine.gitjuggler.i18n.LocalStrings
 import org.howshine.gitjuggler.i18n.ZhStrings
@@ -309,6 +310,35 @@ class DirectoryPickerUiTest {
             }
             root.performKeyInput { pressKey(Key.Spacebar) }
             assertEquals("/repo", selected)
+        }
+
+    @Test
+    fun keyboardActivatesFocusedButtonInsteadOfPickerShortcut() =
+        runComposeUiTest {
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        DirectoryPickerDialog(
+                            title = ZhStrings.addProject.pickerTitle,
+                            initialPath = "/",
+                            onDismiss = {},
+                            onSelect = {},
+                            browser = fakeBrowser,
+                        )
+                    }
+                }
+            }
+
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("repo").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithText(ZhStrings.directoryPicker.showHidden)
+                .requestFocus()
+                .performKeyInput { pressKey(Key.Spacebar) }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText(".hidden").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithText(".hidden").assertIsDisplayed()
         }
 
     @Test
