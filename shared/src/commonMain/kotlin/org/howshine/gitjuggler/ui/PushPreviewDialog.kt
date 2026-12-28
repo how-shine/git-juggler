@@ -39,6 +39,7 @@ internal fun PushPreviewDialog(
 ) {
     val strings = LocalStrings.current
     val p = strings.pushPreview
+    val defaultTarget = currentBranch?.takeIf { it.isNotBlank() } ?: "master"
     var target by remember { mutableStateOf(currentBranch.orEmpty()) }
     var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     var preview by remember { mutableStateOf<PushPreview?>(null) }
@@ -96,7 +97,7 @@ internal fun PushPreviewDialog(
                     value = target,
                     onValueChange = { target = it },
                     label = { Text(p.targetBranch) },
-                    placeholder = { Text("master") },
+                    placeholder = { Text(defaultTarget) },
                     singleLine = true,
                     trailingIcon = {
                         Box {
