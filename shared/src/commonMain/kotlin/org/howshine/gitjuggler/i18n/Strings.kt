@@ -15,6 +15,7 @@ abstract class Strings {
     abstract val detail: DetailStrings
     abstract val status: StatusStrings
     abstract val addProject: AddProjectStrings
+    abstract val directoryPicker: DirectoryPickerStrings
     abstract val ruleDialog: RuleDialogStrings
     abstract val identityDialog: IdentityDialogStrings
     abstract val settings: SettingsStrings
@@ -251,6 +252,22 @@ data class AddProjectStrings(
     val pickerTitle: String,
     val confirmAdd: String,
     val confirmSave: String,
+)
+
+data class DirectoryPickerStrings(
+    val up: String,
+    val pathLabel: String,
+    val go: String,
+    val home: String,
+    val hint: String,
+    val emptyFolder: String,
+    val gitRepo: String,
+    val chooseCurrent: String,
+    val notFound: String,
+    val notDirectory: String,
+    val unreadable: String,
+    val emptyPath: String,
+    val invalidPath: String,
 )
 
 data class RuleDialogStrings(

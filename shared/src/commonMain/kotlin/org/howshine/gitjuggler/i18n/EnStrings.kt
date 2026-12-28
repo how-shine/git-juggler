@@ -143,6 +143,23 @@ object EnStrings : Strings() {
             confirmSave = "Save",
         )
 
+    override val directoryPicker =
+        DirectoryPickerStrings(
+            up = "Up",
+            pathLabel = "Path",
+            go = "Go",
+            home = "Home",
+            hint = "Click a folder to open it; Git repositories are marked.",
+            emptyFolder = "No subfolders here",
+            gitRepo = "Git repo",
+            chooseCurrent = "Choose this folder",
+            notFound = "Directory not found",
+            notDirectory = "Not a directory",
+            unreadable = "Cannot read this directory",
+            emptyPath = "Enter a path",
+            invalidPath = "Cannot resolve this path",
+        )
+
     override val ruleDialog =
         RuleDialogStrings(
             addTitle = "Add branch rule",

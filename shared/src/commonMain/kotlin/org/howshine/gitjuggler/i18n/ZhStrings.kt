@@ -143,6 +143,23 @@ object ZhStrings : Strings() {
             confirmSave = "保存",
         )
 
+    override val directoryPicker =
+        DirectoryPickerStrings(
+            up = "上一级",
+            pathLabel = "路径",
+            go = "前往",
+            home = "主目录",
+            hint = "点击文件夹进入；检测到 Git 仓库会显示标记。",
+            emptyFolder = "此目录下没有子文件夹",
+            gitRepo = "Git 仓库",
+            chooseCurrent = "选择此文件夹",
+            notFound = "目录不存在",
+            notDirectory = "这不是一个目录",
+            unreadable = "无法读取该目录",
+            emptyPath = "请输入路径",
+            invalidPath = "无法解析该路径",
+        )
+
     override val ruleDialog =
         RuleDialogStrings(
             addTitle = "添加分支规则",

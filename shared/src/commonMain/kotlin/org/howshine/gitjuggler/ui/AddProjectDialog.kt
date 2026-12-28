@@ -5,11 +5,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.howshine.gitjuggler.i18n.LocalStrings
-import org.howshine.gitjuggler.util.DesktopUtils
 import org.howshine.gitjuggler.util.RepoPathUtils
 
 @Composable
@@ -28,6 +25,7 @@ internal fun AddProjectDialog(
     var path by remember(initialPath) { mutableStateOf(initialPath) }
     var error by remember(initialPath) { mutableStateOf<String?>(null) }
     var saving by remember(initialPath) { mutableStateOf(false) }
+    var showDirectoryPicker by remember(initialPath) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     fun submit() {
@@ -81,21 +79,16 @@ internal fun AddProjectDialog(
                     enabled = !saving,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextButton(
-                    onClick = {
-                        scope.launch {
-                            val picked =
-                                withContext(Dispatchers.IO) {
-                                    DesktopUtils.pickDirectory(strings.addProject.pickerTitle)
-                                }
-                            if (picked != null) {
-                                path = picked
-                                error = null
-                            }
-                        }
-                    },
+                OutlinedButton(
+                    onClick = { showDirectoryPicker = true },
                     enabled = !saving,
                 ) {
+                    Icon(
+                        FolderOpenIcon,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
                     Text(strings.addProject.pickFolder)
                 }
             }
@@ -113,4 +106,17 @@ internal fun AddProjectDialog(
             TextButton(onClick = onDismiss, enabled = !saving) { Text(strings.common.cancel) }
         },
     )
+
+    if (showDirectoryPicker) {
+        DirectoryPickerDialog(
+            title = strings.addProject.pickerTitle,
+            initialPath = path,
+            onDismiss = { showDirectoryPicker = false },
+            onSelect = { picked ->
+                path = picked
+                error = null
+                showDirectoryPicker = false
+            },
+        )
+    }
 }

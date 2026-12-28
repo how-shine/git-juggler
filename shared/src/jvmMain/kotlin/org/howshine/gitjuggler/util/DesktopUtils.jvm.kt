@@ -7,32 +7,8 @@ import java.io.File
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
-import javax.swing.JFileChooser
-import javax.swing.SwingUtilities
 
 actual object DesktopUtils {
-    actual fun pickDirectory(title: String): String? {
-        val chooser =
-            JFileChooser().apply {
-                dialogTitle = title
-                fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
-                isAcceptAllFileFilterUsed = false
-            }
-        var selected: String? = null
-        val task =
-            Runnable {
-                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
-                    selected = chooser.selectedFile?.absolutePath
-                }
-            }
-        if (SwingUtilities.isEventDispatchThread()) {
-            task.run()
-        } else {
-            SwingUtilities.invokeAndWait(task)
-        }
-        return selected
-    }
-
     actual fun openDirectory(path: String): Boolean = openPath(path)
 
     actual fun openFile(path: String): Boolean = openPath(path)

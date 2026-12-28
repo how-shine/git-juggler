@@ -1,0 +1,378 @@
+package org.howshine.gitjuggler.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.howshine.gitjuggler.i18n.DirectoryPickerStrings
+import org.howshine.gitjuggler.i18n.LocalStrings
+import org.howshine.gitjuggler.util.DirectoryBrowserProvider
+import org.howshine.gitjuggler.util.DirectoryEntry
+import org.howshine.gitjuggler.util.DirectoryError
+import org.howshine.gitjuggler.util.DirectorySnapshot
+import org.howshine.gitjuggler.util.SystemDirectoryBrowser
+
+internal const val DIRECTORY_PATH_FIELD_TAG = "directoryPathField"
+
+@Composable
+internal fun DirectoryPickerDialog(
+    title: String,
+    initialPath: String?,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit,
+    browser: DirectoryBrowserProvider = SystemDirectoryBrowser,
+) {
+    val strings = LocalStrings.current
+    val picker = strings.directoryPicker
+    val initialDirectory =
+        remember(initialPath, browser) {
+            initialPath
+                ?.takeIf { it.isNotBlank() }
+                ?.let { browser.resolvePath(it, null) }
+                ?: browser.homePath()
+                ?: browser.rootPaths().firstOrNull()
+        }
+    var currentPath by remember(initialPath, browser) { mutableStateOf(initialDirectory) }
+    var addressText by remember(initialPath, browser) { mutableStateOf(initialDirectory.orEmpty()) }
+    var inputError by remember { mutableStateOf<String?>(null) }
+
+    val snapshot by produceState<DirectorySnapshot?>(null, currentPath, browser) {
+        val path = currentPath ?: return@produceState
+        value = null
+        value = withContext(Dispatchers.IO) { browser.read(path) }
+    }
+    val loading = currentPath != null && snapshot?.path != currentPath
+    LaunchedEffect(snapshot) {
+        snapshot?.takeIf { it.error == null }?.let { loaded -> addressText = loaded.path }
+    }
+
+    fun navigateTo(path: String) {
+        inputError = null
+        addressText = path
+        currentPath = path
+    }
+
+    fun submitAddress() {
+        val input = addressText.trim()
+        if (input.isEmpty()) {
+            inputError = picker.emptyPath
+            return
+        }
+        val resolved = browser.resolvePath(input, snapshot?.path ?: currentPath)
+        if (resolved == null) {
+            inputError = picker.invalidPath
+            return
+        }
+        navigateTo(resolved)
+    }
+
+    val quickLocations =
+        remember(browser, picker.home) {
+            buildList {
+                browser.homePath()?.let { add(picker.home to it) }
+                browser.rootPaths().forEach { add(it to it) }
+            }
+        }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.width(660.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp,
+            shadowElevation = 12.dp,
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        FolderOpenIcon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilledTonalIconButton(
+                        onClick = {
+                            snapshot?.parentPath?.let { parent -> navigateTo(parent) }
+                        },
+                        enabled = !loading && snapshot?.parentPath != null,
+                    ) {
+                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = picker.up)
+                    }
+                    OutlinedTextField(
+                        value = addressText,
+                        onValueChange = {
+                            addressText = it
+                            inputError = null
+                        },
+                        label = { Text(picker.pathLabel) },
+                        singleLine = true,
+                        isError = inputError != null,
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .testTag(DIRECTORY_PATH_FIELD_TAG)
+                                .onPreviewKeyEvent { event ->
+                                    if (event.type == KeyEventType.KeyDown && event.key == Key.Enter) {
+                                        submitAddress()
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                },
+                    )
+                    FilledTonalButton(onClick = { submitAddress() }) {
+                        Text(picker.go)
+                    }
+                }
+
+                inputError?.let { message ->
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    quickLocations.forEach { (label, path) ->
+                        AssistChip(
+                            onClick = { navigateTo(path) },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(340.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    val loaded = snapshot
+                    when {
+                        loading || (loaded == null && currentPath != null) -> {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
+                            }
+                        }
+
+                        loaded?.error != null -> {
+                            DirectoryMessage(
+                                icon = ErrorIcon,
+                                message = directoryErrorMessage(loaded.error, picker),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+
+                        loaded == null || loaded.entries.isEmpty() -> {
+                            DirectoryMessage(
+                                icon = FolderOpenIcon,
+                                message = picker.emptyFolder,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
+                        else -> {
+                            LazyColumn(
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .padding(vertical = 4.dp),
+                            ) {
+                                items(loaded.entries, key = { it.path }) { entry ->
+                                    FolderRow(
+                                        entry = entry,
+                                        gitRepoLabel = picker.gitRepo,
+                                        onClick = { navigateTo(entry.path) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        picker.hint,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    TextButton(onClick = onDismiss) { Text(strings.common.cancel) }
+                    Spacer(Modifier.width(4.dp))
+                    Button(
+                        onClick = {
+                            snapshot?.takeIf { it.error == null }?.let { loaded -> onSelect(loaded.path) }
+                        },
+                        enabled = !loading && snapshot?.error == null,
+                    ) {
+                        Text(picker.chooseCurrent)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DirectoryMessage(
+    icon: ImageVector,
+    message: String,
+    color: Color,
+) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(28.dp))
+            Text(message, style = MaterialTheme.typography.bodyMedium, color = color)
+        }
+    }
+}
+
+@Composable
+private fun FolderRow(
+    entry: DirectoryEntry,
+    gitRepoLabel: String,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val shape = RoundedCornerShape(8.dp)
+    val background =
+        if (hovered) {
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+        } else {
+            Color.Transparent
+        }
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 1.dp)
+                .background(background, shape)
+                .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            FolderOpenIcon,
+            contentDescription = null,
+            tint =
+                if (entry.isGitRepo) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            entry.name,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (entry.isGitRepo) FontWeight.Medium else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (entry.isGitRepo) {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                shape = RoundedCornerShape(4.dp),
+            ) {
+                Text(
+                    gitRepoLabel,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+    }
+}
+
+private fun directoryErrorMessage(
+    error: DirectoryError,
+    picker: DirectoryPickerStrings,
+): String =
+    when (error) {
+        DirectoryError.NOT_FOUND -> picker.notFound
+        DirectoryError.NOT_DIRECTORY -> picker.notDirectory
+        DirectoryError.UNREADABLE -> picker.unreadable
+    }

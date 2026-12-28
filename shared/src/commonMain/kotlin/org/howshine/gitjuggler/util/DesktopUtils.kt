@@ -1,13 +1,10 @@
 package org.howshine.gitjuggler.util
 
 /**
- * 桌面集成：文件夹选择、打开目录或文件。
+ * 桌面集成：打开目录或文件、剪贴板与浏览器。
  * 放在 expect/actual 里，避免 commonMain 直接依赖 Swing / AWT。
  */
 expect object DesktopUtils {
-    /** 打开系统文件夹选择器；用户取消时返回 null。 */
-    fun pickDirectory(title: String): String?
-
     /** 在文件管理器中打开目录。 */
     fun openDirectory(path: String): Boolean
 
