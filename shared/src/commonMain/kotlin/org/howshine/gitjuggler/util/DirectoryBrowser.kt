@@ -34,6 +34,10 @@ internal interface DirectoryBrowserProvider {
         basePath: String?,
     ): String?
 
+    fun isDirectory(path: String): Boolean
+
+    fun parentPath(path: String): String?
+
     fun read(
         path: String,
         includeHidden: Boolean = false,
@@ -49,6 +53,10 @@ internal object SystemDirectoryBrowser : DirectoryBrowserProvider {
         input: String,
         basePath: String?,
     ): String? = DirectoryBrowser.resolvePath(input, basePath)
+
+    override fun isDirectory(path: String): Boolean = DirectoryBrowser.isDirectory(path)
+
+    override fun parentPath(path: String): String? = DirectoryBrowser.parentPath(path)
 
     override fun read(
         path: String,
@@ -66,6 +74,10 @@ expect object DirectoryBrowser {
         input: String,
         basePath: String? = null,
     ): String?
+
+    fun isDirectory(path: String): Boolean
+
+    fun parentPath(path: String): String?
 
     fun read(
         path: String,

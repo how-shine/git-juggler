@@ -81,17 +81,13 @@ internal fun DirectoryPickerDialog(
     val picker = strings.directoryPicker
     val initialDirectory =
         remember(initialPath, browser) {
-            initialPath
-                ?.takeIf { it.isNotBlank() }
-                ?.let { browser.resolvePath(it, null) }
-                ?: browser.homePath()
-                ?: browser.rootPaths().firstOrNull()
+            resolveInitialDirectory(browser, initialPath)
         }
     var currentPath by remember(initialPath, browser) { mutableStateOf(initialDirectory) }
     var addressText by remember(initialPath, browser) { mutableStateOf(initialDirectory.orEmpty()) }
     var inputError by remember { mutableStateOf<String?>(null) }
     var showHidden by remember { mutableStateOf(false) }
-    var selectedEntry by remember(currentPath) { mutableStateOf<DirectoryEntry?>(null) }
+    var selectedEntry by remember(currentPath, showHidden) { mutableStateOf<DirectoryEntry?>(null) }
 
     val snapshot by produceState<DirectorySnapshot?>(null, currentPath, showHidden, browser) {
         val path = currentPath ?: return@produceState
@@ -277,7 +273,10 @@ internal fun DirectoryPickerDialog(
                                         entry = entry,
                                         selected = selectedEntry?.path == entry.path,
                                         gitRepoLabel = picker.gitRepo,
-                                        onClick = { selectedEntry = entry },
+                                        onClick = {
+                                            selectedEntry =
+                                                if (selectedEntry?.path == entry.path) null else entry
+                                        },
                                         onDoubleClick = { navigateTo(entry.path) },
                                     )
                                 }
@@ -443,3 +442,30 @@ private fun directoryErrorMessage(
         DirectoryError.NOT_DIRECTORY -> picker.notDirectory
         DirectoryError.UNREADABLE -> picker.unreadable
     }
+
+private fun resolveInitialDirectory(
+    browser: DirectoryBrowserProvider,
+    initialPath: String?,
+): String? {
+    val resolved = initialPath?.takeIf { it.isNotBlank() }?.let { browser.resolvePath(it, null) }
+    resolved?.let { path ->
+        nearestExistingDirectory(browser, path)?.let { existing -> return existing }
+    }
+    val home = browser.homePath()
+    if (home != null && browser.isDirectory(home)) return home
+    return browser.rootPaths().firstOrNull { browser.isDirectory(it) } ?: home ?: browser.rootPaths().firstOrNull()
+}
+
+private fun nearestExistingDirectory(
+    browser: DirectoryBrowserProvider,
+    path: String,
+): String? {
+    var current = path
+    repeat(64) {
+        if (browser.isDirectory(current)) return current
+        val parent = browser.parentPath(current) ?: return null
+        if (parent == current) return null
+        current = parent
+    }
+    return null
+}

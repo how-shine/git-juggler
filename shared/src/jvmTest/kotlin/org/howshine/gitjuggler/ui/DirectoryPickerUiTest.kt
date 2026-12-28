@@ -75,6 +75,15 @@ class DirectoryPickerUiTest {
                 return listOfNotNull(basePath, raw).joinToString("/")
             }
 
+            override fun isDirectory(path: String): Boolean = snapshots.containsKey(path)
+
+            override fun parentPath(path: String): String? {
+                val trimmed = path.trimEnd('/')
+                if (trimmed.isEmpty()) return null
+                val index = trimmed.lastIndexOf('/')
+                return if (index <= 0) "/" else trimmed.substring(0, index)
+            }
+
             override fun read(
                 path: String,
                 includeHidden: Boolean,
@@ -126,6 +135,19 @@ class DirectoryPickerUiTest {
                     .isNotEmpty()
             }
             onNodeWithText(ZhStrings.directoryPicker.selectedRepo).assertIsDisplayed()
+            onNodeWithText("repo").performClick()
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText(ZhStrings.directoryPicker.notRepoHint)
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+            onNodeWithText(ZhStrings.directoryPicker.chooseCurrent).assertIsNotEnabled()
+            onNodeWithText("repo").performClick()
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText(ZhStrings.directoryPicker.selectedRepo)
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
             onNodeWithText(ZhStrings.directoryPicker.chooseCurrent).performClick()
             assertEquals("/repo", selected)
         }
@@ -217,5 +239,45 @@ class DirectoryPickerUiTest {
                 onAllNodesWithText(".hidden").fetchSemanticsNodes().isNotEmpty()
             }
             onNodeWithText(".hidden").assertIsDisplayed()
+            onNodeWithText(".hidden").performClick()
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText(ZhStrings.directoryPicker.selectedNotRepo)
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+            onNodeWithText(ZhStrings.directoryPicker.showHidden).performClick()
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText(".hidden").fetchSemanticsNodes().isEmpty() &&
+                    onAllNodesWithText(ZhStrings.directoryPicker.notRepoHint)
+                        .fetchSemanticsNodes()
+                        .isNotEmpty()
+            }
+            onNodeWithText(ZhStrings.directoryPicker.chooseCurrent).assertIsNotEnabled()
+        }
+
+    @Test
+    fun missingInitialPathFallsBackToNearestExistingParent() =
+        runComposeUiTest {
+            var selected: String? = null
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        DirectoryPickerDialog(
+                            title = ZhStrings.addProject.pickerTitle,
+                            initialPath = "/repo/missing/deeper",
+                            onDismiss = {},
+                            onSelect = { selected = it },
+                            browser = fakeBrowser,
+                        )
+                    }
+                }
+            }
+
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("src").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithText(ZhStrings.directoryPicker.isRepoHint).assertIsDisplayed()
+            onNodeWithText(ZhStrings.directoryPicker.chooseCurrent).performClick()
+            assertEquals("/repo", selected)
         }
 }

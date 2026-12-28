@@ -62,6 +62,20 @@ actual object DirectoryBrowser {
         }
     }
 
+    actual fun isDirectory(path: String): Boolean =
+        try {
+            File(path).isDirectory
+        } catch (_: Exception) {
+            false
+        }
+
+    actual fun parentPath(path: String): String? =
+        try {
+            File(path).absoluteFile.parentFile?.absolutePath
+        } catch (_: Exception) {
+            null
+        }
+
     actual fun read(
         path: String,
         includeHidden: Boolean,

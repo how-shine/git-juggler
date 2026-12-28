@@ -46,6 +46,8 @@ class DirectoryBrowserTest {
             val resolved = DirectoryBrowser.resolvePath("child", root.absolutePath)
             assertNotNull(resolved)
             assertEquals(child.canonicalPath, resolved)
+            assertTrue(DirectoryBrowser.isDirectory(child.absolutePath))
+            assertEquals(root.canonicalPath, DirectoryBrowser.parentPath(child.absolutePath))
             assertEquals(DirectoryError.NOT_FOUND, DirectoryBrowser.read(File(root, "missing").absolutePath).error)
             val file = File(root, "file.txt").also { it.writeText("x") }
             assertEquals(DirectoryError.NOT_DIRECTORY, DirectoryBrowser.read(file.absolutePath).error)
