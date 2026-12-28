@@ -194,6 +194,7 @@ data class DetailStrings(
     val remote: String,
     val noRemote: String,
     val hooks: String,
+    val hooksNotEnabled: String,
     val guardOff: String,
     val ruleBrokenHint: String,
     val previewPush: String,

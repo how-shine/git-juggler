@@ -98,14 +98,18 @@ internal fun StatusCard(
                     )
                 }
                 InfoLine(strings.detail.remote, status.remoteHost ?: strings.detail.noRemote)
-                val postCheckout = if (status.postCheckoutInstalled) "✓" else "✗"
-                val prePush =
-                    when {
-                        status.guardMode == GuardMode.OFF -> strings.detail.guardOff
-                        status.prePushInstalled -> "✓"
-                        else -> "✗"
-                    }
-                InfoLine(strings.detail.hooks, "post-checkout $postCheckout · pre-push $prePush")
+                if (!status.hasRules) {
+                    InfoLine(strings.detail.hooks, strings.detail.hooksNotEnabled)
+                } else {
+                    val postCheckout = if (status.postCheckoutInstalled) "✓" else "✗"
+                    val prePush =
+                        when {
+                            status.guardMode == GuardMode.OFF -> strings.detail.guardOff
+                            status.prePushInstalled -> "✓"
+                            else -> "✗"
+                        }
+                    InfoLine(strings.detail.hooks, "post-checkout $postCheckout · pre-push $prePush")
+                }
                 if (status.hookVersion != null && status.hookVersion != HookScripts.VERSION) {
                     Text(
                         strings.hookVersionMismatch(status.hookVersion, HookScripts.VERSION),

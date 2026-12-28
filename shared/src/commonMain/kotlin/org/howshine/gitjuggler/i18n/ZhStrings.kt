@@ -81,6 +81,7 @@ object ZhStrings : Strings() {
             remote = "远端",
             noRemote = "无",
             hooks = "钩子",
+            hooksNotEnabled = "未启用（添加规则后自动安装）",
             guardOff = "关闭",
             ruleBrokenHint = "请在下方「分支规则」里重新选择有效身份（分支规则或兜底身份）。",
             previewPush = "预检推送",

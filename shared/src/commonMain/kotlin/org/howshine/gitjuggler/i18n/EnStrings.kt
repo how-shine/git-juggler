@@ -81,6 +81,7 @@ object EnStrings : Strings() {
             remote = "Remote",
             noRemote = "None",
             hooks = "Hooks",
+            hooksNotEnabled = "Not enabled (installed after a rule is added)",
             guardOff = "Off",
             ruleBrokenHint = "Pick valid identities under \"Branch rules\" below (branch rule or fallback).",
             previewPush = "Preview push",

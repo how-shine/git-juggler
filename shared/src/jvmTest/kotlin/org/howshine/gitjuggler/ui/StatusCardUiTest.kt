@@ -104,6 +104,7 @@ class StatusCardUiTest {
 
             onNodeWithText(ZhStrings.status.noRule).assertIsDisplayed()
             onNodeWithText(ZhStrings.detail.expectedNoRule).assertIsDisplayed()
+            onNodeWithText(ZhStrings.detail.hooksNotEnabled).assertIsDisplayed()
             onNodeWithText(
                 ZhStrings.scopeBadge(ConfigScope.LOCAL, managed = false, mixed = false),
             ).assertIsDisplayed()
