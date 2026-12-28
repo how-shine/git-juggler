@@ -78,4 +78,40 @@ class SettingsDialogUiTest {
                 .assertIsDisplayed()
             onNodeWithText(ZhStrings.settings.openReleasePage).performScrollTo().assertIsDisplayed()
         }
+
+    @Test
+    fun showsFailureWhenOpeningReleasePageFails() =
+        runComposeUiTest {
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        SettingsDialog(
+                            preferences = Preferences(),
+                            settingsPath = "/tmp/settings.json",
+                            onSyncAll = { Notice("ok") },
+                            onOpenConfigDir = { null },
+                            onOpenLog = { null },
+                            onOpenRepo = { null },
+                            onOpenLicense = { null },
+                            onOpenReleasePage = { Notice("打开失败：$it", NoticeLevel.ERROR) },
+                            onCheckUpdate = {
+                                UpdateCheckResult.UpdateAvailable(
+                                    latestVersion = "1.2.3",
+                                    currentVersion = "1.0.0",
+                                    releaseUrl = "https://example.com/release",
+                                )
+                            },
+                            onSave = { null },
+                            onDismiss = {},
+                        )
+                    }
+                }
+            }
+
+            onNodeWithText(ZhStrings.settings.checkUpdate).performScrollTo().performClick()
+            onNodeWithText(ZhStrings.settings.openReleasePage).performScrollTo().performClick()
+            onNodeWithText("打开失败：https://example.com/release")
+                .performScrollTo()
+                .assertIsDisplayed()
+        }
 }

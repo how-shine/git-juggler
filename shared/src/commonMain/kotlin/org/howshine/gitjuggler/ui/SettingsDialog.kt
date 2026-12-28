@@ -14,7 +14,6 @@ import org.howshine.gitjuggler.getPlatform
 import org.howshine.gitjuggler.i18n.AppLanguage
 import org.howshine.gitjuggler.i18n.LocalStrings
 import org.howshine.gitjuggler.model.Preferences
-import org.howshine.gitjuggler.util.DesktopUtils
 import org.howshine.gitjuggler.util.UpdateCheckResult
 import org.howshine.gitjuggler.util.UpdateChecker
 
@@ -28,6 +27,7 @@ internal fun SettingsDialog(
     onOpenLog: () -> Notice?,
     onOpenRepo: () -> Notice?,
     onOpenLicense: () -> Notice?,
+    onOpenReleasePage: (String) -> Notice? = { null },
     onCheckUpdate: suspend (String) -> UpdateCheckResult = { UpdateChecker.checkForUpdate(it) },
     /** 返回 null 表示保存成功；返回字符串表示失败原因。 */
     onSave: suspend (Preferences) -> String?,
@@ -207,7 +207,10 @@ internal fun SettingsDialog(
                                     ),
                                 )
                                 TextButton(
-                                    onClick = { DesktopUtils.openUrl(result.releaseUrl) },
+                                    onClick = {
+                                        maintenanceMessage = null
+                                        onOpenReleasePage(result.releaseUrl)?.let { maintenanceMessage = it }
+                                    },
                                     enabled = !saving,
                                 ) {
                                     Text(strings.settings.openReleasePage)

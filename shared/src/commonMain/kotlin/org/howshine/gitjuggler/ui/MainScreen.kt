@@ -349,6 +349,13 @@ fun MainScreen(
                     Notice(strings.openFailed("LICENSE"), NoticeLevel.ERROR)
                 }
             },
+            onOpenReleasePage = { url ->
+                if (DesktopUtils.openUrl(url)) {
+                    null
+                } else {
+                    Notice(strings.openFailed(url), NoticeLevel.ERROR)
+                }
+            },
             onSave = { preferences ->
                 val saved = saveSettings(settings.copy(preferences = preferences))
                 if (saved.isFailure) {
