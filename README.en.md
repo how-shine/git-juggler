@@ -129,8 +129,8 @@ Settings lets you switch the language (follow system / Simplified Chinese / Engl
 Git hook terminal output is always English.
 "Preview push" on the status card lists commits that the guard would block without pushing (defaults to the same-named remote, target branch selectable; the dialog shows the actual comparison baseline such as `origin/main`, and the fix command can be copied with one click; results are based on local remote-tracking refs, so `git fetch` is recommended).
 Settings lets you open the config directory and log (you can back up `settings.json` manually).
-The status card can copy diagnostic information with one click (including hooks directory, Git version, settings path, and log path).
-Identity rows show the configuration source (global / repository local / worktree) and can be expanded to inspect each layer.
+The status card opens a diagnostics dialog where you can preview and copy the information (including hooks directory, Git version, settings path, log path, and full identity scopes).
+The identity row shows the effective configuration source (global / repository local / worktree) and its config file path.
 If the repository-level identity was not written by Git Juggler, the UI warns that it may be overwritten.
 The window refreshes on focus gain, and can also be refreshed manually.
 Projects support changing paths; deleting rules and uninstalling hooks require confirmation. The rule dialog lets you create a new identity at any time.

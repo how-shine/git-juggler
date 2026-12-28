@@ -28,7 +28,6 @@ internal fun StatusCard(
     val strings = LocalStrings.current
     val health = status.health
     val statusColor = health.statusColor()
-    var layersExpanded by remember(status.repoPath) { mutableStateOf(false) }
     val expectedText =
         when {
             status.ruleBroken -> {
@@ -98,26 +97,6 @@ internal fun StatusCard(
                         color = RepoHealth.HOOK_MISSING.statusColor(),
                     )
                 }
-                TextButton(
-                    onClick = { layersExpanded = !layersExpanded },
-                    contentPadding = PaddingValues(0.dp),
-                ) {
-                    Text(
-                        if (layersExpanded) strings.detail.hideLayers else strings.detail.showLayers,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-                if (layersExpanded) {
-                    if (status.identityLayers.isEmpty()) {
-                        Text(
-                            strings.detail.layersUnavailable,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        IdentityLayers(status)
-                    }
-                }
                 InfoLine(strings.detail.remote, status.remoteHost ?: strings.detail.noRemote)
                 val postCheckout = if (status.postCheckoutInstalled) "✓" else "✗"
                 val prePush =
@@ -175,30 +154,34 @@ private fun InfoLine(
 @Composable
 private fun IdentitySourceRow(status: RepoStatus) {
     val strings = LocalStrings.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    val origins =
+        status.identityLayers
+            .filter {
+                (it.scope == status.effectiveNameScope && it.name != null) ||
+                    (it.scope == status.effectiveEmailScope && it.email != null)
+            }.mapNotNull { it.origin?.takeIf(String::isNotBlank) }
+            .distinct()
+    Row(verticalAlignment = Alignment.Top) {
         Text(
             strings.detail.source,
             modifier = Modifier.width(110.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        IdentityScopeBadge(status)
-        val origins =
-            status.identityLayers
-                .filter {
-                    (it.scope == status.effectiveNameScope && it.name != null) ||
-                        (it.scope == status.effectiveEmailScope && it.email != null)
-                }.mapNotNull { it.origin?.takeIf(String::isNotBlank) }
-                .distinct()
-        if (origins.isNotEmpty()) {
-            Spacer(Modifier.width(8.dp))
-            Text(
-                origins.joinToString(" · "),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            IdentityScopeBadge(status)
+            if (origins.isNotEmpty()) {
+                Text(
+                    origins.joinToString("\n"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -227,118 +210,6 @@ private fun IdentityScopeBadge(status: RepoStatus) {
             strings.scopeBadge(scope, status.managedByJuggler, status.mixedIdentityScopes),
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
             style = MaterialTheme.typography.labelSmall,
-        )
-    }
-}
-
-@Composable
-internal fun IdentityLayers(status: RepoStatus) {
-    val strings = LocalStrings.current
-    val effectiveScopes = setOfNotNull(status.effectiveNameScope, status.effectiveEmailScope)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            strings.detail.layersHint,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        status.identityLayers.forEach { layer ->
-            val isEffective = layer.scope in effectiveScopes
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
-                color =
-                    if (isEffective) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                    },
-                border =
-                    BorderStroke(
-                        1.dp,
-                        if (isEffective) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                        },
-                    ),
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            strings.scopeLabel(layer.scope),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color =
-                                if (isEffective) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                        )
-                        if (isEffective) {
-                            Spacer(Modifier.width(8.dp))
-                            Surface(
-                                color = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                                shape = RoundedCornerShape(6.dp),
-                            ) {
-                                Text(
-                                    strings.detail.effective,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
-                        }
-                    }
-                    if (!layer.origin.isNullOrBlank()) {
-                        Text(
-                            layer.origin,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    IdentityLayerField(
-                        label = strings.identityDialog.userName,
-                        value = layer.name ?: strings.common.notSet,
-                        emphasized = isEffective,
-                    )
-                    IdentityLayerField(
-                        label = strings.identityDialog.userEmail,
-                        value = layer.email ?: strings.common.notSet,
-                        emphasized = isEffective,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun IdentityLayerField(
-    label: String,
-    value: String,
-    emphasized: Boolean,
-) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            label,
-            modifier = Modifier.width(76.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            value,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = if (emphasized) FontWeight.Medium else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
