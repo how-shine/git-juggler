@@ -16,13 +16,13 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            task: :desktopApp:packageReleaseMsi
+            task: ":desktopApp:packageReleaseMsi"
             artifact: desktopApp/build/compose/binaries/main-release/msi/*.msi
           - os: macos-latest
-            task: :desktopApp:packageReleaseDmg
+            task: ":desktopApp:packageReleaseDmg"
             artifact: desktopApp/build/compose/binaries/main-release/dmg/*.dmg
           - os: ubuntu-latest
-            task: :desktopApp:packageReleaseDeb
+            task: ":desktopApp:packageReleaseDeb"
             artifact: desktopApp/build/compose/binaries/main-release/deb/*.deb
     runs-on: ${{ matrix.os }}
 
