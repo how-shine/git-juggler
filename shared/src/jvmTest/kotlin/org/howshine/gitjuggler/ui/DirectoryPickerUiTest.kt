@@ -2,11 +2,15 @@ package org.howshine.gitjuggler.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.howshine.gitjuggler.i18n.LocalStrings
@@ -29,9 +33,10 @@ class DirectoryPickerUiTest {
                     parentPath = null,
                     entries =
                         listOf(
+                            DirectoryEntry(".hidden", "/.hidden", isGitRepo = false),
                             DirectoryEntry("empty", "/empty", isGitRepo = false),
                             DirectoryEntry("repo", "/repo", isGitRepo = true),
-                            DirectoryEntry("work", "/work", isGitRepo = false),
+                            DirectoryEntry("work", "/work", isGitRepo = true),
                         ),
                 ),
             "/repo" to
@@ -39,10 +44,12 @@ class DirectoryPickerUiTest {
                     path = "/repo",
                     parentPath = "/",
                     entries = listOf(DirectoryEntry("src", "/repo/src", isGitRepo = false)),
+                    isGitRepo = true,
                 ),
             "/repo/src" to DirectorySnapshot("/repo/src", "/repo"),
             "/empty" to DirectorySnapshot("/empty", "/"),
-            "/work" to DirectorySnapshot("/work", "/"),
+            "/.hidden" to DirectorySnapshot("/.hidden", "/"),
+            "/work" to DirectorySnapshot("/work", "/", isGitRepo = true),
             "/home/user" to
                 DirectorySnapshot(
                     path = "/home/user",
@@ -68,11 +75,27 @@ class DirectoryPickerUiTest {
                 return listOfNotNull(basePath, raw).joinToString("/")
             }
 
-            override fun read(path: String): DirectorySnapshot = snapshots[path] ?: DirectorySnapshot(path, parentPath = "/", error = DirectoryError.NOT_FOUND)
+            override fun read(
+                path: String,
+                includeHidden: Boolean,
+            ): DirectorySnapshot {
+                val base =
+                    snapshots[path] ?: return DirectorySnapshot(
+                        path,
+                        parentPath = "/",
+                        error = DirectoryError.NOT_FOUND,
+                    )
+                return base.copy(
+                    entries =
+                        base.entries.filter { entry ->
+                            includeHidden || !entry.name.startsWith(".")
+                        },
+                )
+            }
         }
 
     @Test
-    fun navigatesFoldersAndSelectsCurrentDirectory() =
+    fun selectsGitRepoFolderDirectly() =
         runComposeUiTest {
             var selected: String? = null
             setContent {
@@ -92,13 +115,47 @@ class DirectoryPickerUiTest {
             waitUntil(timeoutMillis = 5_000) {
                 onAllNodesWithText("repo").fetchSemanticsNodes().isNotEmpty()
             }
-            onNodeWithText(ZhStrings.directoryPicker.gitRepo).assertIsDisplayed()
-            onNodeWithText("empty").assertIsDisplayed()
+            onAllNodesWithText(ZhStrings.directoryPicker.gitRepo).assertCountEquals(2)
+            onNodeWithText(ZhStrings.directoryPicker.notRepoHint).assertIsDisplayed()
+            onNodeWithText(ZhStrings.directoryPicker.chooseCurrent).assertIsNotEnabled()
 
             onNodeWithText("repo").performClick()
             waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText(ZhStrings.directoryPicker.selectedRepo)
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+            onNodeWithText(ZhStrings.directoryPicker.selectedRepo).assertIsDisplayed()
+            onNodeWithText(ZhStrings.directoryPicker.chooseCurrent).performClick()
+            assertEquals("/repo", selected)
+        }
+
+    @Test
+    fun doubleClickOpensFolderAndChoosesCurrentDirectory() =
+        runComposeUiTest {
+            var selected: String? = null
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        DirectoryPickerDialog(
+                            title = ZhStrings.addProject.pickerTitle,
+                            initialPath = "/",
+                            onDismiss = {},
+                            onSelect = { selected = it },
+                            browser = fakeBrowser,
+                        )
+                    }
+                }
+            }
+
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("repo").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithText("repo").performMouseInput { doubleClick() }
+            waitUntil(timeoutMillis = 5_000) {
                 onAllNodesWithText("src").fetchSemanticsNodes().isNotEmpty()
             }
+            onNodeWithText(ZhStrings.directoryPicker.isRepoHint).assertIsDisplayed()
             onNodeWithText(ZhStrings.directoryPicker.chooseCurrent).performClick()
             assertEquals("/repo", selected)
         }
@@ -132,5 +189,33 @@ class DirectoryPickerUiTest {
             }
             onNodeWithText(ZhStrings.directoryPicker.chooseCurrent).performClick()
             assertEquals("/work", selected)
+        }
+
+    @Test
+    fun togglesHiddenFolders() =
+        runComposeUiTest {
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        DirectoryPickerDialog(
+                            title = ZhStrings.addProject.pickerTitle,
+                            initialPath = "/",
+                            onDismiss = {},
+                            onSelect = {},
+                            browser = fakeBrowser,
+                        )
+                    }
+                }
+            }
+
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("repo").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithText(".hidden").assertDoesNotExist()
+            onNodeWithText(ZhStrings.directoryPicker.showHidden).performClick()
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText(".hidden").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithText(".hidden").assertIsDisplayed()
         }
 }

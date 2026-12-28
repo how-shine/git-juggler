@@ -268,6 +268,11 @@ data class DirectoryPickerStrings(
     val unreadable: String,
     val emptyPath: String,
     val invalidPath: String,
+    val showHidden: String,
+    val isRepoHint: String,
+    val notRepoHint: String,
+    val selectedRepo: String,
+    val selectedNotRepo: String,
 )
 
 data class RuleDialogStrings(

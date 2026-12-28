@@ -1,8 +1,9 @@
 package org.howshine.gitjuggler.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -28,6 +29,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -88,11 +90,13 @@ internal fun DirectoryPickerDialog(
     var currentPath by remember(initialPath, browser) { mutableStateOf(initialDirectory) }
     var addressText by remember(initialPath, browser) { mutableStateOf(initialDirectory.orEmpty()) }
     var inputError by remember { mutableStateOf<String?>(null) }
+    var showHidden by remember { mutableStateOf(false) }
+    var selectedEntry by remember(currentPath) { mutableStateOf<DirectoryEntry?>(null) }
 
-    val snapshot by produceState<DirectorySnapshot?>(null, currentPath, browser) {
+    val snapshot by produceState<DirectorySnapshot?>(null, currentPath, showHidden, browser) {
         val path = currentPath ?: return@produceState
         value = null
-        value = withContext(Dispatchers.IO) { browser.read(path) }
+        value = withContext(Dispatchers.IO) { browser.read(path, showHidden) }
     }
     val loading = currentPath != null && snapshot?.path != currentPath
     LaunchedEffect(snapshot) {
@@ -102,6 +106,7 @@ internal fun DirectoryPickerDialog(
     fun navigateTo(path: String) {
         inputError = null
         addressText = path
+        selectedEntry = null
         currentPath = path
     }
 
@@ -202,15 +207,29 @@ internal fun DirectoryPickerDialog(
                 }
 
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    quickLocations.forEach { (label, path) ->
-                        AssistChip(
-                            onClick = { navigateTo(path) },
-                            label = { Text(label) },
-                        )
+                    Row(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        quickLocations.forEach { (label, path) ->
+                            AssistChip(
+                                onClick = { navigateTo(path) },
+                                label = { Text(label) },
+                            )
+                        }
                     }
+                    FilterChip(
+                        selected = showHidden,
+                        onClick = { showHidden = !showHidden },
+                        label = { Text(picker.showHidden) },
+                    )
                 }
 
                 Surface(
@@ -256,8 +275,10 @@ internal fun DirectoryPickerDialog(
                                 items(loaded.entries, key = { it.path }) { entry ->
                                     FolderRow(
                                         entry = entry,
+                                        selected = selectedEntry?.path == entry.path,
                                         gitRepoLabel = picker.gitRepo,
-                                        onClick = { navigateTo(entry.path) },
+                                        onClick = { selectedEntry = entry },
+                                        onDoubleClick = { navigateTo(entry.path) },
                                     )
                                 }
                             }
@@ -265,21 +286,60 @@ internal fun DirectoryPickerDialog(
                     }
                 }
 
+                val loaded = snapshot
+                val targetIsRepo =
+                    when {
+                        selectedEntry != null -> selectedEntry?.isGitRepo == true
+                        else -> loaded?.error == null && loaded?.isGitRepo == true
+                    }
+                val hintText =
+                    when {
+                        loading || loaded == null || loaded.error != null -> {
+                            picker.hint
+                        }
+
+                        selectedEntry != null -> {
+                            if (selectedEntry?.isGitRepo == true) picker.selectedRepo else picker.selectedNotRepo
+                        }
+
+                        loaded.isGitRepo -> {
+                            picker.isRepoHint
+                        }
+
+                        else -> {
+                            picker.notRepoHint
+                        }
+                    }
+                val hintColor =
+                    when {
+                        selectedEntry != null && selectedEntry?.isGitRepo != true -> {
+                            MaterialTheme.colorScheme.error
+                        }
+
+                        !loading && loaded?.error == null && (selectedEntry?.isGitRepo == true || loaded?.isGitRepo == true) -> {
+                            MaterialTheme.colorScheme.primary
+                        }
+
+                        else -> {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        picker.hint,
+                        hintText,
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = hintColor,
                     )
                     Spacer(Modifier.width(12.dp))
                     TextButton(onClick = onDismiss) { Text(strings.common.cancel) }
                     Spacer(Modifier.width(4.dp))
                     Button(
                         onClick = {
-                            snapshot?.takeIf { it.error == null }?.let { loaded -> onSelect(loaded.path) }
+                            val path = selectedEntry?.path ?: loaded?.takeIf { it.error == null }?.path
+                            if (path != null) onSelect(path)
                         },
-                        enabled = !loading && snapshot?.error == null,
+                        enabled = !loading && loaded?.error == null && targetIsRepo,
                     ) {
                         Text(picker.chooseCurrent)
                     }
@@ -306,20 +366,23 @@ private fun DirectoryMessage(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FolderRow(
     entry: DirectoryEntry,
+    selected: Boolean,
     gitRepoLabel: String,
     onClick: () -> Unit,
+    onDoubleClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val shape = RoundedCornerShape(8.dp)
     val background =
-        if (hovered) {
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-        } else {
-            Color.Transparent
+        when {
+            selected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+            hovered -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+            else -> Color.Transparent
         }
     Row(
         modifier =
@@ -327,15 +390,19 @@ private fun FolderRow(
                 .fillMaxWidth()
                 .padding(horizontal = 6.dp, vertical = 1.dp)
                 .background(background, shape)
-                .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick,
+                    onDoubleClick = onDoubleClick,
+                ).padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             FolderOpenIcon,
             contentDescription = null,
             tint =
-                if (entry.isGitRepo) {
+                if (selected || entry.isGitRepo) {
                     MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant

@@ -149,7 +149,7 @@ object EnStrings : Strings() {
             pathLabel = "Path",
             go = "Go",
             home = "Home",
-            hint = "Click a folder to open it; Git repositories are marked.",
+            hint = "Click to select a folder, double-click to open; Git repositories are marked.",
             emptyFolder = "No subfolders here",
             gitRepo = "Git repo",
             chooseCurrent = "Choose this folder",
@@ -158,6 +158,11 @@ object EnStrings : Strings() {
             unreadable = "Cannot read this directory",
             emptyPath = "Enter a path",
             invalidPath = "Cannot resolve this path",
+            showHidden = "Show hidden folders",
+            isRepoHint = "This folder is a Git repository and can be selected.",
+            notRepoHint = "Not a Git repository; double-click a folder to look inside.",
+            selectedRepo = "Git repository selected.",
+            selectedNotRepo = "The selected folder is not a Git repository.",
         )
 
     override val ruleDialog =

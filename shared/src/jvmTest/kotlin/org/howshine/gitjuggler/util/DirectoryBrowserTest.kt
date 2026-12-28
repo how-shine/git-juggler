@@ -21,8 +21,14 @@ class DirectoryBrowserTest {
             val snapshot = DirectoryBrowser.read(root.absolutePath)
             assertNull(snapshot.error)
             assertEquals(listOf("alpha", "repo"), snapshot.entries.map { it.name })
+            assertEquals(false, snapshot.isGitRepo)
             assertEquals(false, snapshot.entries.first { it.name == "alpha" }.isGitRepo)
             assertEquals(true, snapshot.entries.first { it.name == "repo" }.isGitRepo)
+
+            val withHidden = DirectoryBrowser.read(root.absolutePath, includeHidden = true)
+            assertEquals(listOf(".hidden", "alpha", "repo"), withHidden.entries.map { it.name })
+            File(root, ".git").mkdirs()
+            assertEquals(true, DirectoryBrowser.read(root.absolutePath).isGitRepo)
         } finally {
             root.deleteRecursively()
         }

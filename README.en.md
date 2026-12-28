@@ -134,7 +134,7 @@ The identity row shows the effective configuration source (global / repository l
 If the repository-level identity was not written by Git Juggler, the UI warns that it may be overwritten.
 The window refreshes on focus gain, and can also be refreshed manually.
 Projects support changing paths; deleting rules and uninstalling hooks require confirmation. The rule dialog lets you create a new identity at any time.
-Adding a project uses a built-in directory picker with a path field, up navigation, home / drive shortcuts, and Git repository markers.
+Adding a project uses a built-in directory picker with a path field, up navigation, home / drive shortcuts, click-to-select / double-click-to-open, hidden-folder toggle, and Git repository markers.
 
 Status indicators:
 

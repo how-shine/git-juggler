@@ -18,6 +18,7 @@ data class DirectorySnapshot(
     val path: String,
     val parentPath: String?,
     val entries: List<DirectoryEntry> = emptyList(),
+    val isGitRepo: Boolean = false,
     val error: DirectoryError? = null,
 )
 
@@ -33,7 +34,10 @@ internal interface DirectoryBrowserProvider {
         basePath: String?,
     ): String?
 
-    fun read(path: String): DirectorySnapshot
+    fun read(
+        path: String,
+        includeHidden: Boolean = false,
+    ): DirectorySnapshot
 }
 
 internal object SystemDirectoryBrowser : DirectoryBrowserProvider {
@@ -46,7 +50,10 @@ internal object SystemDirectoryBrowser : DirectoryBrowserProvider {
         basePath: String?,
     ): String? = DirectoryBrowser.resolvePath(input, basePath)
 
-    override fun read(path: String): DirectorySnapshot = DirectoryBrowser.read(path)
+    override fun read(
+        path: String,
+        includeHidden: Boolean,
+    ): DirectorySnapshot = DirectoryBrowser.read(path, includeHidden)
 }
 
 expect object DirectoryBrowser {
@@ -60,5 +67,8 @@ expect object DirectoryBrowser {
         basePath: String? = null,
     ): String?
 
-    fun read(path: String): DirectorySnapshot
+    fun read(
+        path: String,
+        includeHidden: Boolean = false,
+    ): DirectorySnapshot
 }

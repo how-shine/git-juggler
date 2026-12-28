@@ -62,7 +62,10 @@ actual object DirectoryBrowser {
         }
     }
 
-    actual fun read(path: String): DirectorySnapshot {
+    actual fun read(
+        path: String,
+        includeHidden: Boolean,
+    ): DirectorySnapshot {
         val dir =
             try {
                 File(path).canonicalFile
@@ -81,22 +84,34 @@ actual object DirectoryBrowser {
         if (!dir.isDirectory) {
             return DirectorySnapshot(dir.absolutePath, parentPath, error = DirectoryError.NOT_DIRECTORY)
         }
+        val isGitRepo =
+            try {
+                File(dir, ".git").exists()
+            } catch (_: Exception) {
+                false
+            }
         val children =
             try {
                 dir.listFiles() ?: return DirectorySnapshot(
                     dir.absolutePath,
                     parentPath,
+                    isGitRepo = isGitRepo,
                     error = DirectoryError.UNREADABLE,
                 )
             } catch (_: Exception) {
-                return DirectorySnapshot(dir.absolutePath, parentPath, error = DirectoryError.UNREADABLE)
+                return DirectorySnapshot(
+                    dir.absolutePath,
+                    parentPath,
+                    isGitRepo = isGitRepo,
+                    error = DirectoryError.UNREADABLE,
+                )
             }
         val entries =
             children
                 .asSequence()
                 .filter { child ->
                     try {
-                        child.isDirectory && !child.isHidden && !child.name.startsWith(".")
+                        child.isDirectory && (includeHidden || (!child.isHidden && !child.name.startsWith(".")))
                     } catch (_: Exception) {
                         false
                     }
@@ -112,6 +127,6 @@ actual object DirectoryBrowser {
                     }
                 }.sortedBy { it.name.lowercase() }
                 .toList()
-        return DirectorySnapshot(dir.absolutePath, parentPath, entries)
+        return DirectorySnapshot(dir.absolutePath, parentPath, entries, isGitRepo = isGitRepo)
     }
 }
