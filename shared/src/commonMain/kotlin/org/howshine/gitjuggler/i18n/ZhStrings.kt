@@ -241,7 +241,7 @@ object ZhStrings : Strings() {
             remote = "远端",
             none = "无",
             expectedIdentity = "期望身份",
-            noRule = "无规则",
+            noRule = "无匹配规则",
             actualIdentity = "实际身份",
             nameMatches = "姓名一致",
             nameMatchesHint = "仅提醒，守卫以邮箱为准",

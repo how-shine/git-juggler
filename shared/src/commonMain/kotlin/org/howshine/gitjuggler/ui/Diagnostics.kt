@@ -30,7 +30,7 @@ internal fun buildDiagnosticsText(
                     ?: d.noRule
             ),
         )
-        appendLine("${d.actualIdentity}: ${status.actualName ?: "?"} <${status.actualEmail ?: "?"}>")
+        appendLine("${d.actualIdentity}: ${formatDiagnosticsIdentity(status.actualName, status.actualEmail, strings)}")
         appendLine("${d.nameMatches}: ${status.nameMatches} (${d.nameMatchesHint})")
         appendLine("${d.managed}: ${if (status.managedByJuggler) strings.common.yes else strings.common.no}")
         appendLine("${d.identityLayers}:")
@@ -44,7 +44,8 @@ internal fun buildDiagnosticsText(
                         if (layer.scope == status.effectiveEmailScope) add(d.effectiveEmail)
                     }
                 appendLine(
-                    "  ${strings.scopeLabel(layer.scope)}  ${layer.name ?: "—"} <${layer.email ?: "—"}>" +
+                    "  ${strings.scopeLabel(layer.scope)}  " +
+                        formatDiagnosticsIdentity(layer.name, layer.email, strings) +
                         if (tags.isNotEmpty()) " [${tags.joinToString("+")}]" else "",
                 )
             }
@@ -52,10 +53,23 @@ internal fun buildDiagnosticsText(
         appendLine("${d.postCheckout}: ${if (status.postCheckoutInstalled) d.installed else d.notInstalled}")
         appendLine("${d.prePush}: ${if (status.prePushInstalled) d.installed else d.notInstalled} (${status.guardMode.name})")
         appendLine("${d.hookVersion}: ${status.hookVersion ?: d.none} (${HookScripts.VERSION})")
-        appendLine("${d.hooksDir}: ${status.hooksDir ?: "?"}")
-        appendLine("${d.gitVersion}: ${status.gitVersion ?: "?"}")
+        appendLine("${d.hooksDir}: ${status.hooksDir ?: strings.common.notSet}")
+        appendLine("${d.gitVersion}: ${status.gitVersion ?: strings.common.notSet}")
         appendLine("${d.ruleStatus}: ${if (status.ruleBroken) d.broken else d.normal}")
         appendLine("${d.health}: ${status.health.name}")
         appendLine("${d.configFile}: ${DotGitJugglerDirectoryUtils.getSettingsPath()}")
         appendLine("${d.log}: ${AppLog.path()}")
     }
+
+private fun formatDiagnosticsIdentity(
+    name: String?,
+    email: String?,
+    strings: Strings,
+): String {
+    val parts =
+        listOfNotNull(
+            name?.takeIf { it.isNotBlank() },
+            email?.takeIf { it.isNotBlank() }?.let { "<$it>" },
+        )
+    return parts.joinToString(" ").ifBlank { strings.common.notSet }
+}

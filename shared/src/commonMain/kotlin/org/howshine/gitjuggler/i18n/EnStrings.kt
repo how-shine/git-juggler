@@ -241,7 +241,7 @@ object EnStrings : Strings() {
             remote = "Remote",
             none = "None",
             expectedIdentity = "Expected identity",
-            noRule = "No rule",
+            noRule = "No matching rule",
             actualIdentity = "Actual identity",
             nameMatches = "Name matches",
             nameMatchesHint = "informational only; the guard checks email",
