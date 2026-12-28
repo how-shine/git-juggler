@@ -8,6 +8,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import org.howshine.gitjuggler.model.Settings
 import org.howshine.gitjuggler.model.WindowGeometry
+import java.awt.GraphicsEnvironment
+import java.awt.Rectangle
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -96,11 +98,13 @@ actual object DotGitJugglerDirectoryUtils {
 
     actual fun loadWindowGeometry(): WindowGeometry =
         try {
-            if (!Files.exists(settingsJsonPath)) {
-                WindowGeometry()
-            } else {
-                json.decodeFromString<Settings>(Files.readString(settingsJsonPath)).window.normalized()
-            }
+            val geometry =
+                if (!Files.exists(settingsJsonPath)) {
+                    WindowGeometry()
+                } else {
+                    json.decodeFromString<Settings>(Files.readString(settingsJsonPath)).window.normalized()
+                }
+            ensureWindowVisibleOnScreens(geometry, currentScreenBounds())
         } catch (e: Exception) {
             AppLog.write("Failed to load window geometry: ${e.message}")
             WindowGeometry()
@@ -125,3 +129,36 @@ actual object DotGitJugglerDirectoryUtils {
         }
     }
 }
+
+private const val MIN_VISIBLE_WIDTH = 120
+private const val MIN_VISIBLE_HEIGHT = 60
+
+internal fun ensureWindowVisibleOnScreens(
+    geometry: WindowGeometry,
+    screens: List<Rectangle>,
+): WindowGeometry {
+    val x = geometry.x ?: return geometry
+    val y = geometry.y ?: return geometry
+    if (screens.isEmpty()) return geometry
+    val windowRect = Rectangle(x, y, geometry.width, geometry.height)
+    val hasVisiblePart =
+        screens.any { screen ->
+            val intersection = screen.intersection(windowRect)
+            intersection.width >= MIN_VISIBLE_WIDTH && intersection.height >= MIN_VISIBLE_HEIGHT
+        }
+    if (hasVisiblePart) return geometry
+    val primary = screens.first()
+    val centeredX = primary.x + ((primary.width - geometry.width) / 2).coerceAtLeast(0)
+    val centeredY = primary.y + ((primary.height - geometry.height) / 2).coerceAtLeast(0)
+    return geometry.copy(x = centeredX, y = centeredY)
+}
+
+private fun currentScreenBounds(): List<Rectangle> =
+    try {
+        GraphicsEnvironment
+            .getLocalGraphicsEnvironment()
+            .screenDevices
+            .map { it.defaultConfiguration.bounds }
+    } catch (_: Exception) {
+        emptyList()
+    }
