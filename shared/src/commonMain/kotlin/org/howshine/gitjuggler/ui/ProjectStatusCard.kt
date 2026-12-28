@@ -183,16 +183,20 @@ private fun IdentitySourceRow(status: RepoStatus) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         IdentityScopeBadge(status)
-        val origin =
-            status.identityLayers.lastOrNull { it.email != null }?.origin
-                ?: status.identityLayers.lastOrNull { it.name != null }?.origin
-        if (!origin.isNullOrBlank()) {
+        val origins =
+            status.identityLayers
+                .filter {
+                    (it.scope == status.effectiveNameScope && it.name != null) ||
+                        (it.scope == status.effectiveEmailScope && it.email != null)
+                }.mapNotNull { it.origin?.takeIf(String::isNotBlank) }
+                .distinct()
+        if (origins.isNotEmpty()) {
             Spacer(Modifier.width(8.dp))
             Text(
-                origin,
+                origins.joinToString(" · "),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -228,42 +232,106 @@ private fun IdentityScopeBadge(status: RepoStatus) {
 }
 
 @Composable
-private fun IdentityLayers(status: RepoStatus) {
+internal fun IdentityLayers(status: RepoStatus) {
     val strings = LocalStrings.current
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            strings.detail.layersHint,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         status.identityLayers.forEach { layer ->
             val nameEffective = layer.scope == status.effectiveNameScope
             val emailEffective = layer.scope == status.effectiveEmailScope
-
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Text(
-                    strings.scopeLabel(layer.scope),
-                    modifier = Modifier.width(110.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Column(Modifier.weight(1f)) {
-                    Text(layer.name ?: "—", style = MaterialTheme.typography.bodySmall)
+            val highlighted = nameEffective || emailEffective
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(8.dp),
+                color =
+                    if (highlighted) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                    },
+                border =
+                    BorderStroke(
+                        1.dp,
+                        if (highlighted) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                    ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     Text(
-                        layer.email ?: "—",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        strings.scopeLabel(layer.scope),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
                     )
-                }
-                val tag =
-                    when {
-                        nameEffective && emailEffective -> strings.detail.effective
-                        emailEffective -> strings.detail.emailEffective
-                        nameEffective -> strings.detail.nameEffective
-                        else -> null
+                    if (!layer.origin.isNullOrBlank()) {
+                        Text(
+                            layer.origin,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                if (tag != null) {
-                    Text(
-                        tag,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                    IdentityLayerField(
+                        label = strings.identityDialog.userName,
+                        value = layer.name ?: strings.common.notSet,
+                        effective = nameEffective,
+                        effectiveLabel = strings.detail.effective,
+                    )
+                    IdentityLayerField(
+                        label = strings.identityDialog.userEmail,
+                        value = layer.email ?: strings.common.notSet,
+                        effective = emailEffective,
+                        effectiveLabel = strings.detail.effective,
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IdentityLayerField(
+    label: String,
+    value: String,
+    effective: Boolean,
+    effectiveLabel: String,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            modifier = Modifier.width(76.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            value,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (effective) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (effective) {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                shape = RoundedCornerShape(4.dp),
+            ) {
+                Text(
+                    effectiveLabel,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                )
             }
         }
     }
