@@ -31,12 +31,18 @@ internal fun StatusCard(
     var layersExpanded by remember(status.repoPath) { mutableStateOf(false) }
     val expectedText =
         when {
-            status.ruleBroken -> strings.detail.expectedUnavailable
+            status.ruleBroken -> {
+                strings.detail.expectedUnavailable
+            }
+
             status.expectedIdentity != null -> {
                 val identity = status.expectedIdentity
                 "${identity.name} · ${identity.userName} <${identity.userEmail}>"
             }
-            else -> strings.detail.expectedNoRule
+
+            else -> {
+                strings.detail.expectedNoRule
+            }
         }
     val actualText =
         listOfNotNull(

@@ -33,10 +33,19 @@ internal fun AddProjectDialog(
     fun submit() {
         val normalized = RepoPathUtils.normalize(path)
         when {
-            normalized.isBlank() -> error = strings.addProject.pathRequired
-            !RepoPathUtils.isValidGitRepo(normalized) -> error = strings.addProject.invalidRepo
-            existingPaths.any { RepoPathUtils.matches(it, normalized) } -> error = strings.addProject.alreadyExists
-            else ->
+            normalized.isBlank() -> {
+                error = strings.addProject.pathRequired
+            }
+
+            !RepoPathUtils.isValidGitRepo(normalized) -> {
+                error = strings.addProject.invalidRepo
+            }
+
+            existingPaths.any { RepoPathUtils.matches(it, normalized) } -> {
+                error = strings.addProject.alreadyExists
+            }
+
+            else -> {
                 scope.launch {
                     saving = true
                     val failure = onConfirm(normalized)
@@ -47,6 +56,7 @@ internal fun AddProjectDialog(
                         error = failure
                     }
                 }
+            }
         }
     }
 

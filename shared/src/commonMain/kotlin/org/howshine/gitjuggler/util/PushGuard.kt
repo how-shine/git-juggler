@@ -73,9 +73,13 @@ object PushGuard {
                 }
 
             when {
-                kinds.isNotEmpty() -> violations += PushGuardViolation(commit, kinds)
-                authorEmail == expectedEmail && commit.authorName.trim() != expectedName ->
+                kinds.isNotEmpty() -> {
+                    violations += PushGuardViolation(commit, kinds)
+                }
+
+                authorEmail == expectedEmail && commit.authorName.trim() != expectedName -> {
                     nameWarnings += commit
+                }
             }
         }
 

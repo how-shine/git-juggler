@@ -71,6 +71,14 @@ Common tasks:
 > Windows MSI uses a fixed `upgradeUuid` so newer versions can replace older installations; do not change it after release.
 > Installers are not code-signed / notarized yet; publishing publicly requires Windows code signing and macOS notarization certificates configured as GitHub Secrets. macOS builds produce Apple Silicon (arm64) packages by default.
 
+Pre-release checklist:
+
+- [ ] `ktlintCheck` and `:shared:jvmTest` pass
+- [ ] The app has been run and the `docs/screenshots/` images have been added
+- [ ] `appVersion` matches the release tag
+- [ ] The Release workflow has been trial-run via `workflow_dispatch` on all three platforms
+- [ ] Windows code signing, macOS notarization, and Intel Mac build requirements have been decided
+
 ### Commit identity and push guard (core features)
 
 Each project can bind different commit identities to different branches and choose a push guard mode.

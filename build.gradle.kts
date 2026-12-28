@@ -19,7 +19,7 @@ val ktlintCli =
     }
 
 dependencies {
-    ktlintCli("com.pinterest.ktlint:ktlint-cli:1.5.0")
+    ktlintCli("com.pinterest.ktlint:ktlint-cli:1.8.0")
 }
 
 val ktlintSources =

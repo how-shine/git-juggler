@@ -131,19 +131,21 @@ internal fun PushPreviewDialog(
                 )
 
                 when {
-                    loading ->
+                    loading -> {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
                             Text(p.loading, style = MaterialTheme.typography.bodySmall)
                         }
+                    }
 
-                    preview?.error != null ->
+                    preview?.error != null -> {
                         Text(
                             strings.repoError(preview!!.error!!),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
+                    }
 
                     preview != null && evaluation != null -> {
                         HorizontalDivider()
@@ -178,19 +180,21 @@ internal fun PushPreviewDialog(
                         )
 
                         when {
-                            !evaluation.hasRule ->
+                            !evaluation.hasRule -> {
                                 Text(
                                     p.noRuleNotice,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                            }
 
-                            evaluation.violations.isEmpty() ->
+                            evaluation.violations.isEmpty() -> {
                                 Text(
                                     p.noViolations,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
+                            }
 
                             else -> {
                                 Text(

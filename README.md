@@ -71,6 +71,14 @@ Git Juggler 是一个跨平台桌面工具，用来管理 Git 仓库的提交身
 > Windows MSI 使用固定的 `upgradeUuid` 支持新版本覆盖升级，发布后不要修改该值。
 > 当前安装包尚未配置 Windows 代码签名和 macOS 公证；公开发布前需要准备对应证书和 GitHub Secrets。macOS 构建默认产出 Apple Silicon（arm64）包。
 
+发布前检查清单：
+
+- [ ] `ktlintCheck` 和 `:shared:jvmTest` 通过
+- [ ] 已实际运行应用并补齐 `docs/screenshots/` 截图
+- [ ] `appVersion` 与待发布 tag 一致
+- [ ] 已通过 `workflow_dispatch` 试跑三平台 Release workflow
+- [ ] 已确认是否需要 Windows 代码签名、macOS 公证和 Intel Mac 构建
+
 ### 提交身份与推送守卫（核心功能）
 
 每个项目可以为不同分支绑定不同的提交身份，并为项目选择推送守卫模式。

@@ -36,10 +36,17 @@ internal fun RulesSection(
     val fallbackIdentity = identities.find { it.id == binding.fallbackIdentityId }
     val fallbackLabel =
         when {
-            fallbackIdentity != null ->
+            fallbackIdentity != null -> {
                 fallbackIdentity.name + if (fallbackIdentity.enable) "" else " (${strings.common.disabled})"
-            binding.fallbackIdentityId != null -> strings.detail.stateIdentityMissing
-            else -> strings.common.notSet
+            }
+
+            binding.fallbackIdentityId != null -> {
+                strings.detail.stateIdentityMissing
+            }
+
+            else -> {
+                strings.common.notSet
+            }
         }
     val selectableFallback = identities.filter { it.enable || it.id == binding.fallbackIdentityId }
 

@@ -271,12 +271,21 @@ actual object GitRepositoryUtils {
 
         return runCatching {
             when {
-                value.startsWith("http://") || value.startsWith("https://") || value.startsWith("ssh://") ->
+                value.startsWith("http://") || value.startsWith("https://") || value.startsWith("ssh://") -> {
                     URI(value).host
-                value.contains("@") && value.contains(":") ->
+                }
+
+                value.contains("@") && value.contains(":") -> {
                     value.substringAfter('@').substringBefore(':')
-                !value.contains("://") && !value.contains("@") -> "本地"
-                else -> null
+                }
+
+                !value.contains("://") && !value.contains("@") -> {
+                    "本地"
+                }
+
+                else -> {
+                    null
+                }
             }
         }.getOrNull()?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
     }

@@ -15,6 +15,7 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarVisuals
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +37,7 @@ enum class NoticeLevel {
 data class Notice(
     val message: String,
     val level: NoticeLevel = NoticeLevel.INFO,
+    val actionLabel: String? = null,
 )
 
 data class NoticeColors(
@@ -48,31 +50,35 @@ data class NoticeColors(
 fun noticeColors(level: NoticeLevel): NoticeColors {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     return when (level) {
-        NoticeLevel.SUCCESS ->
+        NoticeLevel.SUCCESS -> {
             if (dark) {
                 NoticeColors(Color(0xFF1E3A24), Color(0xFFB9E6C0))
             } else {
                 NoticeColors(Color(0xFFE6F4E8), Color(0xFF1B5E20))
             }
+        }
 
-        NoticeLevel.INFO ->
+        NoticeLevel.INFO -> {
             NoticeColors(
                 MaterialTheme.colorScheme.surfaceVariant,
                 MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
 
-        NoticeLevel.WARNING ->
+        NoticeLevel.WARNING -> {
             if (dark) {
                 NoticeColors(Color(0xFF4A3410), Color(0xFFFFD28A))
             } else {
                 NoticeColors(Color(0xFFFFF3D6), Color(0xFF7A4A00))
             }
+        }
 
-        NoticeLevel.ERROR ->
+        NoticeLevel.ERROR -> {
             NoticeColors(
                 MaterialTheme.colorScheme.errorContainer,
                 MaterialTheme.colorScheme.onErrorContainer,
             )
+        }
     }
 }
 
@@ -92,17 +98,18 @@ private data class AppSnackbarVisuals(
     override val duration: SnackbarDuration,
 ) : SnackbarVisuals
 
-suspend fun SnackbarHostState.showNotice(notice: Notice) {
+suspend fun SnackbarHostState.showNotice(notice: Notice): SnackbarResult {
     val duration =
         if (notice.level == NoticeLevel.ERROR || notice.level == NoticeLevel.WARNING) {
             SnackbarDuration.Long
         } else {
             SnackbarDuration.Short
         }
-    showSnackbar(
+    return showSnackbar(
         AppSnackbarVisuals(
             message = notice.message,
             level = notice.level,
+            actionLabel = notice.actionLabel,
             duration = duration,
         ),
     )

@@ -13,6 +13,7 @@ object EnStrings : Strings() {
             save = "Save",
             delete = "Delete",
             close = "Close",
+            details = "Details",
             retry = "Retry",
             add = "Add",
             remove = "Remove",
@@ -209,6 +210,10 @@ object EnStrings : Strings() {
             license = "License: MIT",
             openRepo = "GitHub repository",
             openLicense = "View license",
+            checkUpdate = "Check for updates",
+            checkingUpdate = "Checking…",
+            openReleasePage = "Open download page",
+            updateNoRelease = "No published release yet.",
         )
 
     override val diagnostics =
@@ -300,17 +305,36 @@ object EnStrings : Strings() {
         fallbacks: Int,
     ): String =
         when {
-            branchRules == 0 && fallbacks == 0 -> identityDialog.unused
-            fallbacks == 0 -> "Used by $branchRules ${if (branchRules == 1) "rule" else "rules"}"
-            branchRules == 0 -> "Fallback for $fallbacks ${if (fallbacks == 1) "project" else "projects"}"
-            else ->
+            branchRules == 0 && fallbacks == 0 -> {
+                identityDialog.unused
+            }
+
+            fallbacks == 0 -> {
+                "Used by $branchRules ${if (branchRules == 1) "rule" else "rules"}"
+            }
+
+            branchRules == 0 -> {
+                "Fallback for $fallbacks ${if (fallbacks == 1) "project" else "projects"}"
+            }
+
+            else -> {
                 "Used by $branchRules ${if (branchRules == 1) "rule" else "rules"} · " +
                     "fallback for $fallbacks ${if (fallbacks == 1) "project" else "projects"}"
+            }
         }
 
     override fun syncedProjects(count: Int) = if (count == 1) "Synced 1 project" else "Synced $count projects"
 
     override fun startupSyncFailedCount(count: Int) = "Startup sync failed for $count ${if (count == 1) "project" else "projects"}; see the log for details."
+
+    override fun updateUpToDate(current: String) = "You're up to date (v$current)."
+
+    override fun updateAvailable(
+        latest: String,
+        current: String,
+    ) = "New version v$latest is available (current: v$current)."
+
+    override fun updateCheckFailed(detail: String?) = if (detail.isNullOrBlank()) "Update check failed." else "Update check failed: $detail"
 
     override fun hookVersionMismatch(
         actual: Int,
@@ -373,14 +397,30 @@ object EnStrings : Strings() {
 
     override fun hookError(error: HookError): String =
         when (error) {
-            HookError.InvalidRepo -> errors.hookInvalidRepo
-            HookError.NotBound -> errors.hookNotBound
-            HookError.NoRules -> errors.hookNoRules
-            is HookError.CannotCreateHooksDir -> "${errors.hookCannotCreateDir}: ${error.path}"
-            is HookError.HooksPathOutside ->
+            HookError.InvalidRepo -> {
+                errors.hookInvalidRepo
+            }
+
+            HookError.NotBound -> {
+                errors.hookNotBound
+            }
+
+            HookError.NoRules -> {
+                errors.hookNoRules
+            }
+
+            is HookError.CannotCreateHooksDir -> {
+                "${errors.hookCannotCreateDir}: ${error.path}"
+            }
+
+            is HookError.HooksPathOutside -> {
                 "core.hooksPath points outside the repository (${error.path}). Multiple repositories sharing " +
                     "the same hooks directory would overwrite each other; move it inside the repository or unset core.hooksPath."
-            is HookError.Unexpected -> "${errors.hookUnexpected}: ${error.detail}"
+            }
+
+            is HookError.Unexpected -> {
+                "${errors.hookUnexpected}: ${error.detail}"
+            }
         }
 
     override fun repoError(error: RepoError): String =

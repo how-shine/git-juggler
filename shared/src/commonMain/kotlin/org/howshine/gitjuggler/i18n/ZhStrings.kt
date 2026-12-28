@@ -13,6 +13,7 @@ object ZhStrings : Strings() {
             save = "保存",
             delete = "删除",
             close = "关闭",
+            details = "查看详情",
             retry = "重试",
             add = "添加",
             remove = "移除",
@@ -209,6 +210,10 @@ object ZhStrings : Strings() {
             license = "许可证：MIT",
             openRepo = "GitHub 仓库",
             openLicense = "查看许可证",
+            checkUpdate = "检查更新",
+            checkingUpdate = "检查中…",
+            openReleasePage = "打开下载页面",
+            updateNoRelease = "还没有已发布的版本。",
         )
 
     override val diagnostics =
@@ -310,6 +315,15 @@ object ZhStrings : Strings() {
 
     override fun startupSyncFailedCount(count: Int) = "$count 个项目启动同步失败，详情见日志。"
 
+    override fun updateUpToDate(current: String) = "当前已是最新版本（v$current）。"
+
+    override fun updateAvailable(
+        latest: String,
+        current: String,
+    ) = "发现新版本 v$latest（当前 v$current）。"
+
+    override fun updateCheckFailed(detail: String?) = if (detail.isNullOrBlank()) "检查更新失败。" else "检查更新失败：$detail"
+
     override fun hookVersionMismatch(
         actual: Int,
         current: Int,
@@ -364,14 +378,30 @@ object ZhStrings : Strings() {
 
     override fun hookError(error: HookError): String =
         when (error) {
-            HookError.InvalidRepo -> errors.hookInvalidRepo
-            HookError.NotBound -> errors.hookNotBound
-            HookError.NoRules -> errors.hookNoRules
-            is HookError.CannotCreateHooksDir -> "${errors.hookCannotCreateDir}：${error.path}"
-            is HookError.HooksPathOutside ->
+            HookError.InvalidRepo -> {
+                errors.hookInvalidRepo
+            }
+
+            HookError.NotBound -> {
+                errors.hookNotBound
+            }
+
+            HookError.NoRules -> {
+                errors.hookNoRules
+            }
+
+            is HookError.CannotCreateHooksDir -> {
+                "${errors.hookCannotCreateDir}：${error.path}"
+            }
+
+            is HookError.HooksPathOutside -> {
                 "core.hooksPath 指向仓库外（${error.path}）。多个仓库共用同一 hooks 目录时会互相覆盖，" +
                     "请改成仓库内的目录，或先取消 core.hooksPath。"
-            is HookError.Unexpected -> "${errors.hookUnexpected}：${error.detail}"
+            }
+
+            is HookError.Unexpected -> {
+                "${errors.hookUnexpected}：${error.detail}"
+            }
         }
 
     override fun repoError(error: RepoError): String =

@@ -14,6 +14,9 @@ import org.howshine.gitjuggler.getPlatform
 import org.howshine.gitjuggler.i18n.AppLanguage
 import org.howshine.gitjuggler.i18n.LocalStrings
 import org.howshine.gitjuggler.model.Preferences
+import org.howshine.gitjuggler.util.DesktopUtils
+import org.howshine.gitjuggler.util.UpdateCheckResult
+import org.howshine.gitjuggler.util.UpdateChecker
 
 @Composable
 internal fun SettingsDialog(
@@ -25,6 +28,7 @@ internal fun SettingsDialog(
     onOpenLog: () -> Notice?,
     onOpenRepo: () -> Notice?,
     onOpenLicense: () -> Notice?,
+    onCheckUpdate: suspend (String) -> UpdateCheckResult = { UpdateChecker.checkForUpdate(it) },
     /** 返回 null 表示保存成功；返回字符串表示失败原因。 */
     onSave: suspend (Preferences) -> String?,
     onDismiss: () -> Unit,
@@ -36,6 +40,7 @@ internal fun SettingsDialog(
     var saveError by remember { mutableStateOf<String?>(null) }
     var busyAction by remember { mutableStateOf<String?>(null) }
     var maintenanceMessage by remember { mutableStateOf<Notice?>(null) }
+    var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
     val scope = rememberCoroutineScope()
     val busy = busyAction != null
     val locked = saving || busy
@@ -150,6 +155,28 @@ internal fun SettingsDialog(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(
+                        onClick = {
+                            scope.launch {
+                                busyAction = "update"
+                                updateResult = onCheckUpdate(AppInfo.VERSION)
+                                busyAction = null
+                            }
+                        },
+                        enabled = !locked,
+                    ) {
+                        if (busyAction == "update") {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(
+                            if (busyAction == "update") {
+                                strings.settings.checkingUpdate
+                            } else {
+                                strings.settings.checkUpdate
+                            },
+                        )
+                    }
+                    TextButton(
                         onClick = { onOpenRepo()?.let { maintenanceMessage = it } },
                         enabled = !saving,
                     ) {
@@ -160,6 +187,41 @@ internal fun SettingsDialog(
                         enabled = !saving,
                     ) {
                         Text(strings.settings.openLicense)
+                    }
+                }
+
+                updateResult?.let { result ->
+                    when (result) {
+                        is UpdateCheckResult.UpToDate -> {
+                            NoticeText(
+                                Notice(strings.updateUpToDate(result.currentVersion), NoticeLevel.INFO),
+                            )
+                        }
+
+                        is UpdateCheckResult.UpdateAvailable -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                NoticeText(
+                                    Notice(
+                                        strings.updateAvailable(result.latestVersion, result.currentVersion),
+                                        NoticeLevel.INFO,
+                                    ),
+                                )
+                                TextButton(
+                                    onClick = { DesktopUtils.openUrl(result.releaseUrl) },
+                                    enabled = !saving,
+                                ) {
+                                    Text(strings.settings.openReleasePage)
+                                }
+                            }
+                        }
+
+                        UpdateCheckResult.NoRelease -> {
+                            NoticeText(Notice(strings.settings.updateNoRelease, NoticeLevel.INFO))
+                        }
+
+                        is UpdateCheckResult.Failed -> {
+                            NoticeText(Notice(strings.updateCheckFailed(result.detail), NoticeLevel.ERROR))
+                        }
                     }
                 }
 

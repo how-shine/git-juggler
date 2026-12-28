@@ -42,6 +42,15 @@ abstract class Strings {
 
     abstract fun startupSyncFailedCount(count: Int): String
 
+    abstract fun updateUpToDate(current: String): String
+
+    abstract fun updateAvailable(
+        latest: String,
+        current: String,
+    ): String
+
+    abstract fun updateCheckFailed(detail: String?): String
+
     abstract fun hookVersionMismatch(
         actual: Int,
         current: Int,
@@ -119,6 +128,7 @@ data class CommonStrings(
     val save: String,
     val delete: String,
     val close: String,
+    val details: String,
     val retry: String,
     val add: String,
     val remove: String,
@@ -307,6 +317,10 @@ data class SettingsStrings(
     val license: String,
     val openRepo: String,
     val openLicense: String,
+    val checkUpdate: String,
+    val checkingUpdate: String,
+    val openReleasePage: String,
+    val updateNoRelease: String,
 )
 
 data class DiagnosticsStrings(

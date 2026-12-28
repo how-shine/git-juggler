@@ -74,16 +74,28 @@ fun MainScreen(
     var pendingDeleteRule by remember { mutableStateOf<Pair<ProjectBinding, BranchRule>?>(null) }
     var pendingUninstall by remember { mutableStateOf(false) }
     var editPathBinding by remember { mutableStateOf<ProjectBinding?>(null) }
+    var startupWarningDetails by remember { mutableStateOf<List<String>>(emptyList()) }
 
     LaunchedEffect(startupWarnings) {
         if (startupWarnings.isEmpty()) return@LaunchedEffect
+        val multiple = startupWarnings.size > 1
         val message =
-            if (startupWarnings.size == 1) {
-                startupWarnings.single()
-            } else {
+            if (multiple) {
                 strings.startupSyncFailedCount(startupWarnings.size)
+            } else {
+                startupWarnings.single()
             }
-        snackbarHostState.showNotice(Notice(message, NoticeLevel.WARNING))
+        val result =
+            snackbarHostState.showNotice(
+                Notice(
+                    message = message,
+                    level = NoticeLevel.WARNING,
+                    actionLabel = if (multiple) strings.common.details else null,
+                ),
+            )
+        if (multiple && result == SnackbarResult.ActionPerformed) {
+            startupWarningDetails = startupWarnings
+        }
         onStartupWarningsShown()
     }
 
@@ -468,6 +480,13 @@ fun MainScreen(
                 }
                 pendingRemove = null
             },
+        )
+    }
+
+    if (startupWarningDetails.isNotEmpty()) {
+        StartupWarningsDialog(
+            warnings = startupWarningDetails,
+            onDismiss = { startupWarningDetails = emptyList() },
         )
     }
 }
