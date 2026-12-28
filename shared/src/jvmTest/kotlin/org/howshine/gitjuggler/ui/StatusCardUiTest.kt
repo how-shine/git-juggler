@@ -1,8 +1,13 @@
 package org.howshine.gitjuggler.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.howshine.gitjuggler.i18n.LocalStrings
@@ -74,8 +79,33 @@ class StatusCardUiTest {
                 ZhStrings.scopeBadge(ConfigScope.LOCAL, managed = true, mixed = false),
             ).assertIsDisplayed()
             onNodeWithText("/repo/.git/config").assertIsDisplayed()
+            onAllNodesWithText("Work User <work@test>").assertCountEquals(2)
+            onNodeWithText(ZhStrings.detail.identityMatches).assertIsDisplayed()
             onNodeWithText("查看配置层级").assertDoesNotExist()
             onNodeWithText(ZhStrings.common.copyDiagnostics).assertIsDisplayed()
+        }
+
+    @Test
+    fun showsNameAndEmailMismatchBadges() =
+        runComposeUiTest {
+            var current by mutableStateOf(status.copy(actualName = "Other User"))
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        StatusCard(
+                            status = current,
+                            onRepair = {},
+                            onDiagnostics = {},
+                            onPreviewPush = {},
+                        )
+                    }
+                }
+            }
+
+            onNodeWithText(ZhStrings.detail.nameMismatchBadge).assertIsDisplayed()
+            current = current.copy(actualName = "Work User", actualEmail = "other@test")
+            waitForIdle()
+            onNodeWithText(ZhStrings.detail.emailMismatch).assertIsDisplayed()
         }
 
     @Test

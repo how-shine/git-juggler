@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,7 +37,7 @@ internal fun StatusCard(
 
             status.expectedIdentity != null -> {
                 val identity = status.expectedIdentity
-                "${identity.name} · ${identity.userName} <${identity.userEmail}>"
+                "${identity.userName} <${identity.userEmail}>"
             }
 
             else -> {
@@ -48,6 +49,13 @@ internal fun StatusCard(
             status.actualName,
             status.actualEmail?.let { "<$it>" },
         ).joinToString(" ").ifBlank { strings.common.notSet }
+    val matchBadge =
+        when {
+            status.expectedIdentity == null -> null
+            !status.emailMatches -> strings.detail.emailMismatch to MaterialTheme.colorScheme.error
+            status.nameMismatch -> strings.detail.nameMismatchBadge to RepoHealth.HOOK_MISSING.statusColor()
+            else -> strings.detail.identityMatches to RepoHealth.OK.statusColor()
+        }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -80,7 +88,12 @@ internal fun StatusCard(
                 )
             } else {
                 InfoLine(strings.detail.expected, expectedText)
-                InfoLine(strings.detail.actual, actualText)
+                InfoLine(
+                    strings.detail.actual,
+                    actualText,
+                    trailingText = matchBadge?.first,
+                    trailingColor = matchBadge?.second ?: Color.Unspecified,
+                )
                 if (status.nameMismatch) {
                     Text(
                         strings.detail.nameMismatchHint,
@@ -143,6 +156,8 @@ internal fun StatusCard(
 private fun InfoLine(
     label: String,
     value: String,
+    trailingText: String? = null,
+    trailingColor: Color = Color.Unspecified,
 ) {
     Row(verticalAlignment = Alignment.Top) {
         Text(
@@ -151,7 +166,31 @@ private fun InfoLine(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(value, style = MaterialTheme.typography.bodyMedium)
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                value,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (trailingText != null) {
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    color = trailingColor.copy(alpha = 0.14f),
+                    contentColor = trailingColor,
+                    shape = RoundedCornerShape(4.dp),
+                ) {
+                    Text(
+                        trailingText,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+        }
     }
 }
 

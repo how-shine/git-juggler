@@ -10,6 +10,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import org.howshine.gitjuggler.i18n.LocalStrings
 import org.howshine.gitjuggler.i18n.ZhStrings
 import org.howshine.gitjuggler.model.GuardMode
+import org.howshine.gitjuggler.model.Identity
 import org.howshine.gitjuggler.model.ProjectBinding
 import org.howshine.gitjuggler.model.RepoStatus
 import org.howshine.gitjuggler.ui.theme.GitJugglerTheme
@@ -59,6 +60,52 @@ class ProjectSidebarUiTest {
             onNode(hasSetTextAction()).performTextInput("manual@test")
             onNodeWithText("alpha").assertIsDisplayed()
             onNodeWithText("beta").assertDoesNotExist()
+        }
+
+    @Test
+    fun hidesActualIdentityWhenNameAndEmailMatchRuleIdentity() =
+        runComposeUiTest {
+            val project = ProjectBinding(repoPath = "/projects/gamma")
+            val statuses =
+                mapOf(
+                    project.repoPath to
+                        status(
+                            repoPath = project.repoPath,
+                            name = "panxc",
+                            email = "panxc@test",
+                        ).copy(
+                            expectedIdentity =
+                                Identity(
+                                    id = "work",
+                                    name = "Work",
+                                    userName = "panxc",
+                                    userEmail = "panxc@test",
+                                ),
+                            remoteHost = "github.com",
+                            hasRules = true,
+                        ),
+                )
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        ProjectSidebar(
+                            bindings = listOf(project),
+                            statuses = statuses,
+                            selectedPath = null,
+                            onSelect = {},
+                            onAddProject = {},
+                            onManageIdentities = {},
+                            onOpenSettings = {},
+                        )
+                    }
+                }
+            }
+
+            onNodeWithText("master · Work").assertIsDisplayed()
+            onNodeWithText("github.com").assertIsDisplayed()
+            onNodeWithText(
+                "${ZhStrings.sidebar.actualIdentity}: panxc · github.com",
+            ).assertDoesNotExist()
         }
 
     private fun status(

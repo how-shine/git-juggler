@@ -198,14 +198,19 @@ private fun SidebarItem(
     val strings = LocalStrings.current
     val health = status?.health ?: RepoHealth.NO_RULE
     val branch = status?.currentBranch ?: "—"
-    val expectedName = status?.expectedIdentity?.name
+    val expected = status?.expectedIdentity
+    val expectedName = expected?.name
     val identity =
         when {
             expectedName != null -> expectedName
             status?.ruleBroken == true -> strings.detail.stateIdentityMissing
             else -> strings.sidebar.notConfigured
         }
-    val actualName = status?.actualName?.takeIf { it.isNotBlank() }
+    val actualDetail =
+        status
+            ?.actualName
+            ?.takeIf { it.isNotBlank() }
+            ?.takeIf { expected == null || !status.nameMatches || !status.emailMatches }
     val host = status?.remoteHost ?: strings.sidebar.noRemote
 
     Row(
@@ -246,8 +251,8 @@ private fun SidebarItem(
                 overflow = TextOverflow.Ellipsis,
             )
             val details =
-                if (actualName != null && actualName != expectedName) {
-                    "${strings.sidebar.actualIdentity}: $actualName · $host"
+                if (actualDetail != null) {
+                    "${strings.sidebar.actualIdentity}: $actualDetail · $host"
                 } else {
                     host
                 }
