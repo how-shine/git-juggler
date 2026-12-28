@@ -245,17 +245,14 @@ private fun SidebarItem(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (actualName != null && actualName != expectedName) {
-                Text(
-                    "${strings.sidebar.actualIdentity}: $actualName",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            val details =
+                if (actualName != null && actualName != expectedName) {
+                    "${strings.sidebar.actualIdentity}: $actualName · $host"
+                } else {
+                    host
+                }
             Text(
-                host,
+                details,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                 maxLines = 1,
