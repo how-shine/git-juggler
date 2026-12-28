@@ -69,6 +69,6 @@ class IdentityLayersUiTest {
             onNodeWithText("/repo/.git/config").assertIsDisplayed()
             onNodeWithText("Work User").assertIsDisplayed()
             onNodeWithText("work@test").assertIsDisplayed()
-            onAllNodesWithText(ZhStrings.detail.effective).assertCountEquals(2)
+            onAllNodesWithText(ZhStrings.detail.effective).assertCountEquals(1)
         }
 }

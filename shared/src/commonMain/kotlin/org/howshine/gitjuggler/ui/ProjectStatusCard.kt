@@ -234,6 +234,7 @@ private fun IdentityScopeBadge(status: RepoStatus) {
 @Composable
 internal fun IdentityLayers(status: RepoStatus) {
     val strings = LocalStrings.current
+    val effectiveScopes = setOfNotNull(status.effectiveNameScope, status.effectiveEmailScope)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             strings.detail.layersHint,
@@ -241,37 +242,58 @@ internal fun IdentityLayers(status: RepoStatus) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         status.identityLayers.forEach { layer ->
-            val nameEffective = layer.scope == status.effectiveNameScope
-            val emailEffective = layer.scope == status.effectiveEmailScope
-            val highlighted = nameEffective || emailEffective
+            val isEffective = layer.scope in effectiveScopes
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(10.dp),
                 color =
-                    if (highlighted) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                    if (isEffective) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
                     } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
                     },
                 border =
                     BorderStroke(
                         1.dp,
-                        if (highlighted) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                        if (isEffective) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
                         } else {
-                            MaterialTheme.colorScheme.outlineVariant
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
                         },
                     ),
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(
-                        strings.scopeLabel(layer.scope),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            strings.scopeLabel(layer.scope),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color =
+                                if (isEffective) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                        )
+                        if (isEffective) {
+                            Spacer(Modifier.width(8.dp))
+                            Surface(
+                                color = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                shape = RoundedCornerShape(6.dp),
+                            ) {
+                                Text(
+                                    strings.detail.effective,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
                     if (!layer.origin.isNullOrBlank()) {
                         Text(
                             layer.origin,
@@ -284,14 +306,12 @@ internal fun IdentityLayers(status: RepoStatus) {
                     IdentityLayerField(
                         label = strings.identityDialog.userName,
                         value = layer.name ?: strings.common.notSet,
-                        effective = nameEffective,
-                        effectiveLabel = strings.detail.effective,
+                        emphasized = isEffective,
                     )
                     IdentityLayerField(
                         label = strings.identityDialog.userEmail,
                         value = layer.email ?: strings.common.notSet,
-                        effective = emailEffective,
-                        effectiveLabel = strings.detail.effective,
+                        emphasized = isEffective,
                     )
                 }
             }
@@ -303,8 +323,7 @@ internal fun IdentityLayers(status: RepoStatus) {
 private fun IdentityLayerField(
     label: String,
     value: String,
-    effective: Boolean,
-    effectiveLabel: String,
+    emphasized: Boolean,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -317,22 +336,9 @@ private fun IdentityLayerField(
             value,
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
-            fontWeight = if (effective) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (emphasized) FontWeight.Medium else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (effective) {
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                shape = RoundedCornerShape(4.dp),
-            ) {
-                Text(
-                    effectiveLabel,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                )
-            }
-        }
     }
 }
