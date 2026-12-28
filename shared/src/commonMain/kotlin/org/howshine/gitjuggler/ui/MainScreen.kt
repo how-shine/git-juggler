@@ -75,6 +75,7 @@ fun MainScreen(
     var pendingUninstall by remember { mutableStateOf(false) }
     var editPathBinding by remember { mutableStateOf<ProjectBinding?>(null) }
     var startupWarningDetails by remember { mutableStateOf<List<String>>(emptyList()) }
+    var diagnosticsText by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(startupWarnings) {
         if (startupWarnings.isEmpty()) return@LaunchedEffect
@@ -181,13 +182,7 @@ fun MainScreen(
                         },
                         onDiagnostics = {
                             selectedStatus?.let { status ->
-                                val copied =
-                                    DesktopUtils.copyText(buildDiagnosticsText(selectedBinding, status, strings))
-                                if (copied) {
-                                    controller.notify(strings.diagnostics.copied, NoticeLevel.SUCCESS)
-                                } else {
-                                    controller.notify(strings.common.copyFailed, NoticeLevel.ERROR)
-                                }
+                                diagnosticsText = buildDiagnosticsText(selectedBinding, status, strings)
                             }
                         },
                         onPreviewPush = { showPreviewPush = true },
@@ -487,6 +482,21 @@ fun MainScreen(
         StartupWarningsDialog(
             warnings = startupWarningDetails,
             onDismiss = { startupWarningDetails = emptyList() },
+        )
+    }
+
+    diagnosticsText?.let { text ->
+        DiagnosticsDialog(
+            text = text,
+            onCopy = {
+                if (DesktopUtils.copyText(text)) {
+                    diagnosticsText = null
+                    controller.notify(strings.diagnostics.copied, NoticeLevel.SUCCESS)
+                } else {
+                    controller.notify(strings.common.copyFailed, NoticeLevel.ERROR)
+                }
+            },
+            onDismiss = { diagnosticsText = null },
         )
     }
 }

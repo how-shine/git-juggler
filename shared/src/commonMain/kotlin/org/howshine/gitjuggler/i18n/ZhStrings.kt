@@ -24,7 +24,7 @@ object ZhStrings : Strings() {
             no = "否",
             disabled = "已禁用",
             disable = "禁用",
-            copyDiagnostics = "复制诊断",
+            copyDiagnostics = "诊断信息",
             repair = "修复",
             addProject = "添加项目",
             settings = "设置",
@@ -251,6 +251,8 @@ object ZhStrings : Strings() {
             appVersion = "应用版本",
             environment = "运行环境",
             copied = "诊断信息已复制",
+            title = "诊断信息",
+            copyAll = "复制全部",
         )
 
     override val pushPreview =

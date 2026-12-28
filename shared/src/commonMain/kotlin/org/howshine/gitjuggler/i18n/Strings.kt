@@ -357,6 +357,8 @@ data class DiagnosticsStrings(
     val appVersion: String,
     val environment: String,
     val copied: String,
+    val title: String,
+    val copyAll: String,
 )
 
 data class PushPreviewStrings(

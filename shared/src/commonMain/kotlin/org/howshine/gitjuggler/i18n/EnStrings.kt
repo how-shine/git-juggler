@@ -24,7 +24,7 @@ object EnStrings : Strings() {
             no = "No",
             disabled = "Disabled",
             disable = "Disable",
-            copyDiagnostics = "Copy diagnostics",
+            copyDiagnostics = "Diagnostics",
             repair = "Repair",
             addProject = "Add project",
             settings = "Settings",
@@ -251,6 +251,8 @@ object EnStrings : Strings() {
             appVersion = "App version",
             environment = "Environment",
             copied = "Diagnostics copied",
+            title = "Diagnostics",
+            copyAll = "Copy all",
         )
 
     override val pushPreview =

@@ -10,6 +10,7 @@ import org.howshine.gitjuggler.i18n.LocalStrings
 import org.howshine.gitjuggler.i18n.ZhStrings
 import org.howshine.gitjuggler.ui.theme.GitJugglerTheme
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class DialogUiSmokeTest {
@@ -71,5 +72,27 @@ class DialogUiSmokeTest {
             onNodeWithText(ZhStrings.app.startupSyncFailed).assertIsDisplayed()
             onNodeWithText("Project A: invalid repo").assertIsDisplayed()
             onNodeWithText("Project B: hooks failed").assertIsDisplayed()
+        }
+
+    @Test
+    fun diagnosticsDialogShowsTextAndCopies() =
+        runComposeUiTest {
+            var copied = false
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        DiagnosticsDialog(
+                            text = "Project: /repo\nBranch: main",
+                            onCopy = { copied = true },
+                            onDismiss = {},
+                        )
+                    }
+                }
+            }
+
+            onNodeWithText(ZhStrings.diagnostics.title).assertIsDisplayed()
+            onNodeWithText("Project: /repo\nBranch: main").assertIsDisplayed()
+            onNodeWithText(ZhStrings.diagnostics.copyAll).performClick()
+            assertTrue(copied)
         }
 }
