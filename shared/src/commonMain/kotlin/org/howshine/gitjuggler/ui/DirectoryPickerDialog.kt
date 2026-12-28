@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -45,6 +46,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -68,6 +72,7 @@ import org.howshine.gitjuggler.util.DirectorySnapshot
 import org.howshine.gitjuggler.util.SystemDirectoryBrowser
 
 internal const val DIRECTORY_PATH_FIELD_TAG = "directoryPathField"
+internal const val DIRECTORY_PICKER_TAG = "directoryPickerRoot"
 
 @Composable
 internal fun DirectoryPickerDialog(
@@ -88,6 +93,8 @@ internal fun DirectoryPickerDialog(
     var inputError by remember { mutableStateOf<String?>(null) }
     var showHidden by remember { mutableStateOf(false) }
     var selectedEntry by remember(currentPath, showHidden) { mutableStateOf<DirectoryEntry?>(null) }
+    var pathFieldFocused by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
 
     val snapshot by produceState<DirectorySnapshot?>(null, currentPath, showHidden, browser) {
         val path = currentPath ?: return@produceState
@@ -99,11 +106,20 @@ internal fun DirectoryPickerDialog(
         snapshot?.takeIf { it.error == null }?.let { loaded -> addressText = loaded.path }
     }
 
+    fun focusList() {
+        try {
+            focusRequester.requestFocus()
+        } catch (_: Exception) {
+            // 弹窗尚未完成布局时忽略焦点请求。
+        }
+    }
+
     fun navigateTo(path: String) {
         inputError = null
         addressText = path
         selectedEntry = null
         currentPath = path
+        focusList()
     }
 
     fun submitAddress() {
@@ -118,6 +134,21 @@ internal fun DirectoryPickerDialog(
             return
         }
         navigateTo(resolved)
+    }
+
+    fun moveSelection(step: Int) {
+        val entries = snapshot?.takeIf { it.error == null }?.entries ?: return
+        if (entries.isEmpty()) {
+            selectedEntry = null
+            return
+        }
+        val currentIndex = entries.indexOfFirst { it.path == selectedEntry?.path }
+        val nextIndex =
+            when {
+                currentIndex < 0 -> if (step > 0) 0 else entries.lastIndex
+                else -> (currentIndex + step).coerceIn(0, entries.lastIndex)
+            }
+        selectedEntry = entries[nextIndex]
     }
 
     val quickLocations =
@@ -137,9 +168,79 @@ internal fun DirectoryPickerDialog(
             shadowElevation = 12.dp,
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier =
+                    Modifier
+                        .padding(20.dp)
+                        .testTag(DIRECTORY_PICKER_TAG)
+                        .focusRequester(focusRequester)
+                        .focusable()
+                        .onPreviewKeyEvent { event ->
+                            if (pathFieldFocused || event.type != KeyEventType.KeyDown) {
+                                false
+                            } else {
+                                when (event.key) {
+                                    Key.DirectionDown -> {
+                                        moveSelection(1)
+                                        true
+                                    }
+
+                                    Key.DirectionUp -> {
+                                        moveSelection(-1)
+                                        true
+                                    }
+
+                                    Key.Enter -> {
+                                        val selected = selectedEntry
+                                        if (selected != null) {
+                                            navigateTo(selected.path)
+                                            true
+                                        } else {
+                                            val current =
+                                                snapshot?.takeIf { it.error == null && it.isGitRepo }
+                                            if (current != null) {
+                                                onSelect(current.path)
+                                                true
+                                            } else {
+                                                false
+                                            }
+                                        }
+                                    }
+
+                                    Key.Spacebar -> {
+                                        val selected = selectedEntry
+                                        val loaded = snapshot?.takeIf { it.error == null }
+                                        val path = selected?.path ?: loaded?.path
+                                        val isRepo =
+                                            if (selected != null) {
+                                                selected.isGitRepo
+                                            } else {
+                                                loaded?.isGitRepo == true
+                                            }
+                                        if (path != null && isRepo) onSelect(path)
+                                        true
+                                    }
+
+                                    Key.Backspace -> {
+                                        val parent = snapshot?.parentPath
+                                        if (parent != null) {
+                                            navigateTo(parent)
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    }
+
+                                    else -> {
+                                        false
+                                    }
+                                }
+                            }
+                        },
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                LaunchedEffect(Unit) {
+                    focusList()
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         FolderOpenIcon,
@@ -180,6 +281,7 @@ internal fun DirectoryPickerDialog(
                             Modifier
                                 .weight(1f)
                                 .testTag(DIRECTORY_PATH_FIELD_TAG)
+                                .onFocusChanged { pathFieldFocused = it.isFocused }
                                 .onPreviewKeyEvent { event ->
                                     if (event.type == KeyEventType.KeyDown && event.key == Key.Enter) {
                                         submitAddress()
@@ -276,6 +378,7 @@ internal fun DirectoryPickerDialog(
                                         onClick = {
                                             selectedEntry =
                                                 if (selectedEntry?.path == entry.path) null else entry
+                                            focusList()
                                         },
                                         onDoubleClick = { navigateTo(entry.path) },
                                     )

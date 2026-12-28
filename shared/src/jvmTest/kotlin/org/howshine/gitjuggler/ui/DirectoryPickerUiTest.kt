@@ -1,6 +1,7 @@
 package org.howshine.gitjuggler.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -10,8 +11,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.howshine.gitjuggler.i18n.LocalStrings
 import org.howshine.gitjuggler.i18n.ZhStrings
@@ -253,6 +256,59 @@ class DirectoryPickerUiTest {
                         .isNotEmpty()
             }
             onNodeWithText(ZhStrings.directoryPicker.chooseCurrent).assertIsNotEnabled()
+        }
+
+    @Test
+    fun keyboardNavigatesOpensParentAndSelects() =
+        runComposeUiTest {
+            var selected: String? = null
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        DirectoryPickerDialog(
+                            title = ZhStrings.addProject.pickerTitle,
+                            initialPath = "/",
+                            onDismiss = {},
+                            onSelect = { selected = it },
+                            browser = fakeBrowser,
+                        )
+                    }
+                }
+            }
+
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("repo").fetchSemanticsNodes().isNotEmpty()
+            }
+            val root = onNodeWithTag(DIRECTORY_PICKER_TAG)
+            root.performKeyInput {
+                pressKey(Key.DirectionDown)
+                pressKey(Key.DirectionDown)
+            }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText(ZhStrings.directoryPicker.selectedRepo)
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+            root.performKeyInput { pressKey(Key.Enter) }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("src").fetchSemanticsNodes().isNotEmpty()
+            }
+            root.performKeyInput { pressKey(Key.Backspace) }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("repo").fetchSemanticsNodes().isNotEmpty() &&
+                    onAllNodesWithText("src").fetchSemanticsNodes().isEmpty()
+            }
+            root.performKeyInput {
+                pressKey(Key.DirectionDown)
+                pressKey(Key.DirectionDown)
+            }
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText(ZhStrings.directoryPicker.selectedRepo)
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+            root.performKeyInput { pressKey(Key.Spacebar) }
+            assertEquals("/repo", selected)
         }
 
     @Test
