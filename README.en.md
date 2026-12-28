@@ -1,6 +1,6 @@
 # Git Juggler
 
-[中文](README.md) | English
+[中文](README.md) | English | [GitHub](https://github.com/how-shine/git-juggler)
 
 Git Juggler is a cross-platform desktop tool for managing Git commit identities and push guards. It automatically switches `user.name` / `user.email` by branch, and checks the identity of commits being pushed before `git push`, so work commits do not accidentally land in personal repositories (or vice versa).
 

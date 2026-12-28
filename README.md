@@ -1,6 +1,6 @@
 # Git Juggler
 
-中文 | [English](README.en.md)
+中文 | [English](README.en.md) | [GitHub](https://github.com/how-shine/git-juggler)
 
 Git Juggler 是一个跨平台桌面工具，用来管理 Git 仓库的提交身份与推送守卫：按分支自动切换 `user.name` / `user.email`，在 `git push` 前检查本次推送的提交身份，避免把工作身份提交推到个人仓库或反之。
 
