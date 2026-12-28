@@ -69,8 +69,25 @@ internal fun ProjectDetail(
                 CircularProgressIndicator()
             }
         } else {
+            val expectedSource =
+                when {
+                    status.expectedIdentity == null -> {
+                        null
+                    }
+
+                    status.currentBranch?.let { branch ->
+                        binding.branches.any { it.branchName == branch }
+                    } == true -> {
+                        ExpectedIdentitySource.BRANCH_RULE
+                    }
+
+                    else -> {
+                        ExpectedIdentitySource.FALLBACK
+                    }
+                }
             StatusCard(
                 status = status,
+                expectedSource = expectedSource,
                 onRepair = onRepair,
                 onDiagnostics = onDiagnostics,
                 onPreviewPush = onPreviewPush,

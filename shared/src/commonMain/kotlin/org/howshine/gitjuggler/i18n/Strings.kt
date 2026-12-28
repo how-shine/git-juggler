@@ -29,6 +29,13 @@ abstract class Strings {
 
     abstract fun logPath(path: String): String
 
+    abstract fun expectedFromBranchRule(
+        branch: String,
+        identity: String,
+    ): String
+
+    abstract fun expectedFromFallback(identity: String): String
+
     abstract fun crashMessage(
         logPath: String,
         message: String?,
@@ -188,6 +195,7 @@ data class DetailStrings(
     val expectedUnavailable: String,
     val expectedNoRule: String,
     val source: String,
+    val managedHint: String,
     val identityMatches: String,
     val emailMismatch: String,
     val nameMismatchBadge: String,

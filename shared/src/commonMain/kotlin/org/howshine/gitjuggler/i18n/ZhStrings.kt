@@ -33,8 +33,8 @@ object ZhStrings : Strings() {
             copied = "已复制",
             copyFailed = "复制失败",
             clear = "清空",
-            managedSuffix = " · 托管",
-            manualSuffix = " · 手动",
+            managedSuffix = " · Git Juggler 托管",
+            manualSuffix = " · 手动设置",
         )
 
     override val app =
@@ -74,7 +74,8 @@ object ZhStrings : Strings() {
             actual = "实际",
             expectedUnavailable = "规则或兜底身份不可用",
             expectedNoRule = "未匹配规则（使用仓库原有或全局身份）",
-            source = "来源",
+            source = "生效配置",
+            managedHint = "切换分支时由 Git Juggler 自动更新",
             identityMatches = "一致",
             emailMismatch = "邮箱不一致",
             nameMismatchBadge = "姓名不一致",
@@ -317,6 +318,13 @@ object ZhStrings : Strings() {
     override fun loadFailedBody(error: String) = "错误: $error"
 
     override fun logPath(path: String) = "日志: $path"
+
+    override fun expectedFromBranchRule(
+        branch: String,
+        identity: String,
+    ) = "来自分支规则 $branch · $identity"
+
+    override fun expectedFromFallback(identity: String) = "来自兜底身份 · $identity"
 
     override fun crashMessage(
         logPath: String,

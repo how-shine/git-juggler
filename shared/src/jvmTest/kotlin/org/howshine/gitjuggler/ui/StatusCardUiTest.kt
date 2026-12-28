@@ -67,6 +67,7 @@ class StatusCardUiTest {
                     CompositionLocalProvider(LocalStrings provides ZhStrings) {
                         StatusCard(
                             status = status,
+                            expectedSource = ExpectedIdentitySource.BRANCH_RULE,
                             onRepair = {},
                             onDiagnostics = {},
                             onPreviewPush = {},
@@ -80,7 +81,9 @@ class StatusCardUiTest {
             ).assertIsDisplayed()
             onNodeWithText("/repo/.git/config").assertIsDisplayed()
             onAllNodesWithText("Work User <work@test>").assertCountEquals(2)
+            onNodeWithText(ZhStrings.expectedFromBranchRule("main", "Work")).assertIsDisplayed()
             onNodeWithText(ZhStrings.detail.identityMatches).assertIsDisplayed()
+            onNodeWithText(ZhStrings.detail.managedHint).assertIsDisplayed()
             onNodeWithText("查看配置层级").assertDoesNotExist()
             onNodeWithText(ZhStrings.common.copyDiagnostics).assertIsDisplayed()
         }
@@ -106,6 +109,26 @@ class StatusCardUiTest {
             current = current.copy(actualName = "Work User", actualEmail = "other@test")
             waitForIdle()
             onNodeWithText(ZhStrings.detail.emailMismatch).assertIsDisplayed()
+        }
+
+    @Test
+    fun showsFallbackIdentitySource() =
+        runComposeUiTest {
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        StatusCard(
+                            status = status,
+                            expectedSource = ExpectedIdentitySource.FALLBACK,
+                            onRepair = {},
+                            onDiagnostics = {},
+                            onPreviewPush = {},
+                        )
+                    }
+                }
+            }
+
+            onNodeWithText(ZhStrings.expectedFromFallback("Work")).assertIsDisplayed()
         }
 
     @Test

@@ -33,7 +33,7 @@ object EnStrings : Strings() {
             copied = "Copied",
             copyFailed = "Copy failed",
             clear = "Clear",
-            managedSuffix = " · managed",
+            managedSuffix = " · managed by Git Juggler",
             manualSuffix = " · manual",
         )
 
@@ -74,7 +74,8 @@ object EnStrings : Strings() {
             actual = "Actual",
             expectedUnavailable = "Rule or fallback identity unavailable",
             expectedNoRule = "No matching rule (uses existing local or global identity)",
-            source = "Source",
+            source = "Effective config",
+            managedHint = "Updated automatically by Git Juggler on branch switch",
             identityMatches = "Matches",
             emailMismatch = "Email mismatch",
             nameMismatchBadge = "Name mismatch",
@@ -317,6 +318,13 @@ object EnStrings : Strings() {
     override fun loadFailedBody(error: String) = "Error: $error"
 
     override fun logPath(path: String) = "Log: $path"
+
+    override fun expectedFromBranchRule(
+        branch: String,
+        identity: String,
+    ) = "From branch rule $branch · $identity"
+
+    override fun expectedFromFallback(identity: String) = "From fallback identity · $identity"
 
     override fun crashMessage(
         logPath: String,

@@ -19,12 +19,18 @@ import org.howshine.gitjuggler.model.RepoStatus
 import org.howshine.gitjuggler.util.HookScripts
 import org.howshine.gitjuggler.util.RepoError
 
+internal enum class ExpectedIdentitySource {
+    BRANCH_RULE,
+    FALLBACK,
+}
+
 @Composable
 internal fun StatusCard(
     status: RepoStatus,
     onRepair: () -> Unit,
     onDiagnostics: () -> Unit,
     onPreviewPush: () -> Unit,
+    expectedSource: ExpectedIdentitySource? = null,
 ) {
     val strings = LocalStrings.current
     val health = status.health
@@ -42,6 +48,27 @@ internal fun StatusCard(
 
             else -> {
                 strings.detail.expectedNoRule
+            }
+        }
+    val expectedMeta =
+        when {
+            status.expectedIdentity == null || status.ruleBroken -> {
+                null
+            }
+
+            expectedSource == ExpectedIdentitySource.BRANCH_RULE -> {
+                strings.expectedFromBranchRule(
+                    status.currentBranch.orEmpty(),
+                    status.expectedIdentity.name,
+                )
+            }
+
+            expectedSource == ExpectedIdentitySource.FALLBACK -> {
+                strings.expectedFromFallback(status.expectedIdentity.name)
+            }
+
+            else -> {
+                null
             }
         }
     val actualText =
@@ -87,7 +114,11 @@ internal fun StatusCard(
                     color = statusColor,
                 )
             } else {
-                InfoLine(strings.detail.expected, expectedText)
+                InfoLine(
+                    strings.detail.expected,
+                    expectedText,
+                    secondaryText = expectedMeta,
+                )
                 InfoLine(
                     strings.detail.actual,
                     actualText,
@@ -158,6 +189,7 @@ private fun InfoLine(
     value: String,
     trailingText: String? = null,
     trailingColor: Color = Color.Unspecified,
+    secondaryText: String? = null,
 ) {
     Row(verticalAlignment = Alignment.Top) {
         Text(
@@ -166,29 +198,39 @@ private fun InfoLine(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                value,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (trailingText != null) {
-                Spacer(Modifier.width(8.dp))
-                Surface(
-                    color = trailingColor.copy(alpha = 0.14f),
-                    contentColor = trailingColor,
-                    shape = RoundedCornerShape(4.dp),
-                ) {
-                    Text(
-                        trailingText,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                    )
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    value,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (trailingText != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        color = trailingColor.copy(alpha = 0.14f),
+                        contentColor = trailingColor,
+                        shape = RoundedCornerShape(4.dp),
+                    ) {
+                        Text(
+                            trailingText,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
                 }
+            }
+            if (secondaryText != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    secondaryText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -223,6 +265,13 @@ private fun IdentitySourceRow(status: RepoStatus) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (status.managedByJuggler) {
+                Text(
+                    strings.detail.managedHint,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
