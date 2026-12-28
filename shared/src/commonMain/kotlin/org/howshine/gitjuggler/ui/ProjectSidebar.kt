@@ -61,7 +61,9 @@ internal fun ProjectSidebar(
                     status?.currentBranch?.contains(normalizedQuery, ignoreCase = true) == true ||
                     expected?.name?.contains(normalizedQuery, ignoreCase = true) == true ||
                     expected?.userName?.contains(normalizedQuery, ignoreCase = true) == true ||
-                    expected?.userEmail?.contains(normalizedQuery, ignoreCase = true) == true
+                    expected?.userEmail?.contains(normalizedQuery, ignoreCase = true) == true ||
+                    status?.actualName?.contains(normalizedQuery, ignoreCase = true) == true ||
+                    status?.actualEmail?.contains(normalizedQuery, ignoreCase = true) == true
             }
         }
 
