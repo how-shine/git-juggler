@@ -7,7 +7,7 @@ data class ProjectBinding(
     val repoPath: String,
     val branches: List<BranchRule> = emptyList(),
     val guardMode: GuardMode = GuardMode.BLOCK,
-    /** 未匹配任何分支规则时使用的兜底身份；null 表示回退原有 local / 全局身份。 */
+    /** 未匹配任何分支规则时使用的兜底身份；null 表示使用仓库原有 local 或全局身份。 */
     val fallbackIdentityId: String? = null,
 )
 

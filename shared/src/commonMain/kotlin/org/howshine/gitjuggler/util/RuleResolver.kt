@@ -10,7 +10,7 @@ import org.howshine.gitjuggler.model.ProjectBinding
  * 优先级：
  * 1. 精确分支规则；规则存在但身份不可用时视为失效，不回退；
  * 2. 项目兜底身份；
- * 3. 都没有时返回 null（由调用方回退仓库原有 local / 全局身份）。
+ * 3. 都没有时返回 null（由钩子使用仓库原有 local 或全局身份）。
  * 分支名精确匹配；不支持通配符，保持配置简单、可预测。
  */
 object RuleResolver {

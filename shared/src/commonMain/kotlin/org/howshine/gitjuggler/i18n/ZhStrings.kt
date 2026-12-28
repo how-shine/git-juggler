@@ -55,7 +55,7 @@ object ZhStrings : Strings() {
             firstIdentityHint = "第一步：创建一个身份",
             noMatches = "没有匹配的项目",
             searchPlaceholder = "搜索项目 / 分支 / 身份",
-            notConfigured = "未配置",
+            notConfigured = "未匹配规则",
             noRemote = "无远端",
         )
 
@@ -72,7 +72,7 @@ object ZhStrings : Strings() {
             expected = "期望",
             actual = "实际",
             expectedUnavailable = "规则或兜底身份不可用",
-            expectedNoRule = "未匹配规则（使用全局身份）",
+            expectedNoRule = "未匹配规则（使用仓库原有或全局身份）",
             source = "来源",
             nameMismatchHint = "姓名与规则不一致（仅提醒，推送守卫以邮箱为准）",
             unmanagedLocalWarning = "⚠ 仓库级身份不是 Git Juggler 写入的，切换分支时可能被覆盖。",
@@ -85,7 +85,7 @@ object ZhStrings : Strings() {
             previewPush = "预检推送",
             branchRules = "分支规则",
             addRule = "添加",
-            noRulesHint = "还没有分支规则，点击右上角「添加」；未列出的分支使用兜底身份，未设置时回退原有 / 全局身份。",
+            noRulesHint = "还没有分支规则，点击右上角「添加」创建。",
             columnBranch = "分支",
             columnIdentity = "身份",
             columnState = "状态",
@@ -103,7 +103,7 @@ object ZhStrings : Strings() {
             ruleSaved = "规则已保存",
             ruleDeleted = "规则已删除",
             fallbackIdentity = "兜底身份",
-            fallbackHint = "未在下方列出的分支使用这个身份；不设置则回退仓库原有 / 全局身份。",
+            fallbackHint = "未在下方列出的分支使用这个身份；未设置时使用仓库原有 local 或全局身份。",
             fallbackSaved = "兜底身份已更新",
             projectAdded = "项目已添加",
             projectPathUpdated = "项目路径已更新",
@@ -114,7 +114,7 @@ object ZhStrings : Strings() {
     override val status =
         StatusStrings(
             ok = "一切正常",
-            noRule = "当前分支没有规则，会使用全局身份",
+            noRule = "当前分支没有规则，将使用仓库原有或全局身份",
             brokenRule = "当前分支的规则或兜底身份引用了已删除或已禁用的身份",
             hookMissing = "同步未完成：钩子缺失或过旧",
             drift = "实际身份和规则不一致",
@@ -352,7 +352,7 @@ object ZhStrings : Strings() {
 
     override fun projectRemoveConfirm(path: String) = "从 Git Juggler 移除「$path」并卸载钩子吗？\n仓库本身不会被删除。"
 
-    override fun ruleDeleteConfirm(branch: String) = "删除「$branch」的规则吗？该分支会回退到仓库原有或全局身份。"
+    override fun ruleDeleteConfirm(branch: String) = "删除「$branch」的规则吗？该分支将改为使用兜底身份或仓库原有 local / 全局身份。"
 
     private fun usagePhrase(
         branchRules: Int,

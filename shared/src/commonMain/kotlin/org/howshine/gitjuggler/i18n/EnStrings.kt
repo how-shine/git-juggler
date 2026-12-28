@@ -55,7 +55,7 @@ object EnStrings : Strings() {
             firstIdentityHint = "First: create an identity",
             noMatches = "No matching projects",
             searchPlaceholder = "Search projects, branches, identities",
-            notConfigured = "Not configured",
+            notConfigured = "No rule",
             noRemote = "No remote",
         )
 
@@ -72,7 +72,7 @@ object EnStrings : Strings() {
             expected = "Expected",
             actual = "Actual",
             expectedUnavailable = "Rule or fallback identity unavailable",
-            expectedNoRule = "No matching rule (global identity)",
+            expectedNoRule = "No matching rule (uses existing local or global identity)",
             source = "Source",
             nameMismatchHint = "Name differs from the rule (informational only; the push guard checks email).",
             unmanagedLocalWarning = "⚠ The repository-level identity was not written by Git Juggler and may be overwritten when switching branches.",
@@ -85,7 +85,7 @@ object EnStrings : Strings() {
             previewPush = "Preview push",
             branchRules = "Branch rules",
             addRule = "Add",
-            noRulesHint = "No branch rules yet. Click \"Add\" above; unlisted branches use the fallback identity, or the repository/global identity if unset.",
+            noRulesHint = "No branch rules yet. Click \"Add\" above to create one.",
             columnBranch = "Branch",
             columnIdentity = "Identity",
             columnState = "State",
@@ -103,7 +103,7 @@ object EnStrings : Strings() {
             ruleSaved = "Rule saved",
             ruleDeleted = "Rule deleted",
             fallbackIdentity = "Fallback identity",
-            fallbackHint = "Branches not listed below use this identity; leave unset to fall back to the repository/global identity.",
+            fallbackHint = "Branches not listed below use this identity; when unset, the repository's existing local or global identity is used.",
             fallbackSaved = "Fallback identity updated",
             projectAdded = "Project added",
             projectPathUpdated = "Project path updated",
@@ -114,7 +114,7 @@ object EnStrings : Strings() {
     override val status =
         StatusStrings(
             ok = "All good",
-            noRule = "No rule for the current branch; using the global identity",
+            noRule = "No rule for the current branch; using the existing local or global identity",
             brokenRule = "The branch rule or fallback identity references a deleted or disabled identity",
             hookMissing = "Out of sync: hooks missing or outdated",
             drift = "Actual identity does not match the rule",
@@ -369,7 +369,7 @@ object EnStrings : Strings() {
 
     override fun projectRemoveConfirm(path: String) = "Remove \"$path\" from Git Juggler and uninstall hooks?\nThe repository itself will not be deleted."
 
-    override fun ruleDeleteConfirm(branch: String) = "Delete the rule for \"$branch\"? The branch will fall back to the repository or global identity."
+    override fun ruleDeleteConfirm(branch: String) = "Delete the rule for \"$branch\"? The branch will then use the fallback identity or the repository's existing local / global identity."
 
     private fun usagePhrase(
         branchRules: Int,

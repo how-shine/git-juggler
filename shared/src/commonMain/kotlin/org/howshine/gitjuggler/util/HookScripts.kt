@@ -9,7 +9,7 @@ import org.howshine.gitjuggler.model.Identity
  *
  * 脚本只依赖 POSIX sh（Windows 上由 Git for Windows 自带的 sh 执行），职责：
  * 1. 按当前分支把 `user.name` / `user.email` 写入仓库（或 worktree）级配置；
- * 2. 未命中规则时恢复安装前的仓库原有身份，没有则回退全局身份；
+ * 2. 未命中规则时恢复安装前的仓库原有身份；若仓库没有原有身份，则移除仓库级覆盖以使用全局身份；
  * 3. 末尾链式执行用户在安装前已有的同名钩子（`*.git-juggler-backup`）。
  *
  * `git config user.name/user.email` 同时决定 author 与 committer，
@@ -109,7 +109,7 @@ internal object HookScripts {
                 appendLine("            else")
                 appendLine("                git config \$GJ_SCOPE --unset user.name 2>/dev/null")
                 appendLine("                git config \$GJ_SCOPE --unset user.email 2>/dev/null")
-                appendLine("                echo \"Git Juggler: no rule matched; using the global identity\"")
+                appendLine("                echo \"Git Juggler: no rule matched; no repository identity to restore, using global identity\"")
                 appendLine("            fi")
             }
             appendLine("            ;;")

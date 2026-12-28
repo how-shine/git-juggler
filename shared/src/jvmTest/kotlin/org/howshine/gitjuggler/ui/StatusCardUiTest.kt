@@ -79,6 +79,37 @@ class StatusCardUiTest {
         }
 
     @Test
+    fun noRuleStatusDescribesExistingIdentityInsteadOfGlobalOnly() =
+        runComposeUiTest {
+            val noRuleStatus =
+                status.copy(
+                    expectedIdentity = null,
+                    actualName = "Manual User",
+                    actualEmail = "manual@test",
+                    managedByJuggler = false,
+                    hasRules = false,
+                )
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        StatusCard(
+                            status = noRuleStatus,
+                            onRepair = {},
+                            onDiagnostics = {},
+                            onPreviewPush = {},
+                        )
+                    }
+                }
+            }
+
+            onNodeWithText(ZhStrings.status.noRule).assertIsDisplayed()
+            onNodeWithText(ZhStrings.detail.expectedNoRule).assertIsDisplayed()
+            onNodeWithText(
+                ZhStrings.scopeBadge(ConfigScope.LOCAL, managed = false, mixed = false),
+            ).assertIsDisplayed()
+        }
+
+    @Test
     fun diagnosticsStillContainsAllIdentityLayers() {
         val text = buildDiagnosticsText(ProjectBinding(repoPath = "/repo"), status, ZhStrings)
         assertTrue(text.contains(ZhStrings.diagnostics.identityLayers))

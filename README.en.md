@@ -92,7 +92,7 @@ Each project can bind different commit identities to different branches and choo
 Guard rules:
 
 - Only **commits being pushed** are checked, using the rule for the target branch (`git push origin HEAD:master` uses the `master` rule);
-- A project can configure a **fallback identity** for branches without a matching rule; it is also checked by the push guard. If unset, the repository's existing local / global identity is used;
+- A project can configure a **fallback identity** for branches without a matching rule; it is also checked by the push guard. If unset, the repository's existing local or global identity is used;
 - If an author or committer matches any of **your identities** (email of any configured identity) and differs from the expected one, it is a mismatch;
 - Commits from colleagues or merged upstream (unknown emails) are skipped to avoid false positives;
 - **Email is authoritative**; name mismatches are only shown in messages, not blocked;
@@ -118,7 +118,7 @@ Git hooks are used uniformly:
 
 - `post-checkout` writes the identity for the matching rule into the repository (or worktree) config on branch switch;
 - `pre-push` handles the push guard;
-- Branches without a matching rule use the fallback identity, or the repository's original local / global identity if unset;
+- Branches without a matching rule use the fallback identity, or the repository's existing local or global identity if unset;
 - Installing hooks or changing rules/identities applies the identity to the current branch immediately.
 
 ### UI
@@ -141,7 +141,7 @@ Status indicators:
 | Color | Meaning |
 |---|---|
 | Green | Hooks present, current branch has a rule, actual identity matches |
-| Gray | Current branch has no rule and falls back to global identity |
+| Gray | Current branch has no rule; uses the repository's existing local or global identity |
 | Yellow | Hooks missing or outdated, or a rule references a deleted / disabled identity |
 | Red | Actual identity does not match the rule (email is authoritative), or the path does not exist |
 
