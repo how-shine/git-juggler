@@ -194,7 +194,6 @@ data class DetailStrings(
     val branchRules: String,
     val addRule: String,
     val noRulesHint: String,
-    val addRuleForCurrent: String,
     val columnBranch: String,
     val columnIdentity: String,
     val columnState: String,

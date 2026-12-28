@@ -91,7 +91,6 @@ object EnStrings : Strings() {
             branchRules = "Branch rules",
             addRule = "Add",
             noRulesHint = "No branch rules yet. Unlisted branches use the fallback identity, or the repository/global identity if unset.",
-            addRuleForCurrent = "Add a rule for the current branch",
             columnBranch = "Branch",
             columnIdentity = "Identity",
             columnState = "State",

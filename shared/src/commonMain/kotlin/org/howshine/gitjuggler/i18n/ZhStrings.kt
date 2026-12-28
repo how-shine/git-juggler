@@ -91,7 +91,6 @@ object ZhStrings : Strings() {
             branchRules = "分支规则",
             addRule = "添加",
             noRulesHint = "还没有分支规则。未列出的分支使用兜底身份；未设置兜底时回退原有 / 全局身份。",
-            addRuleForCurrent = "为当前分支添加规则",
             columnBranch = "分支",
             columnIdentity = "身份",
             columnState = "状态",

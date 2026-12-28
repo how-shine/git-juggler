@@ -127,7 +127,6 @@ internal fun RulesSection(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = onAddRule) { Text(strings.detail.addRuleForCurrent) }
             } else {
                 RulesHeader()
                 HorizontalDivider()
