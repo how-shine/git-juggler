@@ -10,7 +10,7 @@ Git Juggler is a cross-platform desktop tool for managing Git commit identities 
 
 | File | Content |
 |---|---|
-| `docs/screenshots/main-window.png` | Main window: project list and project details |
+| `docs/screenshots/main-window.png` | Main window: repository list and repository details |
 | `docs/screenshots/rule-dialog.png` | Branch rule dialog |
 | `docs/screenshots/settings.png` | Settings dialog |
 
@@ -94,7 +94,7 @@ Pre-release checklist:
 
 ### Commit identity and push guard (core features)
 
-Each project can bind different commit identities to different branches and choose a push guard mode.
+Each repository can bind different commit identities to different branches and choose a push guard mode.
 
 | Mechanism | Trigger | Behavior |
 |---|---|---|
@@ -105,7 +105,7 @@ Each project can bind different commit identities to different branches and choo
 Guard rules:
 
 - Only **commits being pushed** are checked, using the rule for the target branch (`git push origin HEAD:master` uses the `master` rule);
-- A project can configure a **fallback identity** for branches without a matching rule; it is also checked by the push guard. If unset, the repository's existing local or global identity is used;
+- A repository can configure a **fallback identity** for branches without a matching rule; it is also checked by the push guard. If unset, the repository's existing local or global identity is used;
 - If an author or committer matches any of **your identities** (email of any configured identity) and differs from the expected one, it is a mismatch;
 - Commits from colleagues or merged upstream (unknown emails) are skipped to avoid false positives;
 - **Email is authoritative**; name mismatches are only shown in messages, not blocked;
@@ -136,8 +136,8 @@ Git hooks are used uniformly:
 
 ### UI
 
-Single window: the left side is the project list (current branch, identity, remote host, status indicator); the right side shows the selected project (status card, branch rules, push guard). Identity management and settings are separate dialogs.
-The project list supports searching by path, branch, or identity. Settings includes "Sync all projects now".
+Single window: the left side is the repository list (current branch, identity, remote host, status indicator); the right side shows the selected repository (status card, branch rules, push guard). Identity management and settings are separate dialogs.
+The repository list supports searching by path, branch, or identity. Settings includes "Sync all repositories now".
 Settings lets you switch the language (follow system / Simplified Chinese / English), taking effect after saving; non-Chinese/English systems fall back to English.
 Git hook terminal output is always English.
 "Preview push" on the status card lists commits that the guard would block without pushing (defaults to the same-named remote, target branch selectable; the dialog shows the actual comparison baseline such as `origin/main`, and the fix command can be copied with one click; results are based on local remote-tracking refs, so `git fetch` is recommended).
@@ -145,11 +145,11 @@ Settings lets you open the config directory and log (you can back up `settings.j
 Window size, position, and maximized state are saved to `settings.json` on close and restored on the next launch; if the saved position is not on any available screen, the window is centered on the primary screen.
 The status card opens a diagnostics dialog where you can preview and copy the information (including hooks directory, Git version, settings path, log path, and full identity scopes).
 The status card shows where the expected identity comes from (branch rule / fallback identity), whether the actual identity matches, and the effective configuration (global / repository local / worktree), managed state, config file path, and auto-update hint.
-Identity management shows which projects, branch rules, or fallbacks use each identity; delete/disable confirm dialogs also list the affected scope.
+Identity management shows which repositories, branch rules, or fallbacks use each identity; delete/disable confirm dialogs also list the affected scope.
 If the repository-level identity was not written by Git Juggler, the UI warns that it may be overwritten.
 The window refreshes on focus gain, and can also be refreshed manually.
-Projects support changing paths; deleting rules and uninstalling hooks require confirmation. The rule dialog lets you create a new identity at any time.
-Adding a project uses a built-in directory picker with a path field, up navigation, home / drive shortcuts, click-to-select / double-click-to-open, arrow-key selection / Enter to open / Backspace to go up / Space to confirm, hidden-folder toggle, and Git repository markers; entering a repository subdirectory automatically locates the nearest Git repository root and asks for confirmation.
+Repositories support changing paths; deleting rules and uninstalling hooks require confirmation. The rule dialog lets you create a new identity at any time.
+Adding a repository uses a built-in directory picker with a path field, up navigation, home / drive shortcuts, click-to-select / double-click-to-open, arrow-key selection / Enter to open / Backspace to go up / Space to confirm, hidden-folder toggle, and Git repository markers; entering a repository subdirectory automatically locates the nearest Git repository root and asks for confirmation.
 
 Status indicators:
 

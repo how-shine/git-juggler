@@ -30,30 +30,30 @@ class StringsTest {
     fun englishHandlesPlurals() {
         assertEquals("Used by 1 rule", EnStrings.identityUsage(1, 0))
         assertEquals("Used by 2 rules", EnStrings.identityUsage(2, 0))
-        assertEquals("Fallback for 1 project", EnStrings.identityUsage(0, 1))
-        assertEquals("Fallback for 2 projects", EnStrings.identityUsage(0, 2))
-        assertEquals("Used by 1 rule · fallback for 2 projects", EnStrings.identityUsage(1, 2))
-        assertEquals("Synced 1 project", EnStrings.syncedProjects(1))
-        assertEquals("Synced 3 projects", EnStrings.syncedProjects(3))
-        assertEquals("Startup sync failed for 1 project; see the log for details.", EnStrings.startupSyncFailedCount(1))
-        assertEquals("Startup sync failed for 2 projects; see the log for details.", EnStrings.startupSyncFailedCount(2))
+        assertEquals("Fallback for 1 repository", EnStrings.identityUsage(0, 1))
+        assertEquals("Fallback for 2 repositories", EnStrings.identityUsage(0, 2))
+        assertEquals("Used by 1 rule · fallback for 2 repositories", EnStrings.identityUsage(1, 2))
+        assertEquals("Synced 1 repository", EnStrings.syncedProjects(1))
+        assertEquals("Synced 3 repositories", EnStrings.syncedProjects(3))
+        assertEquals("Startup sync failed for 1 repository; see the log for details.", EnStrings.startupSyncFailedCount(1))
+        assertEquals("Startup sync failed for 2 repositories; see the log for details.", EnStrings.startupSyncFailedCount(2))
     }
 
     @Test
     fun chineseDynamicText() {
         assertEquals("被 2 条分支规则使用", ZhStrings.identityUsage(2, 0))
-        assertEquals("作为 1 个项目的兜底身份", ZhStrings.identityUsage(0, 1))
-        assertEquals("被 1 条分支规则使用 · 2 个项目兜底", ZhStrings.identityUsage(1, 2))
-        assertEquals("已同步 3 个项目", ZhStrings.syncedProjects(3))
-        assertEquals("2 个项目启动同步失败，详情见日志。", ZhStrings.startupSyncFailedCount(2))
+        assertEquals("作为 1 个仓库的兜底身份", ZhStrings.identityUsage(0, 1))
+        assertEquals("被 1 条分支规则使用 · 2 个仓库兜底", ZhStrings.identityUsage(1, 2))
+        assertEquals("已同步 3 个仓库", ZhStrings.syncedProjects(3))
+        assertEquals("2 个仓库启动同步失败，详情见日志。", ZhStrings.startupSyncFailedCount(2))
     }
 
     @Test
     fun identityImpactMessagesIncludeFallbacks() {
-        assertTrue(EnStrings.identityDeleteConfirm("Work", 1, 1).contains("project fallback"))
-        assertTrue(EnStrings.identityDisableConfirm("Work", 0, 1).contains("project fallback"))
-        assertTrue(ZhStrings.identityDeleteConfirm("工作", 1, 1).contains("项目兜底"))
-        assertTrue(ZhStrings.identityDisableConfirm("工作", 0, 1).contains("项目兜底"))
+        assertTrue(EnStrings.identityDeleteConfirm("Work", 1, 1).contains("repository fallback"))
+        assertTrue(EnStrings.identityDisableConfirm("Work", 0, 1).contains("repository fallback"))
+        assertTrue(ZhStrings.identityDeleteConfirm("工作", 1, 1).contains("仓库兜底"))
+        assertTrue(ZhStrings.identityDisableConfirm("工作", 0, 1).contains("仓库兜底"))
         assertEquals("Delete \"Work\"?", EnStrings.identityDeleteConfirm("Work", 0, 0))
     }
 

@@ -26,7 +26,7 @@ object EnStrings : Strings() {
             disable = "Disable",
             copyDiagnostics = "Diagnostics",
             repair = "Repair",
-            addProject = "Add project",
+            addProject = "Add repository",
             settings = "Settings",
             identities = "Identities",
             copy = "Copy",
@@ -48,13 +48,13 @@ object EnStrings : Strings() {
 
     override val sidebar =
         SidebarStrings(
-            title = "Projects",
-            addProject = "Add project",
-            empty = "No projects yet",
+            title = "Repositories",
+            addProject = "Add repository",
+            empty = "No repositories yet",
             emptyHint = "Add a Git repository and bind identities to branches.",
             firstIdentityHint = "First: create an identity",
-            noMatches = "No matching projects",
-            searchPlaceholder = "Search projects, branches, identities",
+            noMatches = "No matching repositories",
+            searchPlaceholder = "Search repositories, branches, identities",
             notConfigured = "No rule",
             actualIdentity = "Actual identity",
             noRemote = "No remote",
@@ -69,7 +69,7 @@ object EnStrings : Strings() {
             openFolder = "Open folder",
             uninstallHooks = "Uninstall hooks",
             uninstallConfirm = "The repository will no longer switch identities automatically, and the push guard will be removed. Continue?",
-            removeProject = "Remove project",
+            removeProject = "Remove repository",
             expected = "Expected",
             actual = "Actual",
             expectedUnavailable = "Rule or fallback identity unavailable",
@@ -111,9 +111,9 @@ object EnStrings : Strings() {
             fallbackIdentity = "Fallback identity",
             fallbackHint = "Branches not listed below use this identity; when unset, the repository's existing local or global identity is used.",
             fallbackSaved = "Fallback identity updated",
-            projectAdded = "Project added",
-            projectPathUpdated = "Project path updated",
-            projectRemoved = "Project removed",
+            projectAdded = "Repository added",
+            projectPathUpdated = "Repository path updated",
+            projectRemoved = "Repository removed",
             repairSuccess = "Repaired and applied the current branch identity",
         )
 
@@ -136,13 +136,13 @@ object EnStrings : Strings() {
 
     override val addProject =
         AddProjectStrings(
-            addTitle = "Add project",
-            editTitle = "Edit project path",
+            addTitle = "Add repository",
+            editTitle = "Edit repository path",
             pathLabel = "Repository path",
             pathPlaceholder = "D:\\projects\\my-repo or ~/projects/my-repo",
             pathRequired = "Path is required",
             invalidRepo = "Not a valid Git repository",
-            alreadyExists = "Project already exists",
+            alreadyExists = "Repository already exists",
             pickFolder = "Choose folder…",
             pickerTitle = "Choose Git repository",
             confirmAdd = "Add",
@@ -221,7 +221,7 @@ object EnStrings : Strings() {
             themeDark = "Dark",
             configFile = "Configuration file",
             maintenance = "Maintenance",
-            syncAll = "Sync all projects now",
+            syncAll = "Sync all repositories now",
             syncing = "Syncing…",
             openConfigDir = "Open config folder",
             openLog = "Open log",
@@ -241,7 +241,7 @@ object EnStrings : Strings() {
 
     override val diagnostics =
         DiagnosticsStrings(
-            project = "Project",
+            project = "Repository",
             validPath = "Path valid",
             currentBranch = "Current branch",
             detachedHead = "Detached HEAD",
@@ -303,8 +303,8 @@ object EnStrings : Strings() {
     override val errors =
         ErrorStrings(
             hookInvalidRepo = "Path does not exist or is not a Git repository",
-            hookNotBound = "Project is not bound to Git Juggler",
-            hookNoRules = "Project has no branch rules or fallback identity",
+            hookNotBound = "Repository is not bound to Git Juggler",
+            hookNoRules = "Repository has no branch rules or fallback identity",
             hookCannotCreateDir = "Cannot create hooks directory",
             hookUnexpected = "Hook install/uninstall failed",
             repoInvalid = "Path does not exist or is not a Git repository",
@@ -346,12 +346,12 @@ object EnStrings : Strings() {
             }
 
             branchRules == 0 -> {
-                "Fallback for $fallbacks ${if (fallbacks == 1) "project" else "projects"}"
+                "Fallback for $fallbacks ${if (fallbacks == 1) "repository" else "repositories"}"
             }
 
             else -> {
                 "Used by $branchRules ${if (branchRules == 1) "rule" else "rules"} · " +
-                    "fallback for $fallbacks ${if (fallbacks == 1) "project" else "projects"}"
+                    "fallback for $fallbacks ${if (fallbacks == 1) "repository" else "repositories"}"
             }
         }
 
@@ -359,9 +359,9 @@ object EnStrings : Strings() {
 
     override fun identityBranchUsage(branch: String) = "Branch rule $branch"
 
-    override fun syncedProjects(count: Int) = if (count == 1) "Synced 1 project" else "Synced $count projects"
+    override fun syncedProjects(count: Int) = if (count == 1) "Synced 1 repository" else "Synced $count repositories"
 
-    override fun startupSyncFailedCount(count: Int) = "Startup sync failed for $count ${if (count == 1) "project" else "projects"}; see the log for details."
+    override fun startupSyncFailedCount(count: Int) = "Startup sync failed for $count ${if (count == 1) "repository" else "repositories"}; see the log for details."
 
     override fun updateUpToDate(current: String) = "You're up to date (v$current)."
 
@@ -402,7 +402,7 @@ object EnStrings : Strings() {
     ): String =
         buildList {
             if (branchRules > 0) add("$branchRules ${if (branchRules == 1) "rule" else "rules"}")
-            if (fallbacks > 0) add("$fallbacks ${if (fallbacks == 1) "project fallback" else "project fallbacks"}")
+            if (fallbacks > 0) add("$fallbacks ${if (fallbacks == 1) "repository fallback" else "repository fallbacks"}")
         }.joinToString(" and ")
 
     override fun identityDeleteConfirm(

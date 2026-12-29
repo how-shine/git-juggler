@@ -26,7 +26,7 @@ object ZhStrings : Strings() {
             disable = "禁用",
             copyDiagnostics = "诊断信息",
             repair = "修复",
-            addProject = "添加项目",
+            addProject = "添加仓库",
             settings = "设置",
             identities = "身份",
             copy = "复制",
@@ -48,13 +48,13 @@ object ZhStrings : Strings() {
 
     override val sidebar =
         SidebarStrings(
-            title = "项目",
-            addProject = "添加项目",
-            empty = "还没有项目",
+            title = "仓库",
+            addProject = "添加仓库",
+            empty = "还没有仓库",
             emptyHint = "添加一个 Git 仓库，为不同分支绑定身份",
             firstIdentityHint = "第一步：创建一个身份",
-            noMatches = "没有匹配的项目",
-            searchPlaceholder = "搜索项目 / 分支 / 身份",
+            noMatches = "没有匹配的仓库",
+            searchPlaceholder = "搜索仓库 / 分支 / 身份",
             notConfigured = "未匹配规则",
             actualIdentity = "实际身份",
             noRemote = "无远端",
@@ -69,7 +69,7 @@ object ZhStrings : Strings() {
             openFolder = "打开目录",
             uninstallHooks = "卸载钩子",
             uninstallConfirm = "卸载后该仓库不再自动切换身份，推送守卫也会移除。确定吗？",
-            removeProject = "移除项目",
+            removeProject = "移除仓库",
             expected = "期望",
             actual = "实际",
             expectedUnavailable = "规则或兜底身份不可用",
@@ -111,9 +111,9 @@ object ZhStrings : Strings() {
             fallbackIdentity = "兜底身份",
             fallbackHint = "未在下方列出的分支使用这个身份；未设置时使用仓库原有 local 或全局身份。",
             fallbackSaved = "兜底身份已更新",
-            projectAdded = "项目已添加",
-            projectPathUpdated = "项目路径已更新",
-            projectRemoved = "项目已移除",
+            projectAdded = "仓库已添加",
+            projectPathUpdated = "仓库路径已更新",
+            projectRemoved = "仓库已移除",
             repairSuccess = "已修复并应用当前分支身份",
         )
 
@@ -136,13 +136,13 @@ object ZhStrings : Strings() {
 
     override val addProject =
         AddProjectStrings(
-            addTitle = "添加项目",
-            editTitle = "修改项目路径",
+            addTitle = "添加仓库",
+            editTitle = "修改仓库路径",
             pathLabel = "仓库路径",
             pathPlaceholder = "D:\\projects\\my-repo 或 ~/projects/my-repo",
             pathRequired = "路径不能为空",
             invalidRepo = "该目录不是有效的 Git 仓库",
-            alreadyExists = "项目已存在",
+            alreadyExists = "仓库已存在",
             pickFolder = "选择文件夹…",
             pickerTitle = "选择 Git 仓库",
             confirmAdd = "添加",
@@ -221,7 +221,7 @@ object ZhStrings : Strings() {
             themeDark = "暗色",
             configFile = "配置文件",
             maintenance = "维护",
-            syncAll = "立即同步所有项目",
+            syncAll = "立即同步所有仓库",
             syncing = "同步中…",
             openConfigDir = "打开配置目录",
             openLog = "打开日志",
@@ -241,7 +241,7 @@ object ZhStrings : Strings() {
 
     override val diagnostics =
         DiagnosticsStrings(
-            project = "项目",
+            project = "仓库",
             validPath = "路径有效",
             currentBranch = "当前分支",
             detachedHead = "分离 HEAD",
@@ -303,8 +303,8 @@ object ZhStrings : Strings() {
     override val errors =
         ErrorStrings(
             hookInvalidRepo = "路径不存在或不是 Git 仓库",
-            hookNotBound = "项目未绑定到 Git Juggler",
-            hookNoRules = "项目还没有分支规则或兜底身份",
+            hookNotBound = "仓库未绑定到 Git Juggler",
+            hookNoRules = "仓库还没有分支规则或兜底身份",
             hookCannotCreateDir = "无法创建 hooks 目录",
             hookUnexpected = "安装/卸载钩子失败",
             repoInvalid = "路径不存在或不是 Git 仓库",
@@ -339,17 +339,17 @@ object ZhStrings : Strings() {
         when {
             branchRules == 0 && fallbacks == 0 -> identityDialog.unused
             fallbacks == 0 -> "被 $branchRules 条分支规则使用"
-            branchRules == 0 -> "作为 $fallbacks 个项目的兜底身份"
-            else -> "被 $branchRules 条分支规则使用 · $fallbacks 个项目兜底"
+            branchRules == 0 -> "作为 $fallbacks 个仓库的兜底身份"
+            else -> "被 $branchRules 条分支规则使用 · $fallbacks 个仓库兜底"
         }
 
     override fun identityUsageTitle(name: String) = "「$name」的使用情况"
 
     override fun identityBranchUsage(branch: String) = "分支规则 $branch"
 
-    override fun syncedProjects(count: Int) = "已同步 $count 个项目"
+    override fun syncedProjects(count: Int) = "已同步 $count 个仓库"
 
-    override fun startupSyncFailedCount(count: Int) = "$count 个项目启动同步失败，详情见日志。"
+    override fun startupSyncFailedCount(count: Int) = "$count 个仓库启动同步失败，详情见日志。"
 
     override fun updateUpToDate(current: String) = "当前已是最新版本（v$current）。"
 
@@ -385,7 +385,7 @@ object ZhStrings : Strings() {
     ): String =
         buildList {
             if (branchRules > 0) add("$branchRules 条分支规则")
-            if (fallbacks > 0) add("$fallbacks 个项目兜底")
+            if (fallbacks > 0) add("$fallbacks 个仓库兜底")
         }.joinToString("、")
 
     override fun identityDeleteConfirm(
