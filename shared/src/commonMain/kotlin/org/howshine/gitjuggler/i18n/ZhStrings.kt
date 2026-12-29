@@ -74,6 +74,7 @@ object ZhStrings : Strings() {
             actual = "实际",
             expectedUnavailable = "规则或仓库默认身份不可用",
             expectedNoRule = "未匹配规则（使用仓库原有或全局身份）",
+            expectedDetachedHead = "分离 HEAD（不自动切换身份）",
             source = "生效配置",
             managedHint = "切换分支时由 Git Juggler 自动更新",
             identityMatches = "一致",
@@ -121,6 +122,7 @@ object ZhStrings : Strings() {
         StatusStrings(
             ok = "一切正常",
             noRule = "当前分支没有规则，将使用仓库原有或全局身份",
+            detachedHead = "当前处于分离 HEAD，不自动切换身份",
             brokenRule = "当前分支的规则或仓库默认身份引用了已删除或已禁用的身份",
             hookMissing = "同步未完成：钩子缺失或过旧",
             drift = "实际身份和规则不一致",

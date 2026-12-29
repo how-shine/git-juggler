@@ -132,6 +132,8 @@ Git hooks are used uniformly:
 - `post-checkout` writes the identity for the matching rule into the repository (or worktree) config on branch switch;
 - `pre-push` handles the push guard;
 - Branches without a matching rule use the repository default identity, or the repository's existing local or global identity if unset;
+- If a branch rule or repository default identity references a deleted or disabled identity, Git Juggler does not silently fall back: switching branches leaves the current repository identity unchanged and prints a warning; the push guard blocks pushes in block mode and warns in warn mode;
+- On detached HEAD, no branch rule or repository default identity is applied, and the identity is not switched automatically;
 - Installing hooks or changing rules/identities applies the identity to the current branch immediately.
 
 ### UI

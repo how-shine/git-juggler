@@ -165,6 +165,35 @@ class StatusCardUiTest {
         }
 
     @Test
+    fun detachedHeadExplainsIdentityIsNotSwitched() =
+        runComposeUiTest {
+            val detachedStatus =
+                status.copy(
+                    currentBranch = null,
+                    expectedIdentity = null,
+                    actualName = "Manual User",
+                    actualEmail = "manual@test",
+                    managedByJuggler = false,
+                    hasRules = false,
+                )
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        StatusCard(
+                            status = detachedStatus,
+                            onRepair = {},
+                            onDiagnostics = {},
+                            onPreviewPush = {},
+                        )
+                    }
+                }
+            }
+
+            onNodeWithText(ZhStrings.status.detachedHead).assertIsDisplayed()
+            onNodeWithText(ZhStrings.detail.expectedDetachedHead).assertIsDisplayed()
+        }
+
+    @Test
     fun invalidRepoHidesIdentityRowsAndRepair() =
         runComposeUiTest {
             val invalidStatus = status.copy(valid = false, error = RepoError.InvalidRepo)

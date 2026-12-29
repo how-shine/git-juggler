@@ -197,7 +197,9 @@ private fun SidebarItem(
 ) {
     val strings = LocalStrings.current
     val health = status?.health ?: RepoHealth.NO_RULE
-    val branch = status?.currentBranch ?: "—"
+    val branch =
+        status?.currentBranch
+            ?: if (status?.valid == true) strings.detail.detachedHead else "—"
     val expected = status?.expectedIdentity
     val expectedName = expected?.name
     val identity =

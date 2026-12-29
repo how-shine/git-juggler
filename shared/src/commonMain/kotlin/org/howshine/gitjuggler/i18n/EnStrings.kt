@@ -74,6 +74,7 @@ object EnStrings : Strings() {
             actual = "Actual",
             expectedUnavailable = "Rule or repository default identity unavailable",
             expectedNoRule = "No matching rule (uses existing local or global identity)",
+            expectedDetachedHead = "Detached HEAD (identity not switched automatically)",
             source = "Effective config",
             managedHint = "Updated automatically by Git Juggler on branch switch",
             identityMatches = "Matches",
@@ -121,6 +122,7 @@ object EnStrings : Strings() {
         StatusStrings(
             ok = "All good",
             noRule = "No rule for the current branch; using the existing local or global identity",
+            detachedHead = "Detached HEAD; identity is not switched automatically",
             brokenRule = "The branch rule or repository default identity references a deleted or disabled identity",
             hookMissing = "Out of sync: hooks missing or outdated",
             drift = "Actual identity does not match the rule",

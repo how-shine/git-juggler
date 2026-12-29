@@ -37,8 +37,10 @@ internal object HookScripts {
         identities: List<Identity>,
         generatedAt: String,
         fallback: Identity? = null,
+        fallbackBroken: Boolean = false,
     ): String {
-        val effectiveRules = resolveEffectiveRules(rules, identities)
+        val resolvedRules = resolveRules(rules, identities)
+        val effectiveRules = resolvedRules.effective
 
         return buildString {
             appendLine("#!/bin/sh")
@@ -92,6 +94,15 @@ internal object HookScripts {
                 appendLine("            ;;")
             }
 
+            resolvedRules.brokenBranches.forEach { branch ->
+                appendLine("        ${shellSingleQuote(branch)})")
+                appendLine(
+                    "            echo \"Git Juggler: rule for branch '\$branch' references a missing or disabled identity; " +
+                        "identity not changed. Open Git Juggler and choose a valid identity.\" >&2",
+                )
+                appendLine("            ;;")
+            }
+
             appendLine("        *)")
             if (fallback != null) {
                 appendLine("            if __gj_set ${shellSingleQuote(fallback.userName)} ${shellSingleQuote(fallback.userEmail)}; then")
@@ -99,6 +110,11 @@ internal object HookScripts {
                 appendLine("            else")
                 appendLine("                echo \"Git Juggler: warning: failed to write user.name/user.email\" >&2")
                 appendLine("            fi")
+            } else if (fallbackBroken) {
+                appendLine(
+                    "            echo \"Git Juggler: repository default identity is missing or disabled; " +
+                        "identity not changed. Open Git Juggler to fix it.\" >&2",
+                )
             } else {
                 appendLine("            __gj_orig_name=\$(git config --local --get git-juggler.original.userName 2>/dev/null)")
                 appendLine("            __gj_orig_email=\$(git config --local --get git-juggler.original.userEmail 2>/dev/null)")
@@ -146,8 +162,10 @@ internal object HookScripts {
         generatedAt: String,
         guardMode: GuardMode,
         fallback: Identity? = null,
+        fallbackBroken: Boolean = false,
     ): String {
-        val effectiveRules = resolveEffectiveRules(rules, identities)
+        val resolvedRules = resolveRules(rules, identities)
+        val effectiveRules = resolvedRules.effective
         val knownEmails =
             identities
                 .map { it.userEmail.trim().lowercase() }
@@ -180,7 +198,7 @@ internal object HookScripts {
             }
             appendLine("}")
             appendLine()
-            appendLine("# Resolve the expected identity for a branch; returns 1 if there is no rule")
+            appendLine("# Resolve the expected identity for a branch; returns 1 if no rule, 2 if rule/default is broken")
             appendLine("gj_expected_for_branch() {")
             appendLine("    case \"\$1\" in")
             effectiveRules.forEach { (rule, identity) ->
@@ -190,11 +208,28 @@ internal object HookScripts {
                 appendLine("            return 0")
                 appendLine("            ;;")
             }
+            resolvedRules.brokenBranches.forEach { branch ->
+                appendLine("        ${shellSingleQuote(branch)})")
+                appendLine(
+                    "            echo \"Git Juggler: rule for branch '\$1' references a missing or disabled identity; " +
+                        "push guard cannot verify. Fix the rule in Git Juggler.\" >&2",
+                )
+                appendLine("            return 2")
+                appendLine("            ;;")
+            }
             if (fallback != null) {
                 appendLine("        *)")
                 appendLine("            GJ_EXPECT_NAME=${shellSingleQuote(fallback.userName)}")
                 appendLine("            GJ_EXPECT_EMAIL=${shellSingleQuote(fallback.userEmail)}")
                 appendLine("            return 0")
+                appendLine("            ;;")
+            } else if (fallbackBroken) {
+                appendLine("        *)")
+                appendLine(
+                    "            echo \"Git Juggler: repository default identity is missing or disabled; " +
+                        "push guard cannot verify. Fix it in Git Juggler.\" >&2",
+                )
+                appendLine("            return 2")
                 appendLine("            ;;")
             } else {
                 appendLine("        *) return 1 ;;")
@@ -225,7 +260,28 @@ internal object HookScripts {
             appendLine("            ;;")
             appendLine("    esac")
             appendLine()
-            appendLine("    gj_expected_for_branch \"\$branch\" || continue")
+            appendLine("    gj_expected_for_branch \"\$branch\"")
+            appendLine("    gj_expect_status=\$?")
+            appendLine("    if [ \"\$gj_expect_status\" -eq 1 ]; then")
+            appendLine("        continue")
+            appendLine("    fi")
+            appendLine("    if [ \"\$gj_expect_status\" -eq 2 ]; then")
+            appendLine(
+                "        echo \"Git Juggler: cannot verify push because the branch rule or repository default identity is missing or disabled.\" >&2",
+            )
+            appendLine(
+                "        echo \"  Fix: open Git Juggler and choose an enabled identity, or delete the invalid rule/default.\" >&2",
+            )
+            appendLine("        if [ \"\$GJ_GUARD_MODE\" = \"OFF\" ]; then")
+            appendLine("            continue")
+            appendLine("        fi")
+            appendLine("        if [ \"\$GJ_GUARD_MODE\" = \"BLOCK\" ]; then")
+            appendLine("            echo \"Git Juggler: push blocked.\" >&2")
+            appendLine("            exit 1")
+            appendLine("        fi")
+            appendLine("        echo \"Git Juggler: WARN mode, continuing push.\" >&2")
+            appendLine("        continue")
+            appendLine("    fi")
             appendLine()
             appendLine("    if [ \"\$remote_sha\" = \"0000000000000000000000000000000000000000\" ]; then")
             appendLine("        gj_commits=\$(git rev-list \"\$local_sha\" --not --remotes 2>/dev/null) || continue")
@@ -285,21 +341,42 @@ internal object HookScripts {
         }
     }
 
+    private data class ResolvedRules(
+        val effective: List<Pair<BranchRule, Identity>>,
+        val brokenBranches: List<String>,
+    )
+
+    /**
+     * 按分支名解析规则，同一分支只采用第一条规则：
+     * 身份有效时进入生效列表；身份缺失或已禁用时记录为失效分支，不会落到默认身份。
+     */
+    private fun resolveRules(
+        rules: List<BranchRule>,
+        identities: List<Identity>,
+    ): ResolvedRules {
+        val seenBranches = mutableSetOf<String>()
+        val effective = mutableListOf<Pair<BranchRule, Identity>>()
+        val broken = mutableListOf<String>()
+        rules.forEach { rule ->
+            val branch = rule.branchName
+            if (branch.isBlank() || !seenBranches.add(branch)) return@forEach
+            val identity = identities.find { it.id == rule.identityId && it.enable }
+            if (identity == null) {
+                broken += branch
+            } else {
+                effective += rule to identity
+            }
+        }
+        return ResolvedRules(effective, broken)
+    }
+
     /**
      * 过滤出真正生效的规则：分支名非空、身份存在且已启用，同一分支只保留第一条。
      */
     fun resolveEffectiveRules(
         rules: List<BranchRule>,
         identities: List<Identity>,
-    ): List<Pair<BranchRule, Identity>> =
-        rules
-            .asSequence()
-            .filter { it.branchName.isNotBlank() }
-            .mapNotNull { rule ->
-                val identity = identities.find { it.id == rule.identityId && it.enable }
-                if (identity == null) null else rule to identity
-            }.distinctBy { (rule, _) -> rule.branchName }
-            .toList()
+    ): List<Pair<BranchRule, Identity>> = resolveRules(rules, identities).effective
 
     /**
      * 把任意文本转成 POSIX sh 的单引号字面量。

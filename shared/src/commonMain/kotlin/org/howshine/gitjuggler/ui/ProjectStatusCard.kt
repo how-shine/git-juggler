@@ -35,8 +35,13 @@ internal fun StatusCard(
     val strings = LocalStrings.current
     val health = status.health
     val statusColor = health.statusColor()
+    val detachedHead = status.valid && status.currentBranch == null
     val expectedText =
         when {
+            detachedHead -> {
+                strings.detail.expectedDetachedHead
+            }
+
             status.ruleBroken -> {
                 strings.detail.expectedUnavailable
             }
@@ -100,7 +105,7 @@ internal fun StatusCard(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    strings.healthTitle(health),
+                    if (detachedHead) strings.status.detachedHead else strings.healthTitle(health),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = statusColor,

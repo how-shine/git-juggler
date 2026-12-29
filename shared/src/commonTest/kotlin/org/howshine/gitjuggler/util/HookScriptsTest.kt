@@ -40,21 +40,41 @@ class HookScriptsTest {
     }
 
     @Test
-    fun skipsDisabledAndMissingIdentities() {
+    fun brokenRulesEmitWarningWithoutUsingDefaultOrOriginal() {
         val disabled = personal.copy(enable = false)
         val script =
-            hook(
+            HookScripts.identityHook(
+                "post-checkout",
                 listOf(
                     BranchRule("r1", "master", disabled.id),
                     BranchRule("r2", "dev", "missing"),
                 ),
-                identities = listOf(disabled, work),
+                listOf(disabled, work),
+                "2026-10-21T00:00:00",
+                fallback = work,
             )
 
-        assertFalse(script.contains("'master')"))
-        assertFalse(script.contains("'dev')"))
-        // 未命中规则时仍需兜底
-        assertContains(script, "git-juggler.original.userName")
+        assertContains(script, "'master')")
+        assertContains(script, "'dev')")
+        assertContains(script, "identity not changed. Open Git Juggler and choose a valid identity.")
+        assertFalse(Regex("'master'\\)\\s+if __gj_set").containsMatchIn(script))
+        assertFalse(Regex("'dev'\\)\\s+if __gj_set").containsMatchIn(script))
+    }
+
+    @Test
+    fun brokenDefaultEmitsWarningWithoutRestoringOriginalIdentity() {
+        val script =
+            HookScripts.identityHook(
+                "post-checkout",
+                listOf(BranchRule("r1", "master", work.id)),
+                listOf(work),
+                "2026-10-21T00:00:00",
+                fallback = null,
+                fallbackBroken = true,
+            )
+
+        assertContains(script, "repository default identity is missing or disabled; identity not changed.")
+        assertFalse(script.contains("git-juggler.original.userName"))
     }
 
     @Test
@@ -142,16 +162,38 @@ class HookScriptsTest {
     }
 
     @Test
-    fun prePushHookSkipsRulesWithMissingIdentity() {
+    fun prePushHookReportsBrokenRuleInsteadOfUsingDefault() {
         val script =
             HookScripts.prePushHook(
                 listOf(BranchRule("r1", "master", "missing")),
-                listOf(work),
+                listOf(work, personal),
                 "2026-10-21T00:00:00",
                 GuardMode.BLOCK,
+                fallback = personal,
             )
 
-        assertFalse(script.contains("'master')"))
+        assertContains(script, "'master')")
+        assertContains(script, "push guard cannot verify. Fix the rule in Git Juggler.")
+        assertContains(script, "return 2")
+        assertFalse(Regex("'master'\\)\\s+GJ_EXPECT_EMAIL").containsMatchIn(script))
+        assertContains(script, "cannot verify push because the branch rule or repository default identity is missing or disabled.")
+        assertContains(script, "push blocked.")
+    }
+
+    @Test
+    fun prePushHookReportsBrokenDefaultInsteadOfNoRule() {
+        val script =
+            HookScripts.prePushHook(
+                listOf(BranchRule("r1", "master", work.id)),
+                listOf(work),
+                "2026-10-21T00:00:00",
+                GuardMode.WARN,
+                fallback = null,
+                fallbackBroken = true,
+            )
+
+        assertContains(script, "repository default identity is missing or disabled; push guard cannot verify.")
+        assertContains(script, "return 2")
     }
 
     @Test

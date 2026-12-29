@@ -200,6 +200,7 @@ data class DetailStrings(
     val actual: String,
     val expectedUnavailable: String,
     val expectedNoRule: String,
+    val expectedDetachedHead: String,
     val source: String,
     val managedHint: String,
     val identityMatches: String,
@@ -246,6 +247,7 @@ data class DetailStrings(
 data class StatusStrings(
     val ok: String,
     val noRule: String,
+    val detachedHead: String,
     val brokenRule: String,
     val hookMissing: String,
     val drift: String,

@@ -76,6 +76,7 @@ actual object GitHookUtils {
         }
 
         val fallback = RuleResolver.resolveFallback(binding, settings.identities)
+        val fallbackBroken = binding.fallbackIdentityId != null && fallback == null
         val guardEnabled = binding.guardMode != GuardMode.OFF
         val desiredHooks =
             buildList {
@@ -113,6 +114,7 @@ actual object GitHookUtils {
                         generatedAt,
                         binding.guardMode,
                         fallback,
+                        fallbackBroken,
                     )
                 } else {
                     HookScripts.identityHook(
@@ -121,6 +123,7 @@ actual object GitHookUtils {
                         settings.identities,
                         generatedAt,
                         fallback,
+                        fallbackBroken,
                     )
                 }
             writeHook(File(hooksDir, name), script)
@@ -253,11 +256,25 @@ actual object GitHookUtils {
         val identity = RuleResolver.resolve(binding, identities, branch)
 
         val scope = configScope(repoPath)
-        if (identity != null) {
-            setConfig(repoPath, scope, "user.name", identity.userName)
-            setConfig(repoPath, scope, "user.email", identity.userEmail)
-        } else {
-            restoreOriginalIdentity(repoPath, scope)
+        val hasBranchRule = binding.branches.any { it.branchName == branch }
+        val ruleBroken = hasBranchRule && identity == null
+        val fallbackBroken = !hasBranchRule && binding.fallbackIdentityId != null && identity == null
+        when {
+            identity != null -> {
+                setConfig(repoPath, scope, "user.name", identity.userName)
+                setConfig(repoPath, scope, "user.email", identity.userEmail)
+            }
+
+            ruleBroken || fallbackBroken -> {
+                AppLog.write(
+                    "Current branch rule or repository default identity is missing or disabled; " +
+                        "identity not changed [$repoPath] ($branch)",
+                )
+            }
+
+            else -> {
+                restoreOriginalIdentity(repoPath, scope)
+            }
         }
     }
 

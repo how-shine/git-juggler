@@ -634,8 +634,86 @@ class GitHookUtilsTest {
 
                 commitAs(repo, "Personal User", "personal@test", "wrong identity on fallback branch")
                 val (exitCode, output) = gitResult(repo, "push", "-u", "origin", "feature/x")
-                assertTrue(exitCode != 0, "未匹配分支也应按兜底身份被拦截: $output")
+                assertTrue(exitCode != 0, "未匹配分支也应按仓库默认身份被拦截: $output")
                 assertContains(output, "Git Juggler")
+            } finally {
+                repo.deleteRecursively()
+                remote.deleteRecursively()
+            }
+        }
+
+    @Test
+    fun brokenBranchRuleDoesNotApplyFallbackAndBlocksPush() =
+        runBlocking {
+            val (repo, remote) = setupRepoWithRemote()
+            try {
+                val work = Identity(id = "work", name = "工作", userName = "Work User", userEmail = "work@test")
+                val personal = Identity(id = "personal", name = "个人", userName = "Personal", userEmail = "personal@test")
+                val binding =
+                    ProjectBinding(
+                        repoPath = repo.absolutePath,
+                        branches =
+                            listOf(
+                                BranchRule(id = "r1", branchName = "master", identityId = work.id),
+                                BranchRule(id = "r2", branchName = "feature/broken", identityId = work.id),
+                            ),
+                        fallbackIdentityId = personal.id,
+                    )
+                val enabledSettings = Settings(identities = listOf(work, personal), projectBindings = listOf(binding))
+                assertTrue(GitHookUtils.installHook(repo.absolutePath, enabledSettings).success)
+                git(repo, "checkout", "-q", "-b", "feature/broken")
+                assertEquals("Work User", git(repo, "config", "--local", "--get", "user.name").trim())
+
+                val disabledWork = work.copy(enable = false)
+                val brokenSettings =
+                    Settings(identities = listOf(disabledWork, personal), projectBindings = listOf(binding))
+                assertTrue(GitHookUtils.installHook(repo.absolutePath, brokenSettings).success)
+                // 失效分支规则不应用默认身份，也不恢复原有/全局身份
+                assertEquals("Work User", git(repo, "config", "--local", "--get", "user.name").trim())
+                assertEquals("work@test", git(repo, "config", "--local", "--get", "user.email").trim())
+
+                commitAs(repo, "Work User", "work@test", "commit on broken rule branch")
+                val (exitCode, output) = gitResult(repo, "push", "-u", "origin", "feature/broken")
+                assertTrue(exitCode != 0, "失效分支规则的推送应被阻止: $output")
+                assertContains(output, "cannot verify push")
+                assertContains(output, "push blocked")
+            } finally {
+                repo.deleteRecursively()
+                remote.deleteRecursively()
+            }
+        }
+
+    @Test
+    fun brokenDefaultIdentityDoesNotRestoreOriginalAndBlocksPush() =
+        runBlocking {
+            val (repo, remote) = setupRepoWithRemote()
+            try {
+                val work = Identity(id = "work", name = "工作", userName = "Work User", userEmail = "work@test")
+                val personal = Identity(id = "personal", name = "个人", userName = "Personal", userEmail = "personal@test")
+                val binding =
+                    ProjectBinding(
+                        repoPath = repo.absolutePath,
+                        branches = listOf(BranchRule(id = "r1", branchName = "master", identityId = work.id)),
+                        fallbackIdentityId = personal.id,
+                    )
+                val enabledSettings = Settings(identities = listOf(work, personal), projectBindings = listOf(binding))
+                assertTrue(GitHookUtils.installHook(repo.absolutePath, enabledSettings).success)
+                git(repo, "checkout", "-q", "-b", "feature/new")
+                assertEquals("Personal", git(repo, "config", "--local", "--get", "user.name").trim())
+
+                val disabledPersonal = personal.copy(enable = false)
+                val brokenSettings =
+                    Settings(identities = listOf(work, disabledPersonal), projectBindings = listOf(binding))
+                assertTrue(GitHookUtils.installHook(repo.absolutePath, brokenSettings).success)
+                // 默认身份失效时不静默恢复原有身份
+                assertEquals("Personal", git(repo, "config", "--local", "--get", "user.name").trim())
+                assertEquals("personal@test", git(repo, "config", "--local", "--get", "user.email").trim())
+
+                commitAs(repo, "Personal", "personal@test", "commit on broken default branch")
+                val (exitCode, output) = gitResult(repo, "push", "-u", "origin", "feature/new")
+                assertTrue(exitCode != 0, "默认身份失效的推送应被阻止: $output")
+                assertContains(output, "repository default identity is missing or disabled")
+                assertContains(output, "push blocked")
             } finally {
                 repo.deleteRecursively()
                 remote.deleteRecursively()
