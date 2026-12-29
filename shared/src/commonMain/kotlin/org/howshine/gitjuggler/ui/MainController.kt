@@ -96,40 +96,53 @@ class MainController(
             if (repoPath != null) {
                 val binding = updated.projectBindings.find { RepoPathUtils.matches(it.repoPath, repoPath) }
                 if (binding == null) {
-                    // 项目已被移除：尽力卸载，失败只记日志，避免“移除一个已删除的目录”还弹错误
+                    // 仓库已被移除：尽力卸载，失败只记日志，避免“移除一个已删除的目录”还弹错误
                     val result = GitHookUtils.uninstallHook(repoPath)
                     if (!result.success) {
-                        AppLog.write("Failed to uninstall hooks of removed project: ${result.error} [$repoPath]")
+                        AppLog.write("Failed to uninstall hooks of removed repository: ${result.error} [$repoPath]")
                     }
                     return@withContext emptyList()
                 }
-                val result =
+                val errors = mutableListOf<String>()
+                val hookResult =
                     if (!binding.hasIdentityConfig()) {
                         GitHookUtils.uninstallHook(repoPath)
                     } else {
                         GitHookUtils.installHook(repoPath, updated)
                     }
-                if (result.success) emptyList() else listOf(s.hookMessage(result.error))
+                if (!hookResult.success) {
+                    errors += s.hookMessage(hookResult.error)
+                }
+                val credentialResult = GitHookUtils.syncGithubUsername(repoPath, binding.githubUsername)
+                if (!credentialResult.success) {
+                    errors += s.hookMessage(credentialResult.error)
+                }
+                errors
             } else {
                 coroutineScope {
                     val semaphore = Semaphore(4)
                     updated.projectBindings
-                        .filter { it.hasIdentityConfig() }
                         .map { binding ->
                             async {
                                 semaphore.withPermit {
-                                    val result = GitHookUtils.installHook(binding.repoPath, updated)
-                                    if (result.success) {
-                                        null
-                                    } else {
-                                        val message = "${binding.repoPath}: ${s.hookMessage(result.error)}"
-                                        AppLog.write(message)
-                                        message
+                                    val messages = mutableListOf<String>()
+                                    if (binding.hasIdentityConfig()) {
+                                        val result = GitHookUtils.installHook(binding.repoPath, updated)
+                                        if (!result.success) {
+                                            messages += "${binding.repoPath}: ${s.hookMessage(result.error)}"
+                                        }
                                     }
+                                    val credentialResult =
+                                        GitHookUtils.syncGithubUsername(binding.repoPath, binding.githubUsername)
+                                    if (!credentialResult.success) {
+                                        messages += "${binding.repoPath}: ${s.hookMessage(credentialResult.error)}"
+                                    }
+                                    messages.forEach { AppLog.write(it) }
+                                    messages
                                 }
                             }
                         }.awaitAll()
-                        .filterNotNull()
+                        .flatten()
                 }
             }
         }
@@ -182,7 +195,9 @@ class MainController(
         refresh(current, showSpinner = false)
         return if (errors.isEmpty()) {
             Notice(
-                s.syncedProjects(current.projectBindings.count { it.hasIdentityConfig() }),
+                s.syncedProjects(
+                    current.projectBindings.count { it.hasIdentityConfig() || it.githubUsername != null },
+                ),
                 NoticeLevel.SUCCESS,
             )
         } else {

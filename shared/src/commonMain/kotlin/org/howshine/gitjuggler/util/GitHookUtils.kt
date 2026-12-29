@@ -37,4 +37,14 @@ expect object GitHookUtils {
     suspend fun uninstallHook(repoPath: String): HookResult
 
     suspend fun inspectHooks(repoPath: String): HookInspection
+
+    /**
+     * 同步仓库本地 GitHub 推送用户名：
+     * - [username] 非空时写入 `credential.https://github.com.username`
+     * - [username] 为 null 时恢复原值（或移除托管值）
+     */
+    suspend fun syncGithubUsername(
+        repoPath: String,
+        username: String?,
+    ): HookResult
 }

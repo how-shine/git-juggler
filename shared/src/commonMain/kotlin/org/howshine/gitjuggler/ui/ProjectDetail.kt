@@ -35,6 +35,7 @@ internal fun ProjectDetail(
     onDeleteRule: (BranchRule) -> Unit,
     onFallbackIdentityChange: (String?) -> Unit,
     onGuardModeChange: (GuardMode) -> Unit,
+    onGithubUsernameChange: (String?) -> Unit,
     onOpenFolder: () -> Unit,
     onEditPath: () -> Unit,
     onUninstallHooks: () -> Unit,
@@ -102,6 +103,7 @@ internal fun ProjectDetail(
                 onFallbackIdentityChange = onFallbackIdentityChange,
             )
             GuardSection(binding = binding, onGuardModeChange = onGuardModeChange)
+            PushAuthSection(binding = binding, onGithubUsernameChange = onGithubUsernameChange)
         }
     }
 }

@@ -116,6 +116,16 @@ object EnStrings : Strings() {
             projectPathUpdated = "Repository path updated",
             projectRemoved = "Repository removed",
             repairSuccess = "Repaired and applied the current branch identity",
+            githubUsernameTitle = "GitHub push username",
+            githubUsernameDescription =
+                "Used by GCM to choose the account for HTTPS pushes to GitHub. Writes the repository-local credential.https://github.com.username only; global config is unchanged, and the original value is restored when the repository is removed.",
+            githubUsernameHint = "Use the GitHub login name, not an email or commit display name.",
+            githubUsernameLabel = "GitHub username",
+            githubUsernamePlaceholder = "e.g. how-shine",
+            githubUsernameSetAction = "Set",
+            githubUsernameEditAction = "Edit",
+            githubUsernameSaved = "GitHub push username updated",
+            githubUsernameValidationError = "Username is required and cannot contain whitespace or control characters",
         )
 
     override val status =

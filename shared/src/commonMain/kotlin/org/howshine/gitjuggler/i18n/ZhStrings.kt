@@ -116,6 +116,16 @@ object ZhStrings : Strings() {
             projectPathUpdated = "仓库路径已更新",
             projectRemoved = "仓库已移除",
             repairSuccess = "已修复并应用当前分支身份",
+            githubUsernameTitle = "GitHub 推送用户名",
+            githubUsernameDescription =
+                "仅用于 HTTPS 推送到 GitHub 时 GCM 选择账号。写入仓库本地 credential.https://github.com.username，不修改全局配置；卸载仓库时恢复原值。",
+            githubUsernameHint = "填写 GitHub 登录名，不是邮箱或提交显示名。",
+            githubUsernameLabel = "GitHub 用户名",
+            githubUsernamePlaceholder = "例如 how-shine",
+            githubUsernameSetAction = "设置",
+            githubUsernameEditAction = "修改",
+            githubUsernameSaved = "GitHub 推送用户名已更新",
+            githubUsernameValidationError = "用户名不能为空，且不能包含空白或控制字符",
         )
 
     override val status =

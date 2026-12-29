@@ -643,6 +643,57 @@ class GitHookUtilsTest {
         }
 
     @Test
+    fun githubUsernameIsManagedLocallyAndRestored() =
+        runBlocking {
+            val repo = createRepo()
+            try {
+                assertTrue(GitHookUtils.syncGithubUsername(repo.absolutePath, "how-shine").success)
+                assertEquals(
+                    "how-shine",
+                    git(repo, "config", "--local", "--get", "credential.https://github.com.username").trim(),
+                )
+                assertTrue(
+                    gitResult(repo, "config", "--local", "--get", "git-juggler.original.githubUsername").first != 0,
+                )
+
+                assertTrue(GitHookUtils.syncGithubUsername(repo.absolutePath, "how-shine-2").success)
+                assertEquals(
+                    "how-shine-2",
+                    git(repo, "config", "--local", "--get", "credential.https://github.com.username").trim(),
+                )
+                assertTrue(
+                    gitResult(repo, "config", "--local", "--get", "git-juggler.original.githubUsername").first != 0,
+                )
+
+                assertTrue(GitHookUtils.syncGithubUsername(repo.absolutePath, null).success)
+                assertTrue(
+                    gitResult(repo, "config", "--local", "--get", "credential.https://github.com.username").first != 0,
+                )
+
+                git(repo, "config", "--local", "credential.https://github.com.username", "original-user")
+                assertTrue(GitHookUtils.syncGithubUsername(repo.absolutePath, "how-shine").success)
+                assertEquals(
+                    "how-shine",
+                    git(repo, "config", "--local", "--get", "credential.https://github.com.username").trim(),
+                )
+                assertEquals(
+                    "original-user",
+                    git(repo, "config", "--local", "--get", "git-juggler.original.githubUsername").trim(),
+                )
+                assertTrue(GitHookUtils.uninstallHook(repo.absolutePath).success)
+                assertEquals(
+                    "original-user",
+                    git(repo, "config", "--local", "--get", "credential.https://github.com.username").trim(),
+                )
+                assertTrue(
+                    gitResult(repo, "config", "--local", "--get", "git-juggler.managed.githubUsername").first != 0,
+                )
+            } finally {
+                repo.deleteRecursively()
+            }
+        }
+
+    @Test
     fun brokenBranchRuleDoesNotApplyFallbackAndBlocksPush() =
         runBlocking {
             val (repo, remote) = setupRepoWithRemote()

@@ -242,6 +242,15 @@ data class DetailStrings(
     val projectPathUpdated: String,
     val projectRemoved: String,
     val repairSuccess: String,
+    val githubUsernameTitle: String,
+    val githubUsernameDescription: String,
+    val githubUsernameHint: String,
+    val githubUsernameLabel: String,
+    val githubUsernamePlaceholder: String,
+    val githubUsernameSetAction: String,
+    val githubUsernameEditAction: String,
+    val githubUsernameSaved: String,
+    val githubUsernameValidationError: String,
 )
 
 data class StatusStrings(

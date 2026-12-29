@@ -74,28 +74,41 @@ fun App() {
         settings = loaded
         val strings = stringsFor(AppLanguage.resolve(loaded.preferences.language))
 
-        // 启动即收敛：并发同步每个已配置规则的项目的钩子和身份
+        // 启动即收敛：并发同步所有仓库的钩子、身份和 GitHub 推送用户名
         startupWarnings =
             withContext(Dispatchers.IO) {
                 val semaphore = Semaphore(4)
                 loaded.projectBindings
-                    .filter { it.hasIdentityConfig() }
                     .map { binding ->
                         async {
                             semaphore.withPermit {
-                                val result = GitHookUtils.installHook(binding.repoPath, loaded)
-                                if (result.success) {
-                                    null
-                                } else {
-                                    val reason = result.error?.let { strings.hookError(it) } ?: strings.common.notSet
-                                    val message = "${strings.app.startupSyncFailed}: ${binding.repoPath} — $reason"
-                                    AppLog.write(message)
-                                    message
+                                val messages = mutableListOf<String>()
+                                if (binding.hasIdentityConfig()) {
+                                    val result = GitHookUtils.installHook(binding.repoPath, loaded)
+                                    if (!result.success) {
+                                        val reason =
+                                            result.error?.let { strings.hookError(it) } ?: strings.common.notSet
+                                        val message =
+                                            "${strings.app.startupSyncFailed}: ${binding.repoPath} — $reason"
+                                        AppLog.write(message)
+                                        messages += message
+                                    }
                                 }
+                                val credentialResult =
+                                    GitHookUtils.syncGithubUsername(binding.repoPath, binding.githubUsername)
+                                if (!credentialResult.success) {
+                                    val reason =
+                                        credentialResult.error?.let { strings.hookError(it) } ?: strings.common.notSet
+                                    val message =
+                                        "${strings.app.startupSyncFailed}: ${binding.repoPath} — $reason"
+                                    AppLog.write(message)
+                                    messages += message
+                                }
+                                messages
                             }
                         }
                     }.awaitAll()
-                    .filterNotNull()
+                    .flatten()
             }
     }
 

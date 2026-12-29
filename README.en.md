@@ -147,6 +147,7 @@ Settings lets you open the config directory and log (you can back up `settings.j
 Window size, position, and maximized state are saved to `settings.json` on close and restored on the next launch; if the saved position is not on any available screen, the window is centered on the primary screen.
 The status card opens a diagnostics dialog where you can preview and copy the information (including hooks directory, Git version, settings path, log path, and full identity scopes).
 The status card shows where the expected identity comes from (branch rule / repository default identity), whether the actual identity matches, and the effective configuration (global / repository local / worktree), managed state, config file path, and auto-update hint.
+Each repository can optionally set a GitHub push username, written to the repository-local `credential.https://github.com.username` for HTTPS push authentication only; clearing it or removing the repository restores the original value.
 Identity management shows which repositories, branch rules, or repository default identities use each identity; delete/disable confirm dialogs also list the affected scope.
 If the repository-level identity was not written by Git Juggler, the UI warns that it may be overwritten.
 The window refreshes on focus gain, and can also be refreshed manually.
