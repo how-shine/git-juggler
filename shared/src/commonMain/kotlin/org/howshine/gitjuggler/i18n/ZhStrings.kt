@@ -377,6 +377,8 @@ object ZhStrings : Strings() {
 
     override fun ruleDeleteConfirm(branch: String) = "删除「$branch」的规则吗？该分支将改为使用兜底身份或仓库原有 local / 全局身份。"
 
+    override fun locatedRepoRoot(path: String) = "已定位到 Git 仓库根目录：$path"
+
     private fun usagePhrase(
         branchRules: Int,
         fallbacks: Int,

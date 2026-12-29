@@ -65,4 +65,15 @@ actual object RepoPathUtils {
         // 裸仓库
         return File(directory, "HEAD").isFile && File(directory, "objects").isDirectory
     }
+
+    actual fun findGitRoot(path: String): String? {
+        var current = File(normalize(path))
+        if (!current.isDirectory) return null
+        while (true) {
+            if (current.name != ".git" && isValidGitRepo(current.absolutePath)) {
+                return normalize(current.absolutePath)
+            }
+            current = current.parentFile ?: return null
+        }
+    }
 }

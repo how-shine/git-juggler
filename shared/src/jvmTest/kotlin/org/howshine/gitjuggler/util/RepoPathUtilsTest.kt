@@ -5,6 +5,7 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class RepoPathUtilsTest {
@@ -72,6 +73,34 @@ class RepoPathUtilsTest {
             plain.deleteRecursively()
             normal.deleteRecursively()
             worktree.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun findsNearestRepositoryRootFromSubdirectory() {
+        val plain = Files.createTempDirectory("gj-roam").toFile()
+        val repo = Files.createTempDirectory("gj-root").toFile()
+        try {
+            assertNull(RepoPathUtils.findGitRoot(plain.absolutePath))
+
+            File(repo, ".git").mkdirs()
+            val sub = File(repo, "packages/app/src").also { it.mkdirs() }
+            assertEquals(RepoPathUtils.normalize(repo.absolutePath), RepoPathUtils.findGitRoot(sub.absolutePath))
+            assertEquals(RepoPathUtils.normalize(repo.absolutePath), RepoPathUtils.findGitRoot(repo.absolutePath))
+            assertEquals(
+                RepoPathUtils.normalize(repo.absolutePath),
+                RepoPathUtils.findGitRoot(File(repo, ".git").absolutePath),
+            )
+
+            val nested = File(repo, "packages/nested").also { it.mkdirs() }
+            File(nested, ".git").mkdirs()
+            assertEquals(
+                RepoPathUtils.normalize(nested.absolutePath),
+                RepoPathUtils.findGitRoot(File(nested, "src").also { it.mkdirs() }.absolutePath),
+            )
+        } finally {
+            plain.deleteRecursively()
+            repo.deleteRecursively()
         }
     }
 

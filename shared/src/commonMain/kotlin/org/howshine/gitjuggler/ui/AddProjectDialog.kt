@@ -26,34 +26,47 @@ internal fun AddProjectDialog(
     var error by remember(initialPath) { mutableStateOf<String?>(null) }
     var saving by remember(initialPath) { mutableStateOf(false) }
     var showDirectoryPicker by remember(initialPath) { mutableStateOf(false) }
+    var rootNotice by remember(initialPath) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     fun submit() {
         val normalized = RepoPathUtils.normalize(path)
-        when {
-            normalized.isBlank() -> {
-                error = strings.addProject.pathRequired
-            }
-
-            !RepoPathUtils.isValidGitRepo(normalized) -> {
-                error = strings.addProject.invalidRepo
-            }
-
-            existingPaths.any { RepoPathUtils.matches(it, normalized) } -> {
-                error = strings.addProject.alreadyExists
-            }
-
-            else -> {
-                scope.launch {
-                    saving = true
-                    val failure = onConfirm(normalized)
-                    saving = false
-                    if (failure == null) {
-                        onDismiss()
+        if (normalized.isBlank()) {
+            error = strings.addProject.pathRequired
+            rootNotice = null
+            return
+        }
+        if (!RepoPathUtils.isValidGitRepo(normalized)) {
+            val root = RepoPathUtils.findGitRoot(normalized)
+            if (root != null && !RepoPathUtils.matches(root, normalized)) {
+                path = root
+                rootNotice = strings.locatedRepoRoot(root)
+                error =
+                    if (existingPaths.any { RepoPathUtils.matches(it, root) }) {
+                        strings.addProject.alreadyExists
                     } else {
-                        error = failure
+                        null
                     }
-                }
+                return
+            }
+            error = strings.addProject.invalidRepo
+            rootNotice = null
+            return
+        }
+        if (existingPaths.any { RepoPathUtils.matches(it, normalized) }) {
+            error = strings.addProject.alreadyExists
+            rootNotice = null
+            return
+        }
+        rootNotice = null
+        scope.launch {
+            saving = true
+            val failure = onConfirm(normalized)
+            saving = false
+            if (failure == null) {
+                onDismiss()
+            } else {
+                error = failure
             }
         }
     }
@@ -68,6 +81,7 @@ internal fun AddProjectDialog(
                     onValueChange = {
                         path = it
                         error = null
+                        rootNotice = null
                     },
                     label = { Text(strings.addProject.pathLabel) },
                     placeholder = { Text(strings.addProject.pathPlaceholder) },
@@ -79,6 +93,13 @@ internal fun AddProjectDialog(
                     enabled = !saving,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                rootNotice?.let { message ->
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 OutlinedButton(
                     onClick = { showDirectoryPicker = true },
                     enabled = !saving,
@@ -113,8 +134,16 @@ internal fun AddProjectDialog(
             initialPath = path,
             onDismiss = { showDirectoryPicker = false },
             onSelect = { picked ->
-                path = picked
+                val root = RepoPathUtils.findGitRoot(picked)
+                val target = root ?: picked
+                path = target
                 error = null
+                rootNotice =
+                    if (root != null && !RepoPathUtils.matches(root, picked)) {
+                        strings.locatedRepoRoot(root)
+                    } else {
+                        null
+                    }
                 showDirectoryPicker = false
             },
         )

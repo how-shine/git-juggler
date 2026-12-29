@@ -80,6 +80,8 @@ abstract class Strings {
 
     abstract fun ruleDeleteConfirm(branch: String): String
 
+    abstract fun locatedRepoRoot(path: String): String
+
     abstract fun identityDeleteConfirm(
         name: String,
         branchRules: Int,

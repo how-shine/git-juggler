@@ -394,6 +394,8 @@ object EnStrings : Strings() {
 
     override fun ruleDeleteConfirm(branch: String) = "Delete the rule for \"$branch\"? The branch will then use the fallback identity or the repository's existing local / global identity."
 
+    override fun locatedRepoRoot(path: String) = "Located Git repository root: $path"
+
     private fun usagePhrase(
         branchRules: Int,
         fallbacks: Int,

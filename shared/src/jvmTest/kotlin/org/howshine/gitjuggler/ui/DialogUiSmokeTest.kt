@@ -3,6 +3,7 @@ package org.howshine.gitjuggler.ui
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -11,8 +12,13 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import org.howshine.gitjuggler.i18n.LocalStrings
 import org.howshine.gitjuggler.i18n.ZhStrings
 import org.howshine.gitjuggler.ui.theme.GitJugglerTheme
+import org.howshine.gitjuggler.util.RepoPathUtils
+import java.io.File
+import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -59,6 +65,44 @@ class DialogUiSmokeTest {
             onNodeWithText(ZhStrings.addProject.confirmAdd).performClick()
             onNodeWithText(ZhStrings.addProject.pathRequired).assertIsDisplayed()
             assertFalse(confirmed)
+        }
+
+    @Test
+    fun addProjectDialogLocatesRepositoryRootFromSubdirectory() =
+        runComposeUiTest {
+            val repo = Files.createTempDirectory("gj-add-project").toFile()
+            try {
+                File(repo, ".git").mkdirs()
+                val subdir = File(repo, "packages/app").also { it.mkdirs() }
+                val rootPath = RepoPathUtils.normalize(repo.absolutePath)
+                var confirmedPath: String? = null
+                setContent {
+                    GitJugglerTheme(darkTheme = false) {
+                        CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                            AddProjectDialog(
+                                existingPaths = emptyList(),
+                                onDismiss = {},
+                                onConfirm = {
+                                    confirmedPath = it
+                                    null
+                                },
+                            )
+                        }
+                    }
+                }
+
+                onNode(hasSetTextAction()).performTextInput(subdir.absolutePath)
+                onNodeWithText(ZhStrings.addProject.confirmAdd).performClick()
+                onNodeWithText(ZhStrings.locatedRepoRoot(rootPath)).assertIsDisplayed()
+                onNode(hasSetTextAction()).assertTextContains(rootPath)
+                assertNull(confirmedPath)
+
+                onNodeWithText(ZhStrings.addProject.confirmAdd).performClick()
+                waitUntil(timeoutMillis = 5_000) { confirmedPath != null }
+                assertEquals(rootPath, confirmedPath)
+            } finally {
+                repo.deleteRecursively()
+            }
         }
 
     @Test

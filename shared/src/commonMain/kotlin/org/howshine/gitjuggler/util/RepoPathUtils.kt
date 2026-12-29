@@ -31,4 +31,13 @@ expect object RepoPathUtils {
      * `.git` 既可能是目录（普通仓库），也可能是文件（worktree / submodule）。
      */
     fun isValidGitRepo(path: String): Boolean
+
+    /**
+     * 查找目录所在的最近 Git 仓库根目录。
+     *
+     * - 目录自身是仓库根时返回自身；
+     * - 位于仓库子目录中时返回最近的父级仓库根目录；
+     * - 不在任何 Git 工作区内时返回 null。
+     */
+    fun findGitRoot(path: String): String?
 }
