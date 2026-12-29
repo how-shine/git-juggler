@@ -14,10 +14,10 @@ class NoticeUiTest {
         runComposeUiTest {
             setContent {
                 GitJugglerTheme(darkTheme = false) {
-                    NoticeText(Notice("Fallback identity updated", NoticeLevel.SUCCESS))
+                    NoticeText(Notice("Repository default identity updated", NoticeLevel.SUCCESS))
                 }
             }
 
-            onNodeWithText("Fallback identity updated").assertIsDisplayed()
+            onNodeWithText("Repository default identity updated").assertIsDisplayed()
         }
 }

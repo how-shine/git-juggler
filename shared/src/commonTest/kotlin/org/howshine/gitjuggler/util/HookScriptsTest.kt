@@ -179,7 +179,7 @@ class HookScriptsTest {
             )
 
         assertContains(script, "__gj_set 'Li Si' 'ls@home.com'")
-        assertContains(script, "identity applied for fallback identity")
+        assertContains(script, "identity applied for repository default identity")
     }
 
     @Test

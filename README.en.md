@@ -105,7 +105,7 @@ Each repository can bind different commit identities to different branches and c
 Guard rules:
 
 - Only **commits being pushed** are checked, using the rule for the target branch (`git push origin HEAD:master` uses the `master` rule);
-- A repository can configure a **fallback identity** for branches without a matching rule; it is also checked by the push guard. If unset, the repository's existing local or global identity is used;
+- **Repository default identity**: branches in the current repository without a matching rule use it; it is also checked by the push guard. If unset, the repository's existing local or global identity is used;
 - If an author or committer matches any of **your identities** (email of any configured identity) and differs from the expected one, it is a mismatch;
 - Commits from colleagues or merged upstream (unknown emails) are skipped to avoid false positives;
 - **Email is authoritative**; name mismatches are only shown in messages, not blocked;
@@ -131,7 +131,7 @@ Git hooks are used uniformly:
 
 - `post-checkout` writes the identity for the matching rule into the repository (or worktree) config on branch switch;
 - `pre-push` handles the push guard;
-- Branches without a matching rule use the fallback identity, or the repository's existing local or global identity if unset;
+- Branches without a matching rule use the repository default identity, or the repository's existing local or global identity if unset;
 - Installing hooks or changing rules/identities applies the identity to the current branch immediately.
 
 ### UI
@@ -144,8 +144,8 @@ Git hook terminal output is always English.
 Settings lets you open the config directory and log (you can back up `settings.json` manually).
 Window size, position, and maximized state are saved to `settings.json` on close and restored on the next launch; if the saved position is not on any available screen, the window is centered on the primary screen.
 The status card opens a diagnostics dialog where you can preview and copy the information (including hooks directory, Git version, settings path, log path, and full identity scopes).
-The status card shows where the expected identity comes from (branch rule / fallback identity), whether the actual identity matches, and the effective configuration (global / repository local / worktree), managed state, config file path, and auto-update hint.
-Identity management shows which repositories, branch rules, or fallbacks use each identity; delete/disable confirm dialogs also list the affected scope.
+The status card shows where the expected identity comes from (branch rule / repository default identity), whether the actual identity matches, and the effective configuration (global / repository local / worktree), managed state, config file path, and auto-update hint.
+Identity management shows which repositories, branch rules, or repository default identities use each identity; delete/disable confirm dialogs also list the affected scope.
 If the repository-level identity was not written by Git Juggler, the UI warns that it may be overwritten.
 The window refreshes on focus gain, and can also be refreshed manually.
 Repositories support changing paths; deleting rules and uninstalling hooks require confirmation. The rule dialog lets you create a new identity at any time.

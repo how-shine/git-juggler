@@ -72,7 +72,7 @@ object EnStrings : Strings() {
             removeProject = "Remove repository",
             expected = "Expected",
             actual = "Actual",
-            expectedUnavailable = "Rule or fallback identity unavailable",
+            expectedUnavailable = "Rule or repository default identity unavailable",
             expectedNoRule = "No matching rule (uses existing local or global identity)",
             source = "Effective config",
             managedHint = "Updated automatically by Git Juggler on branch switch",
@@ -87,7 +87,7 @@ object EnStrings : Strings() {
             hooks = "Hooks",
             hooksNotEnabled = "Not enabled (installed after a rule is added)",
             guardOff = "Off",
-            ruleBrokenHint = "Pick valid identities under \"Branch rules\" below (branch rule or fallback).",
+            ruleBrokenHint = "Pick valid identities under \"Branch rules\" below (branch rule or repository default identity).",
             previewPush = "Preview push",
             branchRules = "Branch rules",
             addRule = "Add",
@@ -108,9 +108,9 @@ object EnStrings : Strings() {
             guardOffLabel = "Off",
             ruleSaved = "Rule saved",
             ruleDeleted = "Rule deleted",
-            fallbackIdentity = "Fallback identity",
-            fallbackHint = "Branches not listed below use this identity; when unset, the repository's existing local or global identity is used.",
-            fallbackSaved = "Fallback identity updated",
+            fallbackIdentity = "Repository default identity",
+            fallbackHint = "Branches in this repository not listed below use this identity; when unset, the repository's existing local or global identity is used.",
+            fallbackSaved = "Repository default identity updated",
             projectAdded = "Repository added",
             projectPathUpdated = "Repository path updated",
             projectRemoved = "Repository removed",
@@ -121,7 +121,7 @@ object EnStrings : Strings() {
         StatusStrings(
             ok = "All good",
             noRule = "No rule for the current branch; using the existing local or global identity",
-            brokenRule = "The branch rule or fallback identity references a deleted or disabled identity",
+            brokenRule = "The branch rule or repository default identity references a deleted or disabled identity",
             hookMissing = "Out of sync: hooks missing or outdated",
             drift = "Actual identity does not match the rule",
             invalid = "Path does not exist or is not a Git repository",
@@ -304,7 +304,7 @@ object EnStrings : Strings() {
         ErrorStrings(
             hookInvalidRepo = "Path does not exist or is not a Git repository",
             hookNotBound = "Repository is not bound to Git Juggler",
-            hookNoRules = "Repository has no branch rules or fallback identity",
+            hookNoRules = "Repository has no branch rules or default identity",
             hookCannotCreateDir = "Cannot create hooks directory",
             hookUnexpected = "Hook install/uninstall failed",
             repoInvalid = "Path does not exist or is not a Git repository",
@@ -325,7 +325,7 @@ object EnStrings : Strings() {
         identity: String,
     ) = "From branch rule $branch · $identity"
 
-    override fun expectedFromFallback(identity: String) = "From fallback identity · $identity"
+    override fun expectedFromFallback(identity: String) = "From repository default identity · $identity"
 
     override fun crashMessage(
         logPath: String,
@@ -346,12 +346,12 @@ object EnStrings : Strings() {
             }
 
             branchRules == 0 -> {
-                "Fallback for $fallbacks ${if (fallbacks == 1) "repository" else "repositories"}"
+                "Default identity for $fallbacks ${if (fallbacks == 1) "repository" else "repositories"}"
             }
 
             else -> {
                 "Used by $branchRules ${if (branchRules == 1) "rule" else "rules"} · " +
-                    "fallback for $fallbacks ${if (fallbacks == 1) "repository" else "repositories"}"
+                    "default identity for $fallbacks ${if (fallbacks == 1) "repository" else "repositories"}"
             }
         }
 
@@ -392,7 +392,7 @@ object EnStrings : Strings() {
 
     override fun projectRemoveConfirm(path: String) = "Remove \"$path\" from Git Juggler and uninstall hooks?\nThe repository itself will not be deleted."
 
-    override fun ruleDeleteConfirm(branch: String) = "Delete the rule for \"$branch\"? The branch will then use the fallback identity or the repository's existing local / global identity."
+    override fun ruleDeleteConfirm(branch: String) = "Delete the rule for \"$branch\"? The branch will then use the repository default identity or the repository's existing local / global identity."
 
     override fun locatedRepoRoot(path: String) = "Located Git repository root: $path"
 
@@ -402,7 +402,7 @@ object EnStrings : Strings() {
     ): String =
         buildList {
             if (branchRules > 0) add("$branchRules ${if (branchRules == 1) "rule" else "rules"}")
-            if (fallbacks > 0) add("$fallbacks ${if (fallbacks == 1) "repository fallback" else "repository fallbacks"}")
+            if (fallbacks > 0) add("$fallbacks ${if (fallbacks == 1) "repository default identity" else "repository default identities"}")
         }.joinToString(" and ")
 
     override fun identityDeleteConfirm(

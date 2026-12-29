@@ -72,7 +72,7 @@ object ZhStrings : Strings() {
             removeProject = "移除仓库",
             expected = "期望",
             actual = "实际",
-            expectedUnavailable = "规则或兜底身份不可用",
+            expectedUnavailable = "规则或仓库默认身份不可用",
             expectedNoRule = "未匹配规则（使用仓库原有或全局身份）",
             source = "生效配置",
             managedHint = "切换分支时由 Git Juggler 自动更新",
@@ -87,7 +87,7 @@ object ZhStrings : Strings() {
             hooks = "钩子",
             hooksNotEnabled = "未启用（添加规则后自动安装）",
             guardOff = "关闭",
-            ruleBrokenHint = "请在下方「分支规则」里重新选择有效身份（分支规则或兜底身份）。",
+            ruleBrokenHint = "请在下方「分支规则」里重新选择有效身份（分支规则或仓库默认身份）。",
             previewPush = "预检推送",
             branchRules = "分支规则",
             addRule = "添加",
@@ -108,9 +108,9 @@ object ZhStrings : Strings() {
             guardOffLabel = "关闭",
             ruleSaved = "规则已保存",
             ruleDeleted = "规则已删除",
-            fallbackIdentity = "兜底身份",
-            fallbackHint = "未在下方列出的分支使用这个身份；未设置时使用仓库原有 local 或全局身份。",
-            fallbackSaved = "兜底身份已更新",
+            fallbackIdentity = "仓库默认身份",
+            fallbackHint = "当前仓库未列出的分支使用这个身份；未设置时使用仓库原有 local 或全局身份。",
+            fallbackSaved = "仓库默认身份已更新",
             projectAdded = "仓库已添加",
             projectPathUpdated = "仓库路径已更新",
             projectRemoved = "仓库已移除",
@@ -121,7 +121,7 @@ object ZhStrings : Strings() {
         StatusStrings(
             ok = "一切正常",
             noRule = "当前分支没有规则，将使用仓库原有或全局身份",
-            brokenRule = "当前分支的规则或兜底身份引用了已删除或已禁用的身份",
+            brokenRule = "当前分支的规则或仓库默认身份引用了已删除或已禁用的身份",
             hookMissing = "同步未完成：钩子缺失或过旧",
             drift = "实际身份和规则不一致",
             invalid = "路径不存在或不是 Git 仓库",
@@ -304,7 +304,7 @@ object ZhStrings : Strings() {
         ErrorStrings(
             hookInvalidRepo = "路径不存在或不是 Git 仓库",
             hookNotBound = "仓库未绑定到 Git Juggler",
-            hookNoRules = "仓库还没有分支规则或兜底身份",
+            hookNoRules = "仓库还没有分支规则或默认身份",
             hookCannotCreateDir = "无法创建 hooks 目录",
             hookUnexpected = "安装/卸载钩子失败",
             repoInvalid = "路径不存在或不是 Git 仓库",
@@ -325,7 +325,7 @@ object ZhStrings : Strings() {
         identity: String,
     ) = "来自分支规则 $branch · $identity"
 
-    override fun expectedFromFallback(identity: String) = "来自兜底身份 · $identity"
+    override fun expectedFromFallback(identity: String) = "来自仓库默认身份 · $identity"
 
     override fun crashMessage(
         logPath: String,
@@ -339,8 +339,8 @@ object ZhStrings : Strings() {
         when {
             branchRules == 0 && fallbacks == 0 -> identityDialog.unused
             fallbacks == 0 -> "被 $branchRules 条分支规则使用"
-            branchRules == 0 -> "作为 $fallbacks 个仓库的兜底身份"
-            else -> "被 $branchRules 条分支规则使用 · $fallbacks 个仓库兜底"
+            branchRules == 0 -> "作为 $fallbacks 个仓库的默认身份"
+            else -> "被 $branchRules 条分支规则使用 · $fallbacks 个仓库默认身份"
         }
 
     override fun identityUsageTitle(name: String) = "「$name」的使用情况"
@@ -375,7 +375,7 @@ object ZhStrings : Strings() {
 
     override fun projectRemoveConfirm(path: String) = "从 Git Juggler 移除「$path」并卸载钩子吗？\n仓库本身不会被删除。"
 
-    override fun ruleDeleteConfirm(branch: String) = "删除「$branch」的规则吗？该分支将改为使用兜底身份或仓库原有 local / 全局身份。"
+    override fun ruleDeleteConfirm(branch: String) = "删除「$branch」的规则吗？该分支将改为使用仓库默认身份或仓库原有 local / 全局身份。"
 
     override fun locatedRepoRoot(path: String) = "已定位到 Git 仓库根目录：$path"
 
@@ -385,7 +385,7 @@ object ZhStrings : Strings() {
     ): String =
         buildList {
             if (branchRules > 0) add("$branchRules 条分支规则")
-            if (fallbacks > 0) add("$fallbacks 个仓库兜底")
+            if (fallbacks > 0) add("$fallbacks 个仓库默认身份")
         }.joinToString("、")
 
     override fun identityDeleteConfirm(

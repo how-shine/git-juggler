@@ -95,7 +95,7 @@ internal object HookScripts {
             appendLine("        *)")
             if (fallback != null) {
                 appendLine("            if __gj_set ${shellSingleQuote(fallback.userName)} ${shellSingleQuote(fallback.userEmail)}; then")
-                appendLine("                echo \"Git Juggler: identity applied for fallback identity\"")
+                appendLine("                echo \"Git Juggler: identity applied for repository default identity\"")
                 appendLine("            else")
                 appendLine("                echo \"Git Juggler: warning: failed to write user.name/user.email\" >&2")
                 appendLine("            fi")
