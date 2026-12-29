@@ -56,9 +56,56 @@ class IdentitiesDialogUiTest {
 
             onNodeWithContentDescription(ZhStrings.common.delete).performClick()
             onNodeWithText(ZhStrings.identityDeleteConfirm("Work", 1, 1)).assertIsDisplayed()
+            onNodeWithText("/repo").assertIsDisplayed()
+            onNodeWithText("· ${ZhStrings.identityBranchUsage("main")}").assertIsDisplayed()
+            onNodeWithText("· ${ZhStrings.detail.fallbackIdentity}").assertIsDisplayed()
             onNodeWithText(ZhStrings.common.delete).performClick()
             waitUntil(timeoutMillis = 5_000) { updates.isNotEmpty() }
             assertTrue(updates.first().isEmpty())
+        }
+
+    @Test
+    fun usageDetailsDialogListsProjectsBranchesAndFallback() =
+        runComposeUiTest {
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        IdentitiesDialog(
+                            identities = listOf(identity),
+                            bindings = listOf(binding),
+                            onUpdate = { null },
+                            onDismiss = {},
+                        )
+                    }
+                }
+            }
+
+            onNodeWithText(ZhStrings.identityDialog.viewDetails).performClick()
+            onNodeWithText(ZhStrings.identityUsageTitle("Work")).assertIsDisplayed()
+            onNodeWithText("repo").assertIsDisplayed()
+            onNodeWithText("/repo").assertIsDisplayed()
+            onNodeWithText("· ${ZhStrings.identityBranchUsage("main")}").assertIsDisplayed()
+            onNodeWithText("· ${ZhStrings.detail.fallbackIdentity}").assertIsDisplayed()
+        }
+
+    @Test
+    fun unusedIdentityHasNoUsageDetailsLink() =
+        runComposeUiTest {
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        IdentitiesDialog(
+                            identities = listOf(identity),
+                            bindings = emptyList(),
+                            onUpdate = { null },
+                            onDismiss = {},
+                        )
+                    }
+                }
+            }
+
+            onNodeWithText(ZhStrings.identityDialog.unused).assertIsDisplayed()
+            onNodeWithText(ZhStrings.identityDialog.viewDetails).assertDoesNotExist()
         }
 
     @Test

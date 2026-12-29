@@ -209,6 +209,7 @@ object ZhStrings : Strings() {
             validationError = "三项都必填，且不能包含换行等控制字符",
             saved = "已保存",
             deleted = "已删除",
+            viewDetails = "查看详情",
         )
 
     override val settings =
@@ -341,6 +342,10 @@ object ZhStrings : Strings() {
             branchRules == 0 -> "作为 $fallbacks 个项目的兜底身份"
             else -> "被 $branchRules 条分支规则使用 · $fallbacks 个项目兜底"
         }
+
+    override fun identityUsageTitle(name: String) = "「$name」的使用情况"
+
+    override fun identityBranchUsage(branch: String) = "分支规则 $branch"
 
     override fun syncedProjects(count: Int) = "已同步 $count 个项目"
 

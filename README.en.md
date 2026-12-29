@@ -145,6 +145,7 @@ Settings lets you open the config directory and log (you can back up `settings.j
 Window size, position, and maximized state are saved to `settings.json` on close and restored on the next launch; if the saved position is not on any available screen, the window is centered on the primary screen.
 The status card opens a diagnostics dialog where you can preview and copy the information (including hooks directory, Git version, settings path, log path, and full identity scopes).
 The status card shows where the expected identity comes from (branch rule / fallback identity), whether the actual identity matches, and the effective configuration (global / repository local / worktree), managed state, config file path, and auto-update hint.
+Identity management shows which projects, branch rules, or fallbacks use each identity; delete/disable confirm dialogs also list the affected scope.
 If the repository-level identity was not written by Git Juggler, the UI warns that it may be overwritten.
 The window refreshes on focus gain, and can also be refreshed manually.
 Projects support changing paths; deleting rules and uninstalling hooks require confirmation. The rule dialog lets you create a new identity at any time.

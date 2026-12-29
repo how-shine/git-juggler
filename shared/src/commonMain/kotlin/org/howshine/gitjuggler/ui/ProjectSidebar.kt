@@ -267,14 +267,14 @@ private fun SidebarItem(
     }
 }
 
-private fun ProjectBinding.baseName(): String =
+internal fun ProjectBinding.baseName(): String =
     repoPath
         .trimEnd('/', '\\')
         .substringAfterLast('/')
         .substringAfterLast('\\')
         .ifBlank { repoPath }
 
-private fun ProjectBinding.sidebarTitle(ambiguous: Boolean): String {
+internal fun ProjectBinding.sidebarTitle(ambiguous: Boolean): String {
     val base = baseName()
     if (!ambiguous) return base
     val parent =

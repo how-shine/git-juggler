@@ -209,6 +209,7 @@ object EnStrings : Strings() {
             validationError = "All three fields are required and cannot contain control characters",
             saved = "Saved",
             deleted = "Deleted",
+            viewDetails = "Details",
         )
 
     override val settings =
@@ -353,6 +354,10 @@ object EnStrings : Strings() {
                     "fallback for $fallbacks ${if (fallbacks == 1) "project" else "projects"}"
             }
         }
+
+    override fun identityUsageTitle(name: String) = "\"$name\" usage"
+
+    override fun identityBranchUsage(branch: String) = "Branch rule $branch"
 
     override fun syncedProjects(count: Int) = if (count == 1) "Synced 1 project" else "Synced $count projects"
 

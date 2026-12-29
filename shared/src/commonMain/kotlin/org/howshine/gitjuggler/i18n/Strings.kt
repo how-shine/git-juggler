@@ -46,6 +46,10 @@ abstract class Strings {
         fallbacks: Int,
     ): String
 
+    abstract fun identityUsageTitle(name: String): String
+
+    abstract fun identityBranchUsage(branch: String): String
+
     abstract fun syncedProjects(count: Int): String
 
     abstract fun startupSyncFailedCount(count: Int): String
@@ -324,6 +328,7 @@ data class IdentityDialogStrings(
     val validationError: String,
     val saved: String,
     val deleted: String,
+    val viewDetails: String,
 )
 
 data class SettingsStrings(
