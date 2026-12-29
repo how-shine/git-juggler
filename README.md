@@ -69,7 +69,19 @@ Git Juggler 是一个跨平台桌面工具，用来管理 Git 仓库的提交身
 4. 手动触发 `workflow_dispatch` 只会打包并上传 Actions artifact，不会创建 Release。
 
 > Windows MSI 使用固定的 `upgradeUuid` 支持新版本覆盖升级，发布后不要修改该值。
-> 当前安装包尚未配置 Windows 代码签名和 macOS 公证；公开发布前需要准备对应证书和 GitHub Secrets。macOS 构建默认产出 Apple Silicon（arm64）包。
+> 当前版本暂不提供 Windows 代码签名和 macOS 公证，首次安装可能出现系统安全提示；macOS 构建默认产出 Apple Silicon（arm64）包。后续如需签名/公证，再配置对应证书和 GitHub Secrets。
+
+#### 未签名安装包提示
+
+请只从 GitHub Releases 下载安装包。
+
+- **Windows**：若 SmartScreen 提示未知发布者，点击「更多信息」→「仍要运行」。如果 MSI 被拦截，可右键 MSI → 属性 → 勾选「解除锁定」后再打开。
+- **macOS**：将应用拖入 Applications 后，如果提示无法验证开发者或「已损坏」，在终端执行：
+  ```bash
+  xattr -dr com.apple.quarantine "/Applications/Git Juggler.app"
+  ```
+  或首次打开时右键应用选择「打开」。
+- **Linux**：直接使用 `dpkg` / 软件包管理器安装 `.deb` 即可。
 
 发布前检查清单：
 
@@ -77,7 +89,8 @@ Git Juggler 是一个跨平台桌面工具，用来管理 Git 仓库的提交身
 - [ ] 已实际运行应用并补齐 `docs/screenshots/` 截图
 - [ ] `appVersion` 与待发布 tag 一致
 - [ ] 已通过 `workflow_dispatch` 试跑三平台 Release workflow
-- [ ] 已确认是否需要 Windows 代码签名、macOS 公证和 Intel Mac 构建
+- [ ] 已确认是否构建 Intel Mac 版本
+- [ ] 当前版本暂不签名/公证，README 已包含未签名安装提示
 
 ### 提交身份与推送守卫（核心功能）
 

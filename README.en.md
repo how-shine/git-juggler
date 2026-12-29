@@ -69,7 +69,19 @@ Common tasks:
 4. Manually triggering `workflow_dispatch` only builds and uploads Actions artifacts; it does not create a Release.
 
 > Windows MSI uses a fixed `upgradeUuid` so newer versions can replace older installations; do not change it after release.
-> Installers are not code-signed / notarized yet; publishing publicly requires Windows code signing and macOS notarization certificates configured as GitHub Secrets. macOS builds produce Apple Silicon (arm64) packages by default.
+> This version is not code-signed or notarized, so the OS may show a security warning on first launch. macOS builds produce Apple Silicon (arm64) packages by default. If signing/notarization is added later, configure the corresponding certificates and GitHub Secrets.
+
+#### Unsigned installer notes
+
+Download installers only from GitHub Releases.
+
+- **Windows**: if SmartScreen warns about an unknown publisher, click "More info" → "Run anyway". If the MSI is blocked, right-click it → Properties → check "Unblock", then open it again.
+- **macOS**: after dragging the app to Applications, if macOS says the developer cannot be verified or the app is damaged, run:
+  ```bash
+  xattr -dr com.apple.quarantine "/Applications/Git Juggler.app"
+  ```
+  Alternatively, right-click the app on first launch and choose "Open".
+- **Linux**: install the `.deb` with `dpkg` or your package manager.
 
 Pre-release checklist:
 
@@ -77,7 +89,8 @@ Pre-release checklist:
 - [ ] The app has been run and the `docs/screenshots/` images have been added
 - [ ] `appVersion` matches the release tag
 - [ ] The Release workflow has been trial-run via `workflow_dispatch` on all three platforms
-- [ ] Windows code signing, macOS notarization, and Intel Mac build requirements have been decided
+- [ ] Whether to build an Intel Mac version has been decided
+- [ ] This release is unsigned/not notarized, and the README includes unsigned installer notes
 
 ### Commit identity and push guard (core features)
 
