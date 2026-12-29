@@ -3,13 +3,16 @@ package org.howshine.gitjuggler.ui
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.howshine.gitjuggler.i18n.LocalStrings
 import org.howshine.gitjuggler.i18n.ZhStrings
 import org.howshine.gitjuggler.ui.theme.GitJugglerTheme
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -32,6 +35,31 @@ class DialogUiSmokeTest {
             onNodeWithText(ZhStrings.addProject.addTitle).assertIsDisplayed()
             onNodeWithText(ZhStrings.addProject.pathLabel).assertIsDisplayed()
             onNodeWithText(ZhStrings.addProject.pickFolder).assertIsDisplayed()
+        }
+
+    @Test
+    fun addProjectDialogRejectsInvalidPath() =
+        runComposeUiTest {
+            var confirmed = false
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        AddProjectDialog(
+                            existingPaths = emptyList(),
+                            onDismiss = {},
+                            onConfirm = {
+                                confirmed = true
+                                null
+                            },
+                        )
+                    }
+                }
+            }
+
+            onNode(hasSetTextAction()).performTextInput("/definitely/not/a/git/repo")
+            onNodeWithText(ZhStrings.addProject.confirmAdd).performClick()
+            onNodeWithText(ZhStrings.addProject.invalidRepo).assertIsDisplayed()
+            assertFalse(confirmed)
         }
 
     @Test

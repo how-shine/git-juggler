@@ -2,21 +2,11 @@ package org.howshine.gitjuggler
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -34,6 +24,7 @@ import org.howshine.gitjuggler.i18n.stringsForSystem
 import org.howshine.gitjuggler.model.Settings
 import org.howshine.gitjuggler.model.hasIdentityConfig
 import org.howshine.gitjuggler.ui.MainScreen
+import org.howshine.gitjuggler.ui.SettingsLoadErrorScreen
 import org.howshine.gitjuggler.ui.theme.GitJugglerTheme
 import org.howshine.gitjuggler.util.AppLog
 import org.howshine.gitjuggler.util.DotGitJugglerDirectoryUtils
@@ -154,35 +145,12 @@ fun App() {
     // 渲染 UI
     if (loadError != null) {
         // 加载失败：显示错误信息
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(24.dp),
-            ) {
-                Text(systemStrings.app.loadFailedTitle, style = MaterialTheme.typography.headlineSmall)
-                Text(systemStrings.loadFailedBody(loadError!!), style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    systemStrings.logPath(AppLog.path()),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    systemStrings.app.resetHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                Row(modifier = Modifier.padding(top = 12.dp)) {
-                    Button(onClick = { coroutineScope.launch { reloadSettings() } }) {
-                        Text(systemStrings.common.retry)
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    OutlinedButton(onClick = { coroutineScope.launch { resetSettings(systemStrings) } }) {
-                        Text(systemStrings.app.resetButton)
-                    }
-                }
-            }
-        }
+        SettingsLoadErrorScreen(
+            loadError = loadError!!,
+            strings = systemStrings,
+            onRetry = { coroutineScope.launch { reloadSettings() } },
+            onReset = { coroutineScope.launch { resetSettings(systemStrings) } },
+        )
     } else if (settings == null) {
         // 加载中：显示加载动画
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
