@@ -95,7 +95,7 @@ fun App() {
                                     }
                                 }
                                 val credentialResult =
-                                    GitHookUtils.syncGithubUsername(binding.repoPath, binding.githubUsername)
+                                    GitHookUtils.syncPushCredential(binding.repoPath, binding.pushCredential)
                                 if (!credentialResult.success) {
                                     val reason =
                                         credentialResult.error?.let { strings.hookError(it) } ?: strings.common.notSet

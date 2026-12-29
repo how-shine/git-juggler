@@ -6,6 +6,7 @@ import org.howshine.gitjuggler.model.ConfigScope
 import org.howshine.gitjuggler.model.GuardMode
 import org.howshine.gitjuggler.model.Identity
 import org.howshine.gitjuggler.model.ProjectBinding
+import org.howshine.gitjuggler.model.PushCredential
 import org.howshine.gitjuggler.model.Settings
 import java.io.File
 import java.nio.file.Files
@@ -643,50 +644,73 @@ class GitHookUtilsTest {
         }
 
     @Test
-    fun githubUsernameIsManagedLocallyAndRestored() =
+    fun pushUsernameIsManagedLocallyPerHostAndRestored() =
         runBlocking {
             val repo = createRepo()
             try {
-                assertTrue(GitHookUtils.syncGithubUsername(repo.absolutePath, "how-shine").success)
+                assertTrue(
+                    GitHookUtils
+                        .syncPushCredential(repo.absolutePath, PushCredential("gitlab.com", "gitlab-user"))
+                        .success,
+                )
                 assertEquals(
-                    "how-shine",
-                    git(repo, "config", "--local", "--get", "credential.https://github.com.username").trim(),
+                    "gitlab-user",
+                    git(repo, "config", "--local", "--get", "credential.https://gitlab.com.username").trim(),
                 )
                 assertTrue(
-                    gitResult(repo, "config", "--local", "--get", "git-juggler.original.githubUsername").first != 0,
+                    gitResult(repo, "config", "--local", "--get", "git-juggler.original.pushUsername").first != 0,
                 )
 
-                assertTrue(GitHookUtils.syncGithubUsername(repo.absolutePath, "how-shine-2").success)
-                assertEquals(
-                    "how-shine-2",
-                    git(repo, "config", "--local", "--get", "credential.https://github.com.username").trim(),
-                )
                 assertTrue(
-                    gitResult(repo, "config", "--local", "--get", "git-juggler.original.githubUsername").first != 0,
+                    GitHookUtils
+                        .syncPushCredential(repo.absolutePath, PushCredential("gitlab.com", "gitlab-user-2"))
+                        .success,
                 )
-
-                assertTrue(GitHookUtils.syncGithubUsername(repo.absolutePath, null).success)
-                assertTrue(
-                    gitResult(repo, "config", "--local", "--get", "credential.https://github.com.username").first != 0,
-                )
-
-                git(repo, "config", "--local", "credential.https://github.com.username", "original-user")
-                assertTrue(GitHookUtils.syncGithubUsername(repo.absolutePath, "how-shine").success)
                 assertEquals(
-                    "how-shine",
-                    git(repo, "config", "--local", "--get", "credential.https://github.com.username").trim(),
+                    "gitlab-user-2",
+                    git(repo, "config", "--local", "--get", "credential.https://gitlab.com.username").trim(),
+                )
+
+                assertTrue(GitHookUtils.syncPushCredential(repo.absolutePath, null).success)
+                assertTrue(
+                    gitResult(repo, "config", "--local", "--get", "credential.https://gitlab.com.username").first != 0,
+                )
+
+                git(repo, "config", "--local", "credential.https://gitlab.com.username", "original-user")
+                assertTrue(
+                    GitHookUtils
+                        .syncPushCredential(repo.absolutePath, PushCredential("gitlab.com", "gitlab-user"))
+                        .success,
                 )
                 assertEquals(
                     "original-user",
-                    git(repo, "config", "--local", "--get", "git-juggler.original.githubUsername").trim(),
+                    git(repo, "config", "--local", "--get", "git-juggler.original.pushUsername").trim(),
+                )
+
+                // 切换主机时恢复旧主机配置，再管理新主机
+                assertTrue(
+                    GitHookUtils
+                        .syncPushCredential(repo.absolutePath, PushCredential("github.com", "github-user"))
+                        .success,
+                )
+                assertEquals(
+                    "original-user",
+                    git(repo, "config", "--local", "--get", "credential.https://gitlab.com.username").trim(),
+                )
+                assertEquals(
+                    "github-user",
+                    git(repo, "config", "--local", "--get", "credential.https://github.com.username").trim(),
                 )
                 assertTrue(GitHookUtils.uninstallHook(repo.absolutePath).success)
                 assertEquals(
                     "original-user",
-                    git(repo, "config", "--local", "--get", "credential.https://github.com.username").trim(),
+                    git(repo, "config", "--local", "--get", "credential.https://gitlab.com.username").trim(),
                 )
                 assertTrue(
-                    gitResult(repo, "config", "--local", "--get", "git-juggler.managed.githubUsername").first != 0,
+                    gitResult(repo, "config", "--local", "--get", "credential.https://github.com.username").first != 0,
+                )
+                assertTrue(
+                    gitResult(repo, "config", "--local", "--get", "git-juggler.managed.pushUsernameHost").first != 0,
                 )
             } finally {
                 repo.deleteRecursively()

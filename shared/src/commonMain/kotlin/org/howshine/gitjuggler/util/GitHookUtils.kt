@@ -1,5 +1,6 @@
 package org.howshine.gitjuggler.util
 
+import org.howshine.gitjuggler.model.PushCredential
 import org.howshine.gitjuggler.model.Settings
 
 /** 仓库里两个托管钩子的安装情况。 */
@@ -39,12 +40,12 @@ expect object GitHookUtils {
     suspend fun inspectHooks(repoPath: String): HookInspection
 
     /**
-     * 同步仓库本地 GitHub 推送用户名：
-     * - [username] 非空时写入 `credential.https://github.com.username`
-     * - [username] 为 null 时恢复原值（或移除托管值）
+     * 同步仓库本地 HTTPS 推送用户名：
+     * - [credential] 非 null 时写入 `credential.https://<host>.username`
+     * - [credential] 为 null 时恢复原值（或移除托管值）
      */
-    suspend fun syncGithubUsername(
+    suspend fun syncPushCredential(
         repoPath: String,
-        username: String?,
+        credential: PushCredential?,
     ): HookResult
 }

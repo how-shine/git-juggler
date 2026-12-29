@@ -113,7 +113,7 @@ class MainController(
                 if (!hookResult.success) {
                     errors += s.hookMessage(hookResult.error)
                 }
-                val credentialResult = GitHookUtils.syncGithubUsername(repoPath, binding.githubUsername)
+                val credentialResult = GitHookUtils.syncPushCredential(repoPath, binding.pushCredential)
                 if (!credentialResult.success) {
                     errors += s.hookMessage(credentialResult.error)
                 }
@@ -133,7 +133,7 @@ class MainController(
                                         }
                                     }
                                     val credentialResult =
-                                        GitHookUtils.syncGithubUsername(binding.repoPath, binding.githubUsername)
+                                        GitHookUtils.syncPushCredential(binding.repoPath, binding.pushCredential)
                                     if (!credentialResult.success) {
                                         messages += "${binding.repoPath}: ${s.hookMessage(credentialResult.error)}"
                                     }
@@ -196,7 +196,7 @@ class MainController(
         return if (errors.isEmpty()) {
             Notice(
                 s.syncedProjects(
-                    current.projectBindings.count { it.hasIdentityConfig() || it.githubUsername != null },
+                    current.projectBindings.count { it.hasIdentityConfig() || it.pushCredential != null },
                 ),
                 NoticeLevel.SUCCESS,
             )

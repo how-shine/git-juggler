@@ -116,16 +116,19 @@ object EnStrings : Strings() {
             projectPathUpdated = "Repository path updated",
             projectRemoved = "Repository removed",
             repairSuccess = "Repaired and applied the current branch identity",
-            githubUsernameTitle = "GitHub push username",
-            githubUsernameDescription =
-                "Used by GCM to choose the account for HTTPS pushes to GitHub. Writes the repository-local credential.https://github.com.username only; global config is unchanged, and the original value is restored when the repository is removed.",
-            githubUsernameHint = "Use the GitHub login name, not an email or commit display name.",
-            githubUsernameLabel = "GitHub username",
-            githubUsernamePlaceholder = "e.g. how-shine",
-            githubUsernameSetAction = "Set",
-            githubUsernameEditAction = "Edit",
-            githubUsernameSaved = "GitHub push username updated",
-            githubUsernameValidationError = "Username is required and cannot contain whitespace or control characters",
+            pushUsernameTitle = "Git push username",
+            pushUsernameDescription =
+                "Used by credential helpers to choose the account for HTTPS pushes. Writes the repository-local credential.https://<host>.username only; global config is unchanged, and the original value is restored when the repository is removed.",
+            pushUsernameHint = "The host usually matches the repository remote, e.g. github.com or gitlab.com; the username is the login name for that host, not an email or commit display name.",
+            pushHostLabel = "Push host",
+            pushHostPlaceholder = "e.g. gitlab.com",
+            pushHostValidationError = "Host is required and cannot contain whitespace, paths, or @",
+            pushUsernameLabel = "Username",
+            pushUsernamePlaceholder = "Enter the login name for this host",
+            pushUsernameSetAction = "Set",
+            pushUsernameEditAction = "Edit",
+            pushUsernameSaved = "Git push username updated",
+            pushUsernameValidationError = "Username is required and cannot contain whitespace or control characters",
         )
 
     override val status =

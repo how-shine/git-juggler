@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import org.howshine.gitjuggler.model.GuardMode
 import org.howshine.gitjuggler.model.Identity
 import org.howshine.gitjuggler.model.ProjectBinding
+import org.howshine.gitjuggler.model.PushCredential
 import org.howshine.gitjuggler.model.Settings
 import org.howshine.gitjuggler.model.hasIdentityConfig
 import java.io.File
@@ -34,9 +35,8 @@ actual object GitHookUtils {
     private const val MANAGED_KEY = "git-juggler.managed"
     private const val ORIGINAL_NAME_KEY = "git-juggler.original.userName"
     private const val ORIGINAL_EMAIL_KEY = "git-juggler.original.userEmail"
-    private const val GITHUB_CREDENTIAL_USERNAME_KEY = "credential.https://github.com.username"
-    private const val ORIGINAL_GITHUB_USERNAME_KEY = "git-juggler.original.githubUsername"
-    private const val MANAGED_GITHUB_USERNAME_KEY = "git-juggler.managed.githubUsername"
+    private const val ORIGINAL_PUSH_USERNAME_KEY = "git-juggler.original.pushUsername"
+    private const val MANAGED_PUSH_HOST_KEY = "git-juggler.managed.pushUsernameHost"
 
     private const val CONFIG_SCOPE_LOCAL = "--local"
     private const val CONFIG_SCOPE_WORKTREE = "--worktree"
@@ -211,62 +211,73 @@ actual object GitHookUtils {
                 unsetConfig(resolvedPath, CONFIG_SCOPE_LOCAL, key)
             }
         }
-        cleanupGithubUsername(resolvedPath)
+        cleanupPushCredential(resolvedPath)
 
         println("[GitHook] Removed Git Juggler integration from [${hooksDir.absolutePath}].")
         return HookResult.ok()
     }
 
-    actual suspend fun syncGithubUsername(
+    actual suspend fun syncPushCredential(
         repoPath: String,
-        username: String?,
+        credential: PushCredential?,
     ): HookResult =
         withContext(Dispatchers.IO) {
             try {
                 val resolvedPath = RepoPathUtils.normalize(repoPath)
+                val host = credential?.host?.trim()?.takeIf { it.isNotEmpty() }
+                val username = credential?.username?.trim()?.takeIf { it.isNotEmpty() }
+                if (host == null || username == null) {
+                    if (!RepoPathUtils.isValidGitRepo(resolvedPath)) return@withContext HookResult.ok()
+                    cleanupPushCredential(resolvedPath)
+                    return@withContext HookResult.ok()
+                }
                 if (!RepoPathUtils.isValidGitRepo(resolvedPath)) {
-                    if (username == null) return@withContext HookResult.ok()
                     return@withContext HookResult.fail(HookError.InvalidRepo)
                 }
-                if (username.isNullOrBlank()) {
-                    cleanupGithubUsername(resolvedPath)
-                } else {
-                    applyGithubUsername(resolvedPath, username.trim())
-                }
+                applyPushCredential(resolvedPath, host, username)
                 HookResult.ok()
             } catch (exception: Exception) {
                 val detail = exception.message ?: exception::class.simpleName ?: "unknown"
-                AppLog.write("GitHub username sync failed: $detail [$repoPath]")
+                AppLog.write("Push username sync failed: $detail [$repoPath]")
                 HookResult.fail(HookError.Unexpected(detail))
             }
         }
 
-    private fun applyGithubUsername(
+    private fun pushCredentialKey(host: String): String = "credential.https://$host.username"
+
+    private fun applyPushCredential(
         repoPath: String,
+        host: String,
         username: String,
     ) {
-        val managed = getConfig(repoPath, CONFIG_SCOPE_LOCAL, MANAGED_GITHUB_USERNAME_KEY) == "true"
-        if (!managed) {
-            getConfig(repoPath, CONFIG_SCOPE_LOCAL, GITHUB_CREDENTIAL_USERNAME_KEY)?.let { original ->
-                setConfig(repoPath, CONFIG_SCOPE_LOCAL, ORIGINAL_GITHUB_USERNAME_KEY, original)
-            }
-            setConfig(repoPath, CONFIG_SCOPE_LOCAL, MANAGED_GITHUB_USERNAME_KEY, "true")
+        val managedHost = getConfig(repoPath, CONFIG_SCOPE_LOCAL, MANAGED_PUSH_HOST_KEY)
+        if (managedHost != null && managedHost != host) {
+            cleanupPushCredential(repoPath)
         }
-        setConfig(repoPath, CONFIG_SCOPE_LOCAL, GITHUB_CREDENTIAL_USERNAME_KEY, username)
+        if (getConfig(repoPath, CONFIG_SCOPE_LOCAL, MANAGED_PUSH_HOST_KEY) == null) {
+            getConfig(repoPath, CONFIG_SCOPE_LOCAL, pushCredentialKey(host))?.let { original ->
+                setConfig(repoPath, CONFIG_SCOPE_LOCAL, ORIGINAL_PUSH_USERNAME_KEY, original)
+            }
+            setConfig(repoPath, CONFIG_SCOPE_LOCAL, MANAGED_PUSH_HOST_KEY, host)
+        }
+        setConfig(repoPath, CONFIG_SCOPE_LOCAL, pushCredentialKey(host), username)
     }
 
-    private fun cleanupGithubUsername(repoPath: String) {
-        val managed = getConfig(repoPath, CONFIG_SCOPE_LOCAL, MANAGED_GITHUB_USERNAME_KEY) == "true"
-        val original = getConfig(repoPath, CONFIG_SCOPE_LOCAL, ORIGINAL_GITHUB_USERNAME_KEY)
-        if (managed || original != null) {
+    private fun cleanupPushCredential(repoPath: String) {
+        val managedHost = getConfig(repoPath, CONFIG_SCOPE_LOCAL, MANAGED_PUSH_HOST_KEY)
+        val original = getConfig(repoPath, CONFIG_SCOPE_LOCAL, ORIGINAL_PUSH_USERNAME_KEY)
+        if (managedHost != null) {
+            val key = pushCredentialKey(managedHost)
             if (original != null) {
-                setConfig(repoPath, CONFIG_SCOPE_LOCAL, GITHUB_CREDENTIAL_USERNAME_KEY, original)
+                setConfig(repoPath, CONFIG_SCOPE_LOCAL, key, original)
             } else {
-                unsetConfig(repoPath, CONFIG_SCOPE_LOCAL, GITHUB_CREDENTIAL_USERNAME_KEY)
-            }
-            listOf(MANAGED_GITHUB_USERNAME_KEY, ORIGINAL_GITHUB_USERNAME_KEY).forEach { key ->
                 unsetConfig(repoPath, CONFIG_SCOPE_LOCAL, key)
             }
+            listOf(MANAGED_PUSH_HOST_KEY, ORIGINAL_PUSH_USERNAME_KEY).forEach { configKey ->
+                unsetConfig(repoPath, CONFIG_SCOPE_LOCAL, configKey)
+            }
+        } else if (original != null) {
+            unsetConfig(repoPath, CONFIG_SCOPE_LOCAL, ORIGINAL_PUSH_USERNAME_KEY)
         }
     }
 

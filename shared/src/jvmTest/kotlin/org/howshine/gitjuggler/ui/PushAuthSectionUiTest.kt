@@ -11,6 +11,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import org.howshine.gitjuggler.i18n.LocalStrings
 import org.howshine.gitjuggler.i18n.ZhStrings
 import org.howshine.gitjuggler.model.ProjectBinding
+import org.howshine.gitjuggler.model.PushCredential
 import org.howshine.gitjuggler.ui.theme.GitJugglerTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,66 +20,74 @@ import kotlin.test.assertNull
 @OptIn(ExperimentalTestApi::class)
 class PushAuthSectionUiTest {
     @Test
-    fun savesGithubUsernameFromDialog() =
+    fun savesHostAndUsernameFromDialog() =
         runComposeUiTest {
-            var saved: String? = "unchanged"
+            var saved: PushCredential? = PushCredential("unchanged", "unchanged")
             setContent {
                 GitJugglerTheme(darkTheme = false) {
                     CompositionLocalProvider(LocalStrings provides ZhStrings) {
                         PushAuthSection(
                             binding = ProjectBinding(repoPath = "/repo"),
-                            onGithubUsernameChange = { saved = it },
+                            suggestedHost = "gitlab.com",
+                            onPushCredentialChange = { saved = it },
                         )
                     }
                 }
             }
 
-            onNodeWithText(ZhStrings.detail.githubUsernameTitle).assertIsDisplayed()
-            onNodeWithText(ZhStrings.detail.githubUsernameSetAction).performClick()
-            onNode(hasSetTextAction()).performTextInput("how-shine")
+            onNodeWithText(ZhStrings.detail.pushUsernameTitle).assertIsDisplayed()
+            onNodeWithText(ZhStrings.detail.pushUsernameSetAction).performClick()
+            onAllNodes(hasSetTextAction())[1].performTextInput("gitlab-user")
             onNodeWithText(ZhStrings.common.save).performClick()
-            assertEquals("how-shine", saved)
+            assertEquals(PushCredential(host = "gitlab.com", username = "gitlab-user"), saved)
         }
 
     @Test
-    fun validatesInvalidGithubUsername() =
+    fun validatesInvalidHostAndUsername() =
         runComposeUiTest {
-            var saved: String? = "unchanged"
+            var saved: PushCredential? = PushCredential("unchanged", "unchanged")
             setContent {
                 GitJugglerTheme(darkTheme = false) {
                     CompositionLocalProvider(LocalStrings provides ZhStrings) {
                         PushAuthSection(
                             binding = ProjectBinding(repoPath = "/repo"),
-                            onGithubUsernameChange = { saved = it },
+                            onPushCredentialChange = { saved = it },
                         )
                     }
                 }
             }
 
-            onNodeWithText(ZhStrings.detail.githubUsernameSetAction).performClick()
-            onNode(hasSetTextAction()).performTextInput("bad name")
+            onNodeWithText(ZhStrings.detail.pushUsernameSetAction).performClick()
+            val fields = onAllNodes(hasSetTextAction())
+            fields[0].performTextInput("https://gitlab.com/group")
+            fields[1].performTextInput("bad name")
             onNodeWithText(ZhStrings.common.save).performClick()
-            onNodeWithText(ZhStrings.detail.githubUsernameValidationError).assertIsDisplayed()
-            assertEquals("unchanged", saved)
+            onNodeWithText(ZhStrings.detail.pushHostValidationError).assertIsDisplayed()
+            onNodeWithText(ZhStrings.detail.pushUsernameValidationError).assertIsDisplayed()
+            assertEquals(PushCredential("unchanged", "unchanged"), saved)
         }
 
     @Test
-    fun clearsExistingGithubUsername() =
+    fun clearsExistingPushCredential() =
         runComposeUiTest {
-            var saved: String? = "unchanged"
+            var saved: PushCredential? = PushCredential("unchanged", "unchanged")
             setContent {
                 GitJugglerTheme(darkTheme = false) {
                     CompositionLocalProvider(LocalStrings provides ZhStrings) {
                         PushAuthSection(
-                            binding = ProjectBinding(repoPath = "/repo", githubUsername = "how-shine"),
-                            onGithubUsernameChange = { saved = it },
+                            binding =
+                                ProjectBinding(
+                                    repoPath = "/repo",
+                                    pushCredential = PushCredential(host = "gitlab.com", username = "gitlab-user"),
+                                ),
+                            onPushCredentialChange = { saved = it },
                         )
                     }
                 }
             }
 
-            onNodeWithText("how-shine").assertIsDisplayed()
-            onNodeWithText(ZhStrings.detail.githubUsernameEditAction).performClick()
+            onNodeWithText("gitlab-user · gitlab.com").assertIsDisplayed()
+            onNodeWithText(ZhStrings.detail.pushUsernameEditAction).performClick()
             onNodeWithText(ZhStrings.common.clear).performClick()
             assertNull(saved)
         }

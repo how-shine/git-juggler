@@ -18,6 +18,7 @@ import org.howshine.gitjuggler.model.BranchRule
 import org.howshine.gitjuggler.model.GuardMode
 import org.howshine.gitjuggler.model.Identity
 import org.howshine.gitjuggler.model.ProjectBinding
+import org.howshine.gitjuggler.model.PushCredential
 import org.howshine.gitjuggler.model.RepoStatus
 
 @Composable
@@ -35,7 +36,7 @@ internal fun ProjectDetail(
     onDeleteRule: (BranchRule) -> Unit,
     onFallbackIdentityChange: (String?) -> Unit,
     onGuardModeChange: (GuardMode) -> Unit,
-    onGithubUsernameChange: (String?) -> Unit,
+    onPushCredentialChange: (PushCredential?) -> Unit,
     onOpenFolder: () -> Unit,
     onEditPath: () -> Unit,
     onUninstallHooks: () -> Unit,
@@ -103,7 +104,11 @@ internal fun ProjectDetail(
                 onFallbackIdentityChange = onFallbackIdentityChange,
             )
             GuardSection(binding = binding, onGuardModeChange = onGuardModeChange)
-            PushAuthSection(binding = binding, onGithubUsernameChange = onGithubUsernameChange)
+            PushAuthSection(
+                binding = binding,
+                suggestedHost = status.remoteHost,
+                onPushCredentialChange = onPushCredentialChange,
+            )
         }
     }
 }

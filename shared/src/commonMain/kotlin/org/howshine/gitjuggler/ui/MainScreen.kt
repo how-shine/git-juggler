@@ -205,11 +205,11 @@ fun MainScreen(
                                 successMessage = strings.guardModeChanged(mode),
                             ) { it.copy(guardMode = mode) }
                         },
-                        onGithubUsernameChange = { username ->
+                        onPushCredentialChange = { credential ->
                             controller.updateProject(
                                 selectedBinding,
-                                successMessage = strings.detail.githubUsernameSaved,
-                            ) { it.copy(githubUsername = username) }
+                                successMessage = strings.detail.pushUsernameSaved,
+                            ) { it.copy(pushCredential = credential) }
                         },
                         onOpenFolder = { DesktopUtils.openDirectory(selectedBinding.repoPath) },
                         onEditPath = { editPathBinding = selectedBinding },
