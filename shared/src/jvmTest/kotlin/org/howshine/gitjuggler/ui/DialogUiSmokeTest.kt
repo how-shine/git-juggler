@@ -38,6 +38,30 @@ class DialogUiSmokeTest {
         }
 
     @Test
+    fun addProjectDialogRequiresPath() =
+        runComposeUiTest {
+            var confirmed = false
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        AddProjectDialog(
+                            existingPaths = emptyList(),
+                            onDismiss = {},
+                            onConfirm = {
+                                confirmed = true
+                                null
+                            },
+                        )
+                    }
+                }
+            }
+
+            onNodeWithText(ZhStrings.addProject.confirmAdd).performClick()
+            onNodeWithText(ZhStrings.addProject.pathRequired).assertIsDisplayed()
+            assertFalse(confirmed)
+        }
+
+    @Test
     fun addProjectDialogRejectsInvalidPath() =
         runComposeUiTest {
             var confirmed = false

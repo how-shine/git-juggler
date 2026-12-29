@@ -3,14 +3,17 @@ package org.howshine.gitjuggler.ui
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.howshine.gitjuggler.i18n.LocalStrings
 import org.howshine.gitjuggler.i18n.ZhStrings
+import org.howshine.gitjuggler.model.BranchRule
 import org.howshine.gitjuggler.model.Identity
 import org.howshine.gitjuggler.ui.theme.GitJugglerTheme
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class RuleDialogUiTest {
@@ -92,5 +95,59 @@ class RuleDialogUiTest {
             }
 
             onNodeWithText("feature/demo").assertIsDisplayed()
+        }
+
+    @Test
+    fun disabledOnlyIdentitiesShowHintAndDisableSave() =
+        runComposeUiTest {
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        RuleDialog(
+                            repoPath = "/nonexistent/git-juggler-ui-test",
+                            existingRule = null,
+                            usedBranches = emptyList(),
+                            identities = listOf(existingIdentity.copy(enable = false)),
+                            onCreateIdentity = { null },
+                            onDismiss = {},
+                            onSave = { _, _ -> },
+                            onDelete = null,
+                        )
+                    }
+                }
+            }
+
+            onNodeWithText(ZhStrings.ruleDialog.noIdentities).assertIsDisplayed()
+            onNodeWithText(ZhStrings.common.save).assertIsNotEnabled()
+        }
+
+    @Test
+    fun existingRuleShowsDeleteAction() =
+        runComposeUiTest {
+            var deleted = false
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        RuleDialog(
+                            repoPath = "/nonexistent/git-juggler-ui-test",
+                            existingRule =
+                                BranchRule(
+                                    id = "rule",
+                                    branchName = "feature/demo",
+                                    identityId = existingIdentity.id,
+                                ),
+                            usedBranches = listOf("feature/demo"),
+                            identities = listOf(existingIdentity),
+                            onCreateIdentity = { null },
+                            onDismiss = {},
+                            onSave = { _, _ -> },
+                            onDelete = { deleted = true },
+                        )
+                    }
+                }
+            }
+
+            onNodeWithText(ZhStrings.ruleDialog.deleteRule).performClick()
+            assertTrue(deleted)
         }
 }

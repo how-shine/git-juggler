@@ -19,6 +19,7 @@ import org.howshine.gitjuggler.model.IdentityLayer
 import org.howshine.gitjuggler.model.ProjectBinding
 import org.howshine.gitjuggler.model.RepoStatus
 import org.howshine.gitjuggler.ui.theme.GitJugglerTheme
+import org.howshine.gitjuggler.util.RepoError
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -161,6 +162,50 @@ class StatusCardUiTest {
             onNodeWithText(
                 ZhStrings.scopeBadge(ConfigScope.LOCAL, managed = false, mixed = false),
             ).assertIsDisplayed()
+        }
+
+    @Test
+    fun invalidRepoHidesIdentityRowsAndRepair() =
+        runComposeUiTest {
+            val invalidStatus = status.copy(valid = false, error = RepoError.InvalidRepo)
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        StatusCard(
+                            status = invalidStatus,
+                            onRepair = {},
+                            onDiagnostics = {},
+                            onPreviewPush = {},
+                        )
+                    }
+                }
+            }
+
+            onAllNodesWithText(ZhStrings.repoError(RepoError.InvalidRepo)).assertCountEquals(2)
+            onNodeWithText(ZhStrings.detail.expected).assertDoesNotExist()
+            onNodeWithText(ZhStrings.detail.actual).assertDoesNotExist()
+            onNodeWithText(ZhStrings.common.repair).assertDoesNotExist()
+        }
+
+    @Test
+    fun driftShowsRepairAndEmailMismatchBadge() =
+        runComposeUiTest {
+            val driftStatus = status.copy(actualEmail = "other@test")
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        StatusCard(
+                            status = driftStatus,
+                            onRepair = {},
+                            onDiagnostics = {},
+                            onPreviewPush = {},
+                        )
+                    }
+                }
+            }
+
+            onNodeWithText(ZhStrings.detail.emailMismatch).assertIsDisplayed()
+            onNodeWithText(ZhStrings.common.repair).assertIsDisplayed()
         }
 
     @Test

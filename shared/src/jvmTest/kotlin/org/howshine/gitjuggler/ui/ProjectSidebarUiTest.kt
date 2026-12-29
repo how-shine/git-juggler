@@ -1,6 +1,9 @@
 package org.howshine.gitjuggler.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
@@ -60,6 +63,35 @@ class ProjectSidebarUiTest {
             onNode(hasSetTextAction()).performTextInput("manual@test")
             onNodeWithText("alpha").assertIsDisplayed()
             onNodeWithText("beta").assertDoesNotExist()
+        }
+
+    @Test
+    fun emptyAndNoMatchStatesAreRendered() =
+        runComposeUiTest {
+            val alpha = ProjectBinding(repoPath = "/projects/alpha")
+            var bindings by mutableStateOf(emptyList<ProjectBinding>())
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        ProjectSidebar(
+                            bindings = bindings,
+                            statuses = emptyMap(),
+                            selectedPath = null,
+                            onSelect = {},
+                            onAddProject = {},
+                            onManageIdentities = {},
+                            onOpenSettings = {},
+                        )
+                    }
+                }
+            }
+
+            onNodeWithText(ZhStrings.sidebar.empty).assertIsDisplayed()
+            bindings = listOf(alpha)
+            waitForIdle()
+            onNode(hasSetTextAction()).performTextInput("does-not-exist")
+            onNodeWithText(ZhStrings.sidebar.noMatches).assertIsDisplayed()
+            onNodeWithText("alpha").assertDoesNotExist()
         }
 
     @Test

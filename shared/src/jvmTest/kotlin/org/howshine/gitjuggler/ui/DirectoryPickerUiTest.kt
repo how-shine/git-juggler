@@ -398,6 +398,37 @@ class DirectoryPickerUiTest {
         }
 
     @Test
+    fun showsNotFoundErrorForTypedMissingPath() =
+        runComposeUiTest {
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        DirectoryPickerDialog(
+                            title = ZhStrings.addProject.pickerTitle,
+                            initialPath = "/",
+                            onDismiss = {},
+                            onSelect = {},
+                            browser = fakeBrowser,
+                        )
+                    }
+                }
+            }
+
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText("repo").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithTag(DIRECTORY_PATH_FIELD_TAG).performTextReplacement("/missing")
+            onNodeWithText(ZhStrings.directoryPicker.go).performClick()
+            waitUntil(timeoutMillis = 5_000) {
+                onAllNodesWithText(ZhStrings.directoryPicker.notFound)
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+            onNodeWithText(ZhStrings.directoryPicker.notFound).assertIsDisplayed()
+            onNodeWithText(ZhStrings.directoryPicker.chooseCurrent).assertIsNotEnabled()
+        }
+
+    @Test
     fun missingInitialPathFallsBackToNearestExistingParent() =
         runComposeUiTest {
             var selected: String? = null
