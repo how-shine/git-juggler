@@ -1,5 +1,6 @@
 package org.howshine.gitjuggler.util
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -54,7 +55,7 @@ actual object DotGitJugglerDirectoryUtils {
     }
 
     actual suspend fun backupAndReset(): Result<Unit> =
-        runCatching {
+        try {
             writeMutex.withLock {
                 withContext(Dispatchers.IO) {
                     Files.createDirectories(dotGitJugglerPath)
@@ -65,6 +66,11 @@ actual object DotGitJugglerDirectoryUtils {
                     writeAtomic(settingsJsonPath, json.encodeToString(Settings()))
                 }
             }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
         }
 
     /** 先写临时文件再原子替换：进程崩溃时不会留下半截 JSON。 */

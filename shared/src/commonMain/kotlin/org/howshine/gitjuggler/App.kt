@@ -7,6 +7,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -62,6 +63,8 @@ fun App() {
         val loaded =
             try {
                 withContext(Dispatchers.IO) { DotGitJugglerDirectoryUtils.loadSettings() }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLog.write("Failed to load settings: ${e.message}")
                 loadError = e.message ?: "?"
@@ -99,21 +102,29 @@ fun App() {
     // 保存回调：串行写入磁盘，失败时把原因交给调用方
     suspend fun saveSettings(newSettings: Settings): Result<Unit> =
         saveMutex.withLock {
-            runCatching {
+            try {
                 withContext(Dispatchers.IO) { DotGitJugglerDirectoryUtils.saveSettings(newSettings) }
                 settings = newSettings // 更新 UI 状态
-            }.onFailure {
-                AppLog.write("Failed to save settings: ${it.message}")
+                Result.success(Unit)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.write("Failed to save settings: ${e.message}")
+                Result.failure(e)
             }
         }
 
     suspend fun reloadSettings(): Result<Unit> =
-        runCatching {
+        try {
             settings = withContext(Dispatchers.IO) { DotGitJugglerDirectoryUtils.loadSettings() }
             loadError = null
-        }.onFailure {
-            AppLog.write("Failed to reload settings: ${it.message}")
-            loadError = it.message ?: "?"
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.write("Failed to reload settings: ${e.message}")
+            loadError = e.message ?: "?"
+            Result.failure(e)
         }
 
     suspend fun resetSettings(strings: Strings) {

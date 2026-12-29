@@ -3,6 +3,7 @@ package org.howshine.gitjuggler.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +75,9 @@ class MainController(
                         }.awaitAll()
                         .toMap()
                 }
+        } catch (e: CancellationException) {
+            // 界面切换/离开组合时刷新会被取消，这是正常流程，不应提示失败。
+            throw e
         } catch (e: Exception) {
             AppLog.write("Refresh repository status failed: ${e.message}")
             notify(strings().refreshFailed(e.message ?: strings().common.notSet))
