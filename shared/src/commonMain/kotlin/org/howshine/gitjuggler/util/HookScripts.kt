@@ -20,7 +20,7 @@ internal object HookScripts {
     const val MARKER = "git-juggler:managed"
 
     /** 钩子脚本版本，升级脚本逻辑时递增；应用据此判断是否需要重装。 */
-    const val VERSION = 1
+    const val VERSION = 2
 
     /** 安装时备份用户原有钩子的后缀。 */
     const val BACKUP_SUFFIX = ".git-juggler-backup"
