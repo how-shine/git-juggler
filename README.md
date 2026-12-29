@@ -69,7 +69,7 @@ Git Juggler 是一个跨平台桌面工具，用来管理 Git 仓库的提交身
 4. 手动触发 `workflow_dispatch` 只会打包并上传 Actions artifact，不会创建 Release。
 
 > Windows MSI 使用固定的 `upgradeUuid` 支持新版本覆盖升级，发布后不要修改该值。
-> 当前版本暂不提供 Windows 代码签名和 macOS 公证，首次安装可能出现系统安全提示；macOS 构建默认产出 Apple Silicon（arm64）包。后续如需签名/公证，再配置对应证书和 GitHub Secrets。
+> 当前版本暂不提供 Windows 代码签名和 macOS 公证，首次安装可能出现系统安全提示；macOS 仅提供 Apple Silicon（arm64）构建，不提供 Intel Mac 版本。后续如需签名/公证，再配置对应证书和 GitHub Secrets。
 
 #### 未签名安装包提示
 
@@ -89,8 +89,8 @@ Git Juggler 是一个跨平台桌面工具，用来管理 Git 仓库的提交身
 - [ ] 已实际运行应用并补齐 `docs/screenshots/` 截图
 - [ ] `appVersion` 与待发布 tag 一致
 - [ ] 已通过 `workflow_dispatch` 试跑三平台 Release workflow
-- [ ] 已确认是否构建 Intel Mac 版本
-- [ ] 当前版本暂不签名/公证，README 已包含未签名安装提示
+- [x] 已确认不构建 Intel Mac 版本，macOS 仅提供 Apple Silicon（arm64）包
+- [x] 当前版本暂不签名/公证，README 已包含未签名安装提示
 
 ### 提交身份与推送守卫（核心功能）
 

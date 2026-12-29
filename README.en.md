@@ -69,7 +69,7 @@ Common tasks:
 4. Manually triggering `workflow_dispatch` only builds and uploads Actions artifacts; it does not create a Release.
 
 > Windows MSI uses a fixed `upgradeUuid` so newer versions can replace older installations; do not change it after release.
-> This version is not code-signed or notarized, so the OS may show a security warning on first launch. macOS builds produce Apple Silicon (arm64) packages by default. If signing/notarization is added later, configure the corresponding certificates and GitHub Secrets.
+> This version is not code-signed or notarized, so the OS may show a security warning on first launch. macOS builds are provided for Apple Silicon (arm64) only; no Intel Mac build is offered. If signing/notarization is added later, configure the corresponding certificates and GitHub Secrets.
 
 #### Unsigned installer notes
 
@@ -89,8 +89,8 @@ Pre-release checklist:
 - [ ] The app has been run and the `docs/screenshots/` images have been added
 - [ ] `appVersion` matches the release tag
 - [ ] The Release workflow has been trial-run via `workflow_dispatch` on all three platforms
-- [ ] Whether to build an Intel Mac version has been decided
-- [ ] This release is unsigned/not notarized, and the README includes unsigned installer notes
+- [x] Intel Mac is not built; macOS is Apple Silicon (arm64) only
+- [x] This release is unsigned/not notarized, and the README includes unsigned installer notes
 
 ### Commit identity and push guard (core features)
 
