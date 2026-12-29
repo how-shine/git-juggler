@@ -71,9 +71,13 @@ actual object DirectoryBrowser {
 
     actual fun parentPath(path: String): String? =
         try {
-            File(path).absoluteFile.parentFile?.absolutePath
+            File(path).canonicalFile.parentFile?.absolutePath
         } catch (_: Exception) {
-            null
+            try {
+                File(path).absoluteFile.parentFile?.absolutePath
+            } catch (_: Exception) {
+                null
+            }
         }
 
     actual fun read(

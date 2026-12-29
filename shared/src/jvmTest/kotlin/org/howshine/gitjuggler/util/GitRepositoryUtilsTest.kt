@@ -13,8 +13,8 @@ class GitRepositoryUtilsTest {
         assertTrue(File(resolved).isAbsolute)
         assertTrue(resolved.endsWith(".git${File.separator}config"))
         assertEquals(
-            File(repo, ".git/config").absoluteFile.normalize().path,
-            File(resolved).absoluteFile.normalize().path,
+            File(repo, ".git/config").canonicalPath,
+            File(resolved).canonicalPath,
         )
     }
 
