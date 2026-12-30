@@ -20,12 +20,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import org.howshine.gitjuggler.i18n.LocalStrings
 import org.howshine.gitjuggler.model.ProjectBinding
 import org.howshine.gitjuggler.model.PushCredential
@@ -40,6 +42,30 @@ internal fun PushAuthSection(
 ) {
     val strings = LocalStrings.current
     var editing by remember { mutableStateOf(false) }
+    val remoteHost = suggestedHost?.trim()?.takeIf { it.isNotEmpty() }
+    val existingUsername by produceState<String?>(null, binding.repoPath, binding.pushCredential, remoteHost) {
+        val credential = binding.pushCredential
+        value =
+            if (credential == null && remoteHost != null) {
+                GitHookUtils.readPushUsername(binding.repoPath, remoteHost)
+            } else {
+                null
+            }
+    }
+
+    val credential = binding.pushCredential
+    val displayValue =
+        when {
+            credential != null -> "${credential.username} · ${credential.host}"
+            existingUsername != null && remoteHost != null -> "$existingUsername · $remoteHost"
+            else -> strings.common.notSet
+        }
+    val statusText =
+        when {
+            credential != null -> strings.detail.pushUsernameManaged
+            existingUsername != null && remoteHost != null -> strings.detail.pushUsernameExisting
+            else -> null
+        }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -54,14 +80,30 @@ internal fun PushAuthSection(
                 fontWeight = FontWeight.SemiBold,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    binding.pushCredential?.let { "${it.username} · ${it.host}" } ?: strings.common.notSet,
+                Column(
                     modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        displayValue,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (statusText != null) {
+                        Text(
+                            statusText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color =
+                                if (credential != null) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                        )
+                    }
+                }
                 OutlinedButton(onClick = { editing = true }) {
                     Text(
-                        if (binding.pushCredential == null) {
+                        if (credential == null) {
                             strings.detail.pushUsernameSetAction
                         } else {
                             strings.detail.pushUsernameEditAction
@@ -80,13 +122,13 @@ internal fun PushAuthSection(
     if (editing) {
         PushCredentialDialog(
             repoPath = binding.repoPath,
-            current = binding.pushCredential,
+            current = credential,
             suggestedHost = suggestedHost,
             commitUserName = commitUserName,
             onDismiss = { editing = false },
-            onSave = { credential ->
+            onSave = { next ->
                 editing = false
-                onPushCredentialChange(credential)
+                onPushCredentialChange(next)
             },
         )
     }
@@ -102,30 +144,11 @@ private fun PushCredentialDialog(
     onSave: (PushCredential?) -> Unit,
 ) {
     val strings = LocalStrings.current
-    val initialHost = current?.host ?: suggestedHost.orEmpty()
-    var host by remember(current) { mutableStateOf(initialHost) }
+    var host by remember(current) { mutableStateOf(current?.host ?: suggestedHost.orEmpty()) }
     var username by remember(current) { mutableStateOf(current?.username.orEmpty()) }
-    var usernameEdited by remember(current) { mutableStateOf(current != null) }
+    var autoFilledUsername by remember(current) { mutableStateOf<String?>(null) }
     var hostError by remember { mutableStateOf<String?>(null) }
     var usernameError by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(current, suggestedHost) {
-        if (current != null || (!usernameEdited && username.isNotEmpty())) return@LaunchedEffect
-        val lookupHost = initialHost.trim()
-        if (lookupHost.isEmpty() || lookupHost.any { it.isWhitespace() }) return@LaunchedEffect
-        val existing = GitHookUtils.readPushUsername(repoPath, lookupHost)
-        if (!usernameEdited && username.isEmpty() && existing != null) {
-            username = existing
-        }
-    }
-
-    val commitUserNameCandidate =
-        commitUserName
-            ?.trim()
-            ?.takeIf { candidate ->
-                candidate.isNotEmpty() &&
-                    candidate.none { it.isWhitespace() || it.code < 0x20 || it.code == 0x7F }
-            }
 
     fun validateHost(raw: String): String? {
         val trimmed = raw.trim()
@@ -145,6 +168,30 @@ private fun PushCredentialDialog(
                 trimmed.any { it.isWhitespace() || it.code < 0x20 || it.code == 0x7F }
         return if (invalid) strings.detail.pushUsernameValidationError else null
     }
+
+    LaunchedEffect(current, repoPath, host) {
+        if (validateHost(host) != null) return@LaunchedEffect
+        delay(250)
+        val existing = GitHookUtils.readPushUsername(repoPath, host.trim())
+        if (existing != null) {
+            if (username.isEmpty() || username == autoFilledUsername) {
+                username = existing
+                autoFilledUsername = existing
+                usernameError = null
+            }
+        } else if (username.isEmpty() || username == autoFilledUsername) {
+            username = ""
+            autoFilledUsername = null
+        }
+    }
+
+    val commitUserNameCandidate =
+        commitUserName
+            ?.trim()
+            ?.takeIf { candidate ->
+                candidate.isNotEmpty() &&
+                    candidate.none { it.isWhitespace() || it.code < 0x20 || it.code == 0x7F }
+            }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -170,7 +217,7 @@ private fun PushCredentialDialog(
                     value = username,
                     onValueChange = {
                         username = it
-                        usernameEdited = true
+                        autoFilledUsername = null
                         usernameError = null
                     },
                     label = { Text(strings.detail.pushUsernameLabel) },
@@ -186,7 +233,7 @@ private fun PushCredentialDialog(
                     TextButton(
                         onClick = {
                             username = commitUserNameCandidate
-                            usernameEdited = true
+                            autoFilledUsername = null
                             usernameError = null
                         },
                     ) {

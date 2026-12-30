@@ -129,6 +129,8 @@ object ZhStrings : Strings() {
             pushUsernameEditAction = "修改",
             pushUsernameSaved = "Git 推送用户名已更新",
             pushUsernameValidationError = "用户名不能为空，且不能包含空白或控制字符",
+            pushUsernameManaged = "Git Juggler 托管",
+            pushUsernameExisting = "当前 Git 配置（未托管）",
         )
 
     override val status =

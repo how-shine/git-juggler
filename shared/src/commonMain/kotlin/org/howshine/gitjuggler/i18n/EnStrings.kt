@@ -129,6 +129,8 @@ object EnStrings : Strings() {
             pushUsernameEditAction = "Edit",
             pushUsernameSaved = "Git push username updated",
             pushUsernameValidationError = "Username is required and cannot contain whitespace or control characters",
+            pushUsernameManaged = "Managed by Git Juggler",
+            pushUsernameExisting = "Current Git config (unmanaged)",
         )
 
     override val status =
