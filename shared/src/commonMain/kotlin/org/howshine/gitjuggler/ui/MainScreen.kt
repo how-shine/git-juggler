@@ -72,7 +72,7 @@ fun MainScreen(
     var showPreviewPush by remember { mutableStateOf(false) }
     var pendingRemove by remember { mutableStateOf<ProjectBinding?>(null) }
     var pendingDeleteRule by remember { mutableStateOf<Pair<ProjectBinding, BranchRule>?>(null) }
-    var pendingUninstall by remember { mutableStateOf(false) }
+    var pendingUninstall by remember { mutableStateOf<ProjectBinding?>(null) }
     var editPathBinding by remember { mutableStateOf<ProjectBinding?>(null) }
     var startupWarningDetails by remember { mutableStateOf<List<String>>(emptyList()) }
     var diagnosticsText by remember { mutableStateOf<String?>(null) }
@@ -152,6 +152,14 @@ fun MainScreen(
                 onAddProject = { showAddProject = true },
                 onManageIdentities = { showIdentities = true },
                 onOpenSettings = { showSettings = true },
+                onEditProjectPath = { binding -> editPathBinding = binding },
+                onOpenProjectFolder = { binding ->
+                    if (!DesktopUtils.openDirectory(binding.repoPath)) {
+                        controller.notify(strings.openFailed(binding.repoPath))
+                    }
+                },
+                onUninstallProjectHooks = { binding -> pendingUninstall = binding },
+                onRemoveProject = { binding -> pendingRemove = binding },
                 modifier = Modifier.width(300.dp),
             )
             VerticalDivider()
@@ -211,9 +219,13 @@ fun MainScreen(
                                 successMessage = strings.detail.pushUsernameSaved,
                             ) { it.copy(pushCredential = credential) }
                         },
-                        onOpenFolder = { DesktopUtils.openDirectory(selectedBinding.repoPath) },
+                        onOpenFolder = {
+                            if (!DesktopUtils.openDirectory(selectedBinding.repoPath)) {
+                                controller.notify(strings.openFailed(selectedBinding.repoPath))
+                            }
+                        },
                         onEditPath = { editPathBinding = selectedBinding },
-                        onUninstallHooks = { pendingUninstall = true },
+                        onUninstallHooks = { pendingUninstall = selectedBinding },
                         onRemoveProject = { pendingRemove = selectedBinding },
                     )
                 }
@@ -446,24 +458,22 @@ fun MainScreen(
         )
     }
 
-    if (pendingUninstall) {
-        selectedBinding?.let { binding ->
-            UninstallHooksConfirmDialog(
-                onDismiss = { pendingUninstall = false },
-                onConfirm = {
-                    pendingUninstall = false
-                    scope.launch {
-                        val result = GitHookUtils.uninstallHook(binding.repoPath)
-                        if (result.success) {
-                            controller.notify(strings.errors.uninstallSuccess, NoticeLevel.SUCCESS)
-                        } else {
-                            controller.notify(strings.hookMessage(result.error))
-                        }
-                        controller.refresh(settings)
+    pendingUninstall?.let { binding ->
+        UninstallHooksConfirmDialog(
+            onDismiss = { pendingUninstall = null },
+            onConfirm = {
+                pendingUninstall = null
+                scope.launch {
+                    val result = GitHookUtils.uninstallHook(binding.repoPath)
+                    if (result.success) {
+                        controller.notify(strings.errors.uninstallSuccess, NoticeLevel.SUCCESS)
+                    } else {
+                        controller.notify(strings.hookMessage(result.error))
                     }
-                },
-            )
-        }
+                    controller.refresh(settings)
+                }
+            },
+        )
     }
 
     pendingRemove?.let { binding ->

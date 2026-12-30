@@ -16,14 +16,20 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import org.howshine.gitjuggler.i18n.LocalStrings
 import org.howshine.gitjuggler.model.ProjectBinding
@@ -39,6 +45,10 @@ internal fun ProjectSidebar(
     onAddProject: () -> Unit,
     onManageIdentities: () -> Unit,
     onOpenSettings: () -> Unit,
+    onEditProjectPath: (ProjectBinding) -> Unit = {},
+    onOpenProjectFolder: (ProjectBinding) -> Unit = {},
+    onUninstallProjectHooks: (ProjectBinding) -> Unit = {},
+    onRemoveProject: (ProjectBinding) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalStrings.current
@@ -157,10 +167,16 @@ internal fun ProjectSidebar(
             ) {
                 items(filtered, key = { it.repoPath }) { binding ->
                     SidebarItem(
+                        binding = binding,
                         title = binding.sidebarTitle(binding.baseName() in ambiguousNames),
                         status = statuses[binding.repoPath],
                         selected = selectedPath != null && binding.repoPath == selectedPath,
                         onClick = { onSelect(binding.repoPath) },
+                        onSelect = { onSelect(binding.repoPath) },
+                        onEditProjectPath = onEditProjectPath,
+                        onOpenProjectFolder = onOpenProjectFolder,
+                        onUninstallProjectHooks = onUninstallProjectHooks,
+                        onRemoveProject = onRemoveProject,
                     )
                 }
             }
@@ -190,12 +206,21 @@ internal fun ProjectSidebar(
 
 @Composable
 private fun SidebarItem(
+    binding: ProjectBinding,
     title: String,
     status: RepoStatus?,
     selected: Boolean,
     onClick: () -> Unit,
+    onSelect: () -> Unit,
+    onEditProjectPath: (ProjectBinding) -> Unit,
+    onOpenProjectFolder: (ProjectBinding) -> Unit,
+    onUninstallProjectHooks: (ProjectBinding) -> Unit,
+    onRemoveProject: (ProjectBinding) -> Unit,
 ) {
     val strings = LocalStrings.current
+    var contextMenuOpen by remember(binding.repoPath) { mutableStateOf(false) }
+    var contextMenuOffset by remember(binding.repoPath) { mutableStateOf(DpOffset.Zero) }
+    val density = LocalDensity.current
     val health = status?.health ?: RepoHealth.NO_RULE
     val branch =
         status?.currentBranch
@@ -215,55 +240,115 @@ private fun SidebarItem(
             ?.takeIf { expected == null || !status.nameMatches || !status.emailMatches }
     val host = status?.remoteHost ?: strings.sidebar.noRemote
 
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .background(
-                    if (selected) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+    Box {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(
+                        if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                        } else {
+                            Color.Transparent
+                        },
+                    ).pointerInput(binding.repoPath) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                    event.changes.forEach { it.consume() }
+                                    event.changes.firstOrNull()?.let { change ->
+                                        contextMenuOffset =
+                                            with(density) {
+                                                DpOffset(change.position.x.toDp(), change.position.y.toDp())
+                                            }
+                                    }
+                                    onSelect()
+                                    contextMenuOpen = true
+                                }
+                            }
+                        }
+                    }.clickable(onClick = onClick)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Box(
+                Modifier
+                    .padding(top = 5.dp)
+                    .size(8.dp)
+                    .background(health.statusColor(), CircleShape),
+            )
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "$branch · $identity",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val details =
+                    if (actualDetail != null) {
+                        "${strings.sidebar.actualIdentity}: $actualDetail · $host"
                     } else {
-                        Color.Transparent
-                    },
-                ).clickable(onClick = onClick)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Box(
-            Modifier
-                .padding(top = 5.dp)
-                .size(8.dp)
-                .background(health.statusColor(), CircleShape),
-        )
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                        host
+                    }
+                Text(
+                    details,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        DropdownMenu(
+            expanded = contextMenuOpen,
+            onDismissRequest = { contextMenuOpen = false },
+            offset = contextMenuOffset,
+        ) {
+            DropdownMenuItem(
+                text = { Text(strings.detail.editPath) },
+                onClick = {
+                    contextMenuOpen = false
+                    onEditProjectPath(binding)
+                },
             )
-            Text(
-                "$branch · $identity",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            DropdownMenuItem(
+                text = { Text(strings.detail.openFolder) },
+                onClick = {
+                    contextMenuOpen = false
+                    onOpenProjectFolder(binding)
+                },
             )
-            val details =
-                if (actualDetail != null) {
-                    "${strings.sidebar.actualIdentity}: $actualDetail · $host"
-                } else {
-                    host
-                }
-            Text(
-                details,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            DropdownMenuItem(
+                text = { Text(strings.detail.uninstallHooks) },
+                onClick = {
+                    contextMenuOpen = false
+                    onUninstallProjectHooks(binding)
+                },
+            )
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        strings.detail.removeProject,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                },
+                onClick = {
+                    contextMenuOpen = false
+                    onRemoveProject(binding)
+                },
             )
         }
     }
