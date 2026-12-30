@@ -53,5 +53,6 @@ internal fun buildRepoStatus(
         hooksOk = hooksOk,
         error = snapshot.error,
         remoteProtocol = snapshot.remoteProtocol,
+        remoteName = snapshot.remoteName,
     )
 }

@@ -154,6 +154,7 @@ private fun PushCredentialDialog(
     var host by remember(current) { mutableStateOf(current?.host ?: suggestedHost.orEmpty()) }
     var username by remember(current) { mutableStateOf(current?.username.orEmpty()) }
     var autoFilledUsername by remember(current) { mutableStateOf<String?>(null) }
+    var loadingExisting by remember(current) { mutableStateOf(false) }
     var hostError by remember { mutableStateOf<String?>(null) }
     var usernameError by remember { mutableStateOf<String?>(null) }
 
@@ -177,18 +178,23 @@ private fun PushCredentialDialog(
     }
 
     LaunchedEffect(current, repoPath, scheme, host) {
-        if (validateHost(host) != null) return@LaunchedEffect
-        delay(250)
-        val existing = GitHookUtils.readPushUsername(repoPath, scheme, host.trim())
-        if (existing != null) {
-            if (username.isEmpty() || username == autoFilledUsername) {
-                username = existing
-                autoFilledUsername = existing
-                usernameError = null
+        loadingExisting = validateHost(host) == null
+        try {
+            if (!loadingExisting) return@LaunchedEffect
+            delay(250)
+            val existing = GitHookUtils.readPushUsername(repoPath, scheme, host.trim())
+            if (existing != null) {
+                if (username.isEmpty() || username == autoFilledUsername) {
+                    username = existing
+                    autoFilledUsername = existing
+                    usernameError = null
+                }
+            } else if (username.isEmpty() || username == autoFilledUsername) {
+                username = ""
+                autoFilledUsername = null
             }
-        } else if (username.isEmpty() || username == autoFilledUsername) {
-            username = ""
-            autoFilledUsername = null
+        } finally {
+            loadingExisting = false
         }
     }
 
@@ -246,7 +252,18 @@ private fun PushCredentialDialog(
                     singleLine = true,
                     isError = usernameError != null,
                     supportingText = {
-                        usernameError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        when {
+                            usernameError != null -> {
+                                Text(usernameError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                            }
+
+                            loadingExisting -> {
+                                Text(
+                                    strings.detail.pushUsernameLoading,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )

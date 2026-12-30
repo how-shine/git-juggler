@@ -146,7 +146,20 @@ internal fun StatusCard(
                         color = RepoHealth.HOOK_MISSING.statusColor(),
                     )
                 }
-                InfoLine(strings.detail.remote, status.remoteHost ?: strings.detail.noRemote)
+                val remoteLocation =
+                    status.remoteHost?.let { host ->
+                        status.remoteProtocol
+                            ?.takeIf { it == "http" || it == "https" }
+                            ?.let { protocol -> "$protocol://$host" }
+                            ?: host
+                    }
+                val remoteText =
+                    when {
+                        remoteLocation == null -> strings.detail.noRemote
+                        status.remoteName != null -> "${status.remoteName} · $remoteLocation"
+                        else -> remoteLocation
+                    }
+                InfoLine(strings.detail.remote, remoteText)
                 if (!status.hasRules) {
                     InfoLine(strings.detail.hooks, strings.detail.hooksNotEnabled)
                 } else {
@@ -210,7 +223,7 @@ private fun InfoLine(
             ) {
                 Text(
                     value,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f, fill = false),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (trailingText != null) {

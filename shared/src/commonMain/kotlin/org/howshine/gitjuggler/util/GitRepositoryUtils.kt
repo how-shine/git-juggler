@@ -10,6 +10,8 @@ data class RepoSnapshot(
     val actualName: String?,
     val actualEmail: String?,
     val remoteHost: String?,
+    /** 当前分支对应的远端名（如 origin / stzx）；无法判断时为 null。 */
+    val remoteName: String? = null,
     /** 当前分支跟踪远端的协议（http / https / ssh）；无法判断时为 null。 */
     val remoteProtocol: String? = null,
     /** 实际生效的 hooks 目录（会考虑 core.hooksPath）。 */

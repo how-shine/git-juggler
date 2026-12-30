@@ -52,6 +52,8 @@ data class RepoStatus(
     val error: RepoError? = null,
     /** 当前分支跟踪远端的协议（http / https / ssh）；无法判断时为 null。 */
     val remoteProtocol: String? = null,
+    /** 当前分支对应的远端名（如 origin / stzx）；无法判断时为 null。 */
+    val remoteName: String? = null,
 ) {
     val emailMatches: Boolean =
         expectedIdentity != null &&

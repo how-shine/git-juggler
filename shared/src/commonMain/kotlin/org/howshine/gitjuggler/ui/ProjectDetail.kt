@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
@@ -167,6 +170,9 @@ private fun DetailHeader(
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     DropdownMenuItem(
                         text = { Text(strings.detail.editPath) },
+                        leadingIcon = {
+                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
                         onClick = {
                             menuExpanded = false
                             onEditPath()
@@ -174,6 +180,9 @@ private fun DetailHeader(
                     )
                     DropdownMenuItem(
                         text = { Text(strings.detail.openFolder) },
+                        leadingIcon = {
+                            Icon(FolderOpenIcon, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
                         onClick = {
                             menuExpanded = false
                             onOpenFolder()
@@ -181,6 +190,9 @@ private fun DetailHeader(
                     )
                     DropdownMenuItem(
                         text = { Text(strings.detail.uninstallHooks) },
+                        leadingIcon = {
+                            Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
                         onClick = {
                             menuExpanded = false
                             onUninstallHooks()
@@ -192,6 +204,14 @@ private fun DetailHeader(
                             Text(
                                 strings.detail.removeProject,
                                 color = MaterialTheme.colorScheme.error,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(16.dp),
                             )
                         },
                         onClick = {

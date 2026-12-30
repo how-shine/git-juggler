@@ -10,6 +10,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -318,6 +320,9 @@ private fun SidebarItem(
         ) {
             DropdownMenuItem(
                 text = { Text(strings.detail.editPath) },
+                leadingIcon = {
+                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                },
                 onClick = {
                     contextMenuOpen = false
                     onEditProjectPath(binding)
@@ -325,6 +330,9 @@ private fun SidebarItem(
             )
             DropdownMenuItem(
                 text = { Text(strings.detail.openFolder) },
+                leadingIcon = {
+                    Icon(FolderOpenIcon, contentDescription = null, modifier = Modifier.size(16.dp))
+                },
                 onClick = {
                     contextMenuOpen = false
                     onOpenProjectFolder(binding)
@@ -332,6 +340,9 @@ private fun SidebarItem(
             )
             DropdownMenuItem(
                 text = { Text(strings.detail.uninstallHooks) },
+                leadingIcon = {
+                    Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                },
                 onClick = {
                     contextMenuOpen = false
                     onUninstallProjectHooks(binding)
@@ -343,6 +354,14 @@ private fun SidebarItem(
                     Text(
                         strings.detail.removeProject,
                         color = MaterialTheme.colorScheme.error,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(16.dp),
                     )
                 },
                 onClick = {

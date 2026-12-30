@@ -130,6 +130,7 @@ object EnStrings : Strings() {
             pushUsernameEditAction = "Edit",
             pushUsernameSaved = "Git push username updated",
             pushUsernameValidationError = "Username is required and cannot contain whitespace or control characters",
+            pushUsernameLoading = "Reading existing configuration…",
             pushUsernameManaged = "Managed by Git Juggler",
             pushUsernameExisting = "Current Git config (unmanaged)",
         )

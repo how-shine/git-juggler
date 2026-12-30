@@ -42,7 +42,8 @@ actual object GitRepositoryUtils {
 
         val (branchCode, branchOutput) = runGit(repoPath, "symbolic-ref", "--short", "HEAD")
         val currentBranch = branchOutput.takeIf { branchCode == 0 && it.isNotBlank() }
-        val remoteUrl = resolveRemoteUrl(repoPath, currentBranch)
+        val remoteName = resolveRemoteName(repoPath, currentBranch)
+        val remoteUrl = remoteName?.let { getConfig(repoPath, "remote.$it.url") }
 
         return RepoSnapshot(
             valid = true,
@@ -50,6 +51,7 @@ actual object GitRepositoryUtils {
             actualName = getConfig(repoPath, "user.name"),
             actualEmail = getConfig(repoPath, "user.email"),
             remoteHost = remoteUrl?.let(::hostFromUrl),
+            remoteName = remoteName,
             remoteProtocol = remoteUrl?.let(::protocolFromUrl),
             hooksDir = readHooksDir(repoPath),
             gitVersion = cachedGitVersion,

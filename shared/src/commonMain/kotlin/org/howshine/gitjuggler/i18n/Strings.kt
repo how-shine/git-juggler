@@ -257,6 +257,7 @@ data class DetailStrings(
     val pushUsernameEditAction: String,
     val pushUsernameSaved: String,
     val pushUsernameValidationError: String,
+    val pushUsernameLoading: String,
     val pushUsernameManaged: String,
     val pushUsernameExisting: String,
 )

@@ -44,11 +44,13 @@ class GitRepositoryUtilsTest {
 
             // 没有显式 upstream 时，优先使用与当前分支同名的远端
             val sameName = GitRepositoryUtils.readSnapshot(repo.absolutePath)
+            assertEquals("stzx", sameName.remoteName)
             assertEquals("10.10.0.85", sameName.remoteHost)
             assertEquals("http", sameName.remoteProtocol)
 
             assertTrue(git(repo, "config", "branch.stzx.remote", "stzx1").first == 0)
             val explicit = GitRepositoryUtils.readSnapshot(repo.absolutePath)
+            assertEquals("stzx1", explicit.remoteName)
             assertEquals("ywfw.stzhcsyy.com", explicit.remoteHost)
             assertEquals("http", explicit.remoteProtocol)
 
