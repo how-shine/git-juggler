@@ -50,6 +50,8 @@ data class RepoStatus(
     /** 两个托管钩子是否都按当前版本装好（守卫关闭时只要求 post-checkout）。 */
     val hooksOk: Boolean,
     val error: RepoError? = null,
+    /** 当前分支跟踪远端的协议（http / https / ssh）；无法判断时为 null。 */
+    val remoteProtocol: String? = null,
 ) {
     val emailMatches: Boolean =
         expectedIdentity != null &&

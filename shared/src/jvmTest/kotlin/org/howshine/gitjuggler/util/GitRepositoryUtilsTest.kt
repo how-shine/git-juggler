@@ -41,14 +41,22 @@ class GitRepositoryUtilsTest {
                     "http://ywfw.stzhcsyy.com:8009/stzx-spring-boot/stzx-spring-boot.git",
                 ).first == 0,
             )
-            assertTrue(git(repo, "config", "branch.stzx.remote", "stzx").first == 0)
-            assertEquals("10.10.0.85", GitRepositoryUtils.readSnapshot(repo.absolutePath).remoteHost)
+
+            // 没有显式 upstream 时，优先使用与当前分支同名的远端
+            val sameName = GitRepositoryUtils.readSnapshot(repo.absolutePath)
+            assertEquals("10.10.0.85", sameName.remoteHost)
+            assertEquals("http", sameName.remoteProtocol)
 
             assertTrue(git(repo, "config", "branch.stzx.remote", "stzx1").first == 0)
-            assertEquals("ywfw.stzhcsyy.com", GitRepositoryUtils.readSnapshot(repo.absolutePath).remoteHost)
+            val explicit = GitRepositoryUtils.readSnapshot(repo.absolutePath)
+            assertEquals("ywfw.stzhcsyy.com", explicit.remoteHost)
+            assertEquals("http", explicit.remoteProtocol)
 
             assertTrue(git(repo, "config", "--unset", "branch.stzx.remote").first == 0)
-            assertEquals("github.com", GitRepositoryUtils.readSnapshot(repo.absolutePath).remoteHost)
+            assertTrue(git(repo, "symbolic-ref", "HEAD", "refs/heads/feature").first == 0)
+            val fallback = GitRepositoryUtils.readSnapshot(repo.absolutePath)
+            assertEquals("github.com", fallback.remoteHost)
+            assertEquals("https", fallback.remoteProtocol)
         } finally {
             repo.deleteRecursively()
         }

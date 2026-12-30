@@ -42,13 +42,15 @@ actual object GitRepositoryUtils {
 
         val (branchCode, branchOutput) = runGit(repoPath, "symbolic-ref", "--short", "HEAD")
         val currentBranch = branchOutput.takeIf { branchCode == 0 && it.isNotBlank() }
+        val remoteUrl = resolveRemoteUrl(repoPath, currentBranch)
 
         return RepoSnapshot(
             valid = true,
             currentBranch = currentBranch,
             actualName = getConfig(repoPath, "user.name"),
             actualEmail = getConfig(repoPath, "user.email"),
-            remoteHost = readRemoteHost(repoPath, currentBranch),
+            remoteHost = remoteUrl?.let(::hostFromUrl),
+            remoteProtocol = remoteUrl?.let(::protocolFromUrl),
             hooksDir = readHooksDir(repoPath),
             gitVersion = cachedGitVersion,
             identityLayers = readIdentityLayers(repoPath),
@@ -256,26 +258,42 @@ actual object GitRepositoryUtils {
         return output.takeIf { exitCode == 0 && it.isNotEmpty() }
     }
 
-    private fun readRemoteHost(
+    private fun resolveRemoteUrl(
         repoPath: String,
         currentBranch: String?,
     ): String? {
-        // 优先当前分支的跟踪远端，其次 origin，最后任意一个远端。
+        // 优先当前分支显式跟踪的远端；没有 upstream 时尝试与分支同名的远端；
+        // 再其次 pushRemote / remote.pushDefault，最后 origin、任意远端。
         val branchRemote =
             currentBranch
                 ?.takeIf { it.isNotBlank() }
-                ?.let { branch -> getConfig(repoPath, "branch.$branch.remote") }
-                ?.takeIf { it.isNotBlank() && it != "." }
+                ?.let { branch ->
+                    getConfig(repoPath, "branch.$branch.remote")
+                        ?.takeIf { it.isNotBlank() && it != "." }
+                        ?: branch.takeIf { getConfig(repoPath, "remote.$it.url") != null }
+                        ?: getConfig(repoPath, "branch.$branch.pushRemote")
+                            ?.takeIf { it.isNotBlank() && it != "." }
+                }
         val remoteName =
             branchRemote
+                ?: getConfig(repoPath, "remote.pushDefault")?.takeIf { it.isNotBlank() }
                 ?: if (getConfig(repoPath, "remote.origin.url") != null) {
                     "origin"
                 } else {
                     firstRemote(repoPath)
                 }
                 ?: return null
-        val url = getConfig(repoPath, "remote.$remoteName.url") ?: return null
-        return hostFromUrl(url)
+        return getConfig(repoPath, "remote.$remoteName.url")
+    }
+
+    private fun protocolFromUrl(url: String): String? {
+        val value = url.trim()
+        return when {
+            value.startsWith("http://", ignoreCase = true) -> "http"
+            value.startsWith("https://", ignoreCase = true) -> "https"
+            value.startsWith("ssh://", ignoreCase = true) -> "ssh"
+            else -> null
+        }
     }
 
     private fun hostFromUrl(url: String): String? {

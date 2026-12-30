@@ -52,5 +52,6 @@ internal fun buildRepoStatus(
         ruleBroken = ruleBroken,
         hooksOk = hooksOk,
         error = snapshot.error,
+        remoteProtocol = snapshot.remoteProtocol,
     )
 }
