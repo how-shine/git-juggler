@@ -49,9 +49,10 @@ expect object GitHookUtils {
         credential: PushCredential?,
     ): HookResult
 
-    /** 读取指定主机当前生效的推送用户名（仓库 local 优先，其次 global/system）。 */
+    /** 读取指定协议和主机当前生效的推送用户名（仓库 local 优先，其次 global/system）。 */
     suspend fun readPushUsername(
         repoPath: String,
+        scheme: String,
         host: String,
     ): String?
 }

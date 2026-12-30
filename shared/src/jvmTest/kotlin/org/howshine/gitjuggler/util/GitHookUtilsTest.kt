@@ -657,7 +657,33 @@ class GitHookUtilsTest {
                     "gitlab-user",
                     git(repo, "config", "--local", "--get", "credential.https://gitlab.com.username").trim(),
                 )
-                assertEquals("gitlab-user", GitHookUtils.readPushUsername(repo.absolutePath, "gitlab.com"))
+                assertEquals("gitlab-user", GitHookUtils.readPushUsername(repo.absolutePath, "https", "gitlab.com"))
+
+                assertTrue(
+                    GitHookUtils
+                        .syncPushCredential(
+                            repo.absolutePath,
+                            PushCredential(host = "10.10.0.85", username = "http-user", scheme = "http"),
+                        ).success,
+                )
+                assertEquals(
+                    "http-user",
+                    git(repo, "config", "--local", "--get", "credential.http://10.10.0.85.username").trim(),
+                )
+                assertEquals("http-user", GitHookUtils.readPushUsername(repo.absolutePath, "http", "10.10.0.85"))
+                assertTrue(
+                    gitResult(repo, "config", "--local", "--get", "credential.https://10.10.0.85.username").first != 0,
+                )
+                assertTrue(GitHookUtils.syncPushCredential(repo.absolutePath, null).success)
+                assertTrue(
+                    gitResult(repo, "config", "--local", "--get", "credential.http://10.10.0.85.username").first != 0,
+                )
+
+                assertTrue(
+                    GitHookUtils
+                        .syncPushCredential(repo.absolutePath, PushCredential("gitlab.com", "gitlab-user"))
+                        .success,
+                )
                 assertTrue(
                     gitResult(repo, "config", "--local", "--get", "git-juggler.original.pushUsername").first != 0,
                 )

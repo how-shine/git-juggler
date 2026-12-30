@@ -118,8 +118,9 @@ object ZhStrings : Strings() {
             repairSuccess = "已修复并应用当前分支身份",
             pushUsernameTitle = "Git 推送用户名",
             pushUsernameDescription =
-                "仅用于 HTTPS 推送时凭据管理器选择账号。按主机写入仓库本地 credential.https://<主机>.username，不修改全局配置；卸载仓库时恢复原值。",
+                "仅用于 HTTP(S) 推送时凭据管理器选择账号。按协议和主机写入仓库本地 credential.<协议>://<主机>.username，不修改全局配置；卸载仓库时恢复原值。",
             pushUsernameHint = "主机通常与仓库远端一致，例如 github.com、gitlab.com；用户名是该主机的登录名，不是邮箱或提交显示名。",
+            pushSchemeLabel = "协议",
             pushHostLabel = "推送主机",
             pushHostPlaceholder = "例如 gitlab.com",
             pushHostValidationError = "主机不能为空，且不能包含空白、路径或 @",

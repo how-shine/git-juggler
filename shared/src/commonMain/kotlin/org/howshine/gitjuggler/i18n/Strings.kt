@@ -247,6 +247,7 @@ data class DetailStrings(
     val pushUsernameTitle: String,
     val pushUsernameDescription: String,
     val pushUsernameHint: String,
+    val pushSchemeLabel: String,
     val pushHostLabel: String,
     val pushHostPlaceholder: String,
     val pushHostValidationError: String,

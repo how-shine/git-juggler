@@ -107,6 +107,8 @@ internal fun ProjectDetail(
             PushAuthSection(
                 binding = binding,
                 suggestedHost = status.remoteHost,
+                suggestedScheme =
+                    status.remoteProtocol?.takeIf { it == "http" || it == "https" } ?: "https",
                 commitUserName = status.actualName ?: status.expectedIdentity?.userName,
                 onPushCredentialChange = onPushCredentialChange,
             )

@@ -118,8 +118,9 @@ object EnStrings : Strings() {
             repairSuccess = "Repaired and applied the current branch identity",
             pushUsernameTitle = "Git push username",
             pushUsernameDescription =
-                "Used by credential helpers to choose the account for HTTPS pushes. Writes the repository-local credential.https://<host>.username only; global config is unchanged, and the original value is restored when the repository is removed.",
+                "Used by credential helpers to choose the account for HTTP(S) pushes. Writes the repository-local credential.<scheme>://<host>.username only; global config is unchanged, and the original value is restored when the repository is removed.",
             pushUsernameHint = "The host usually matches the repository remote, e.g. github.com or gitlab.com; the username is the login name for that host, not an email or commit display name.",
+            pushSchemeLabel = "Scheme",
             pushHostLabel = "Push host",
             pushHostPlaceholder = "e.g. gitlab.com",
             pushHostValidationError = "Host is required and cannot contain whitespace, paths, or @",

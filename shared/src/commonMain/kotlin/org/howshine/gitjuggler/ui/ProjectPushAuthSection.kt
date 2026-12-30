@@ -11,6 +11,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -37,27 +38,30 @@ import org.howshine.gitjuggler.util.GitHookUtils
 internal fun PushAuthSection(
     binding: ProjectBinding,
     suggestedHost: String? = null,
+    suggestedScheme: String = "https",
     commitUserName: String? = null,
     onPushCredentialChange: (PushCredential?) -> Unit,
 ) {
     val strings = LocalStrings.current
     var editing by remember { mutableStateOf(false) }
     val remoteHost = suggestedHost?.trim()?.takeIf { it.isNotEmpty() }
-    val existingUsername by produceState<String?>(null, binding.repoPath, binding.pushCredential, remoteHost) {
-        val credential = binding.pushCredential
-        value =
-            if (credential == null && remoteHost != null) {
-                GitHookUtils.readPushUsername(binding.repoPath, remoteHost)
-            } else {
-                null
-            }
-    }
+    val remoteScheme = suggestedScheme.takeIf { it == "http" || it == "https" } ?: "https"
+    val existingUsername by
+        produceState<String?>(null, binding.repoPath, binding.pushCredential, remoteHost, remoteScheme) {
+            val credential = binding.pushCredential
+            value =
+                if (credential == null && remoteHost != null) {
+                    GitHookUtils.readPushUsername(binding.repoPath, remoteScheme, remoteHost)
+                } else {
+                    null
+                }
+        }
 
     val credential = binding.pushCredential
     val displayValue =
         when {
-            credential != null -> "${credential.username} · ${credential.host}"
-            existingUsername != null && remoteHost != null -> "$existingUsername · $remoteHost"
+            credential != null -> "${credential.username} · ${credential.scheme}://${credential.host}"
+            existingUsername != null && remoteHost != null -> "$existingUsername · $remoteScheme://$remoteHost"
             else -> strings.common.notSet
         }
     val statusText =
@@ -124,6 +128,7 @@ internal fun PushAuthSection(
             repoPath = binding.repoPath,
             current = credential,
             suggestedHost = suggestedHost,
+            suggestedScheme = remoteScheme,
             commitUserName = commitUserName,
             onDismiss = { editing = false },
             onSave = { next ->
@@ -139,11 +144,13 @@ private fun PushCredentialDialog(
     repoPath: String,
     current: PushCredential?,
     suggestedHost: String?,
+    suggestedScheme: String,
     commitUserName: String?,
     onDismiss: () -> Unit,
     onSave: (PushCredential?) -> Unit,
 ) {
     val strings = LocalStrings.current
+    var scheme by remember(current) { mutableStateOf(current?.scheme ?: suggestedScheme) }
     var host by remember(current) { mutableStateOf(current?.host ?: suggestedHost.orEmpty()) }
     var username by remember(current) { mutableStateOf(current?.username.orEmpty()) }
     var autoFilledUsername by remember(current) { mutableStateOf<String?>(null) }
@@ -169,10 +176,10 @@ private fun PushCredentialDialog(
         return if (invalid) strings.detail.pushUsernameValidationError else null
     }
 
-    LaunchedEffect(current, repoPath, host) {
+    LaunchedEffect(current, repoPath, scheme, host) {
         if (validateHost(host) != null) return@LaunchedEffect
         delay(250)
-        val existing = GitHookUtils.readPushUsername(repoPath, host.trim())
+        val existing = GitHookUtils.readPushUsername(repoPath, scheme, host.trim())
         if (existing != null) {
             if (username.isEmpty() || username == autoFilledUsername) {
                 username = existing
@@ -198,6 +205,20 @@ private fun PushCredentialDialog(
         title = { Text(strings.detail.pushUsernameTitle) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    strings.detail.pushSchemeLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("https", "http").forEach { option ->
+                        FilterChip(
+                            selected = scheme == option,
+                            onClick = { scheme = option },
+                            label = { Text(option.uppercase()) },
+                        )
+                    }
+                }
                 OutlinedTextField(
                     value = host,
                     onValueChange = {
@@ -255,7 +276,13 @@ private fun PushCredentialDialog(
                     hostError = newHostError
                     usernameError = newUsernameError
                     if (newHostError == null && newUsernameError == null) {
-                        onSave(PushCredential(host = host.trim(), username = username.trim()))
+                        onSave(
+                            PushCredential(
+                                host = host.trim(),
+                                username = username.trim(),
+                                scheme = scheme,
+                            ),
+                        )
                     }
                 },
             ) {

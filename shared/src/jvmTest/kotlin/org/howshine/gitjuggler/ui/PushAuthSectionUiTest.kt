@@ -134,7 +134,7 @@ class PushAuthSectionUiTest {
                 }
             }
 
-            onNodeWithText("gitlab-user · gitlab.com").assertIsDisplayed()
+            onNodeWithText("gitlab-user · https://gitlab.com").assertIsDisplayed()
             onNodeWithText(ZhStrings.detail.pushUsernameEditAction).performClick()
             onNodeWithText(ZhStrings.common.clear).performClick()
             assertNull(saved)
@@ -155,7 +155,7 @@ class PushAuthSectionUiTest {
                         repo.absolutePath,
                         "config",
                         "--local",
-                        "credential.https://gitlab.com.username",
+                        "credential.http://10.10.0.85.username",
                         "existing-user",
                     ).start().waitFor() == 0,
                 )
@@ -164,7 +164,8 @@ class PushAuthSectionUiTest {
                         CompositionLocalProvider(LocalStrings provides ZhStrings) {
                             PushAuthSection(
                                 binding = ProjectBinding(repoPath = repo.absolutePath),
-                                suggestedHost = "gitlab.com",
+                                suggestedHost = "10.10.0.85",
+                                suggestedScheme = "http",
                                 onPushCredentialChange = {},
                             )
                         }
@@ -172,7 +173,7 @@ class PushAuthSectionUiTest {
                 }
 
                 waitUntil(timeoutMillis = 5_000) {
-                    onAllNodesWithText("existing-user · gitlab.com")
+                    onAllNodesWithText("existing-user · http://10.10.0.85")
                         .fetchSemanticsNodes()
                         .isNotEmpty()
                 }

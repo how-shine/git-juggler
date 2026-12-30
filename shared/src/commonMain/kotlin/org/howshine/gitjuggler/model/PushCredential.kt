@@ -9,4 +9,6 @@ data class PushCredential(
     val host: String,
     /** 该主机上的登录用户名，不是邮箱或提交显示名。 */
     val username: String,
+    /** 协议：https（默认）或 http。 */
+    val scheme: String = "https",
 )
