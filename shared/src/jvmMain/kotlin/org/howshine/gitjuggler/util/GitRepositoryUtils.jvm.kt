@@ -48,7 +48,7 @@ actual object GitRepositoryUtils {
             currentBranch = currentBranch,
             actualName = getConfig(repoPath, "user.name"),
             actualEmail = getConfig(repoPath, "user.email"),
-            remoteHost = readRemoteHost(repoPath),
+            remoteHost = readRemoteHost(repoPath, currentBranch),
             hooksDir = readHooksDir(repoPath),
             gitVersion = cachedGitVersion,
             identityLayers = readIdentityLayers(repoPath),
@@ -256,23 +256,25 @@ actual object GitRepositoryUtils {
         return output.takeIf { exitCode == 0 && it.isNotEmpty() }
     }
 
-    private fun readRemoteHost(repoPath: String): String? {
-        val origin = runGit(repoPath, "config", "--get", "remote.origin.url")
-        val url =
-            if (origin.first == 0 && origin.second.isNotBlank()) {
-                origin.second
-            } else {
-                val firstRemote =
-                    runGit(repoPath, "remote")
-                        .second
-                        .lines()
-                        .map { it.trim() }
-                        .firstOrNull { it.isNotEmpty() && it != "origin" }
-                        ?: return null
-                val remoteUrl = runGit(repoPath, "config", "--get", "remote.$firstRemote.url")
-                if (remoteUrl.first != 0) return null
-                remoteUrl.second
-            }
+    private fun readRemoteHost(
+        repoPath: String,
+        currentBranch: String?,
+    ): String? {
+        // 优先当前分支的跟踪远端，其次 origin，最后任意一个远端。
+        val branchRemote =
+            currentBranch
+                ?.takeIf { it.isNotBlank() }
+                ?.let { branch -> getConfig(repoPath, "branch.$branch.remote") }
+                ?.takeIf { it.isNotBlank() && it != "." }
+        val remoteName =
+            branchRemote
+                ?: if (getConfig(repoPath, "remote.origin.url") != null) {
+                    "origin"
+                } else {
+                    firstRemote(repoPath)
+                }
+                ?: return null
+        val url = getConfig(repoPath, "remote.$remoteName.url") ?: return null
         return hostFromUrl(url)
     }
 
