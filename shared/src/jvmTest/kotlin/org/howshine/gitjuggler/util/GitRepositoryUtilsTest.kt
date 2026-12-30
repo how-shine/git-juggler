@@ -62,6 +62,36 @@ class GitRepositoryUtilsTest {
         }
     }
 
+    @Test
+    fun previewPushUsesSameNameRemoteWhenBranchHasNoUpstream() {
+        val repo = Files.createTempDirectory("gj-preview-remote").toFile()
+        try {
+            assertTrue(git(repo, "init", "-q", "-b", "stzx").first == 0)
+            assertTrue(git(repo, "config", "user.name", "Test User").first == 0)
+            assertTrue(git(repo, "config", "user.email", "test@example.com").first == 0)
+            File(repo, "base.txt").writeText("base")
+            assertTrue(git(repo, "add", "base.txt").first == 0)
+            assertTrue(git(repo, "commit", "-q", "-m", "base").first == 0)
+            val base = git(repo, "rev-parse", "HEAD").second.trim()
+            File(repo, "next.txt").writeText("next")
+            assertTrue(git(repo, "add", "next.txt").first == 0)
+            assertTrue(git(repo, "commit", "-q", "-m", "next").first == 0)
+            assertTrue(git(repo, "remote", "add", "origin", "https://github.com/example/repo.git").first == 0)
+            assertTrue(
+                git(repo, "remote", "add", "stzx", "http://10.10.0.85/stzx-spring-boot/stzx-spring-boot.git").first == 0,
+            )
+            assertTrue(git(repo, "update-ref", "refs/remotes/stzx/stzx", base).first == 0)
+
+            val preview = GitRepositoryUtils.previewPush(repo.absolutePath, "stzx")
+
+            assertTrue(preview.usedRemoteRef)
+            assertEquals("stzx/stzx", preview.baseRef)
+            assertEquals(1, preview.commits.size)
+        } finally {
+            repo.deleteRecursively()
+        }
+    }
+
     private fun git(
         repo: File,
         vararg args: String,

@@ -174,11 +174,7 @@ actual object GitRepositoryUtils {
             branchOutput.takeIf { branchCode == 0 && it.isNotBlank() }
                 ?: return PushPreview(emptyList(), false, RepoError.DetachedHead)
 
-        val remote =
-            runGit(repoPath, "config", "--get", "branch.$currentBranch.remote")
-                .let { (code, output) -> output.takeIf { code == 0 && it.isNotBlank() } }
-                ?: firstRemote(repoPath)
-                ?: "origin"
+        val remote = resolveRemoteName(repoPath, currentBranch) ?: "origin"
 
         val upstream =
             if (targetBranch == currentBranch) {
@@ -258,12 +254,14 @@ actual object GitRepositoryUtils {
         return output.takeIf { exitCode == 0 && it.isNotEmpty() }
     }
 
-    private fun resolveRemoteUrl(
+    /**
+     * 当前分支对应的远端名：
+     * 显式跟踪远端 → 与分支同名的远端 → pushRemote → remote.pushDefault → origin → 第一个远端。
+     */
+    private fun resolveRemoteName(
         repoPath: String,
         currentBranch: String?,
     ): String? {
-        // 优先当前分支显式跟踪的远端；没有 upstream 时尝试与分支同名的远端；
-        // 再其次 pushRemote / remote.pushDefault，最后 origin、任意远端。
         val branchRemote =
             currentBranch
                 ?.takeIf { it.isNotBlank() }
@@ -274,15 +272,20 @@ actual object GitRepositoryUtils {
                         ?: getConfig(repoPath, "branch.$branch.pushRemote")
                             ?.takeIf { it.isNotBlank() && it != "." }
                 }
-        val remoteName =
-            branchRemote
-                ?: getConfig(repoPath, "remote.pushDefault")?.takeIf { it.isNotBlank() }
-                ?: if (getConfig(repoPath, "remote.origin.url") != null) {
-                    "origin"
-                } else {
-                    firstRemote(repoPath)
-                }
-                ?: return null
+        return branchRemote
+            ?: getConfig(repoPath, "remote.pushDefault")?.takeIf { it.isNotBlank() }
+            ?: if (getConfig(repoPath, "remote.origin.url") != null) {
+                "origin"
+            } else {
+                firstRemote(repoPath)
+            }
+    }
+
+    private fun resolveRemoteUrl(
+        repoPath: String,
+        currentBranch: String?,
+    ): String? {
+        val remoteName = resolveRemoteName(repoPath, currentBranch) ?: return null
         return getConfig(repoPath, "remote.$remoteName.url")
     }
 
