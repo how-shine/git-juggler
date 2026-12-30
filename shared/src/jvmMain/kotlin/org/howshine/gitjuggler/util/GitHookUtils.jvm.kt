@@ -40,6 +40,8 @@ actual object GitHookUtils {
 
     private const val CONFIG_SCOPE_LOCAL = "--local"
     private const val CONFIG_SCOPE_WORKTREE = "--worktree"
+    private const val CONFIG_SCOPE_GLOBAL = "--global"
+    private const val CONFIG_SCOPE_SYSTEM = "--system"
 
     private const val POST_CHECKOUT = "post-checkout"
     private const val PRE_PUSH = "pre-push"
@@ -240,6 +242,24 @@ actual object GitHookUtils {
                 val detail = exception.message ?: exception::class.simpleName ?: "unknown"
                 AppLog.write("Push username sync failed: $detail [$repoPath]")
                 HookResult.fail(HookError.Unexpected(detail))
+            }
+        }
+
+    actual suspend fun readPushUsername(
+        repoPath: String,
+        host: String,
+    ): String? =
+        withContext(Dispatchers.IO) {
+            try {
+                val resolvedPath = RepoPathUtils.normalize(repoPath)
+                val normalizedHost = host.trim()
+                if (normalizedHost.isEmpty() || !RepoPathUtils.isValidGitRepo(resolvedPath)) return@withContext null
+                val key = pushCredentialKey(normalizedHost)
+                getConfig(resolvedPath, CONFIG_SCOPE_LOCAL, key)
+                    ?: getConfig(resolvedPath, CONFIG_SCOPE_GLOBAL, key)
+                    ?: getConfig(resolvedPath, CONFIG_SCOPE_SYSTEM, key)
+            } catch (_: Exception) {
+                null
             }
         }
 

@@ -342,6 +342,8 @@ object EnStrings : Strings() {
 
     override fun expectedFromFallback(identity: String) = "From repository default identity · $identity"
 
+    override fun pushUsernameUseCommitUser(name: String) = "Use current commit username ($name)"
+
     override fun crashMessage(
         logPath: String,
         message: String?,

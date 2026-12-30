@@ -342,6 +342,8 @@ object ZhStrings : Strings() {
 
     override fun expectedFromFallback(identity: String) = "来自仓库默认身份 · $identity"
 
+    override fun pushUsernameUseCommitUser(name: String) = "填入当前提交用户名（$name）"
+
     override fun crashMessage(
         logPath: String,
         message: String?,

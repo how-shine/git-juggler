@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,11 +29,13 @@ import androidx.compose.ui.unit.dp
 import org.howshine.gitjuggler.i18n.LocalStrings
 import org.howshine.gitjuggler.model.ProjectBinding
 import org.howshine.gitjuggler.model.PushCredential
+import org.howshine.gitjuggler.util.GitHookUtils
 
 @Composable
 internal fun PushAuthSection(
     binding: ProjectBinding,
     suggestedHost: String? = null,
+    commitUserName: String? = null,
     onPushCredentialChange: (PushCredential?) -> Unit,
 ) {
     val strings = LocalStrings.current
@@ -76,8 +79,10 @@ internal fun PushAuthSection(
 
     if (editing) {
         PushCredentialDialog(
+            repoPath = binding.repoPath,
             current = binding.pushCredential,
             suggestedHost = suggestedHost,
+            commitUserName = commitUserName,
             onDismiss = { editing = false },
             onSave = { credential ->
                 editing = false
@@ -89,16 +94,38 @@ internal fun PushAuthSection(
 
 @Composable
 private fun PushCredentialDialog(
+    repoPath: String,
     current: PushCredential?,
     suggestedHost: String?,
+    commitUserName: String?,
     onDismiss: () -> Unit,
     onSave: (PushCredential?) -> Unit,
 ) {
     val strings = LocalStrings.current
-    var host by remember(current) { mutableStateOf(current?.host ?: suggestedHost.orEmpty()) }
+    val initialHost = current?.host ?: suggestedHost.orEmpty()
+    var host by remember(current) { mutableStateOf(initialHost) }
     var username by remember(current) { mutableStateOf(current?.username.orEmpty()) }
+    var usernameEdited by remember(current) { mutableStateOf(current != null) }
     var hostError by remember { mutableStateOf<String?>(null) }
     var usernameError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(current, suggestedHost) {
+        if (current != null || (!usernameEdited && username.isNotEmpty())) return@LaunchedEffect
+        val lookupHost = initialHost.trim()
+        if (lookupHost.isEmpty() || lookupHost.any { it.isWhitespace() }) return@LaunchedEffect
+        val existing = GitHookUtils.readPushUsername(repoPath, lookupHost)
+        if (!usernameEdited && username.isEmpty() && existing != null) {
+            username = existing
+        }
+    }
+
+    val commitUserNameCandidate =
+        commitUserName
+            ?.trim()
+            ?.takeIf { candidate ->
+                candidate.isNotEmpty() &&
+                    candidate.none { it.isWhitespace() || it.code < 0x20 || it.code == 0x7F }
+            }
 
     fun validateHost(raw: String): String? {
         val trimmed = raw.trim()
@@ -143,6 +170,7 @@ private fun PushCredentialDialog(
                     value = username,
                     onValueChange = {
                         username = it
+                        usernameEdited = true
                         usernameError = null
                     },
                     label = { Text(strings.detail.pushUsernameLabel) },
@@ -154,6 +182,17 @@ private fun PushCredentialDialog(
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (commitUserNameCandidate != null && username != commitUserNameCandidate) {
+                    TextButton(
+                        onClick = {
+                            username = commitUserNameCandidate
+                            usernameEdited = true
+                            usernameError = null
+                        },
+                    ) {
+                        Text(strings.pushUsernameUseCommitUser(commitUserNameCandidate))
+                    }
+                }
                 Text(
                     strings.detail.pushUsernameHint,
                     style = MaterialTheme.typography.bodySmall,

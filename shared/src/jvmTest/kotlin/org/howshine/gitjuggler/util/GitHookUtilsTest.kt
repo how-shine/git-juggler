@@ -657,6 +657,7 @@ class GitHookUtilsTest {
                     "gitlab-user",
                     git(repo, "config", "--local", "--get", "credential.https://gitlab.com.username").trim(),
                 )
+                assertEquals("gitlab-user", GitHookUtils.readPushUsername(repo.absolutePath, "gitlab.com"))
                 assertTrue(
                     gitResult(repo, "config", "--local", "--get", "git-juggler.original.pushUsername").first != 0,
                 )

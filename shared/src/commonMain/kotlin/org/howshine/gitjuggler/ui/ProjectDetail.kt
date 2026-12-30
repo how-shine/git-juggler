@@ -107,6 +107,7 @@ internal fun ProjectDetail(
             PushAuthSection(
                 binding = binding,
                 suggestedHost = status.remoteHost,
+                commitUserName = status.actualName ?: status.expectedIdentity?.userName,
                 onPushCredentialChange = onPushCredentialChange,
             )
         }

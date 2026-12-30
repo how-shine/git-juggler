@@ -36,6 +36,8 @@ abstract class Strings {
 
     abstract fun expectedFromFallback(identity: String): String
 
+    abstract fun pushUsernameUseCommitUser(name: String): String
+
     abstract fun crashMessage(
         logPath: String,
         message: String?,

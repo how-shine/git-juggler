@@ -43,6 +43,49 @@ class PushAuthSectionUiTest {
         }
 
     @Test
+    fun offersCurrentCommitUsernameAsSuggestion() =
+        runComposeUiTest {
+            var saved: PushCredential? = PushCredential("unchanged", "unchanged")
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        PushAuthSection(
+                            binding = ProjectBinding(repoPath = "/repo"),
+                            suggestedHost = "github.com",
+                            commitUserName = "local-user",
+                            onPushCredentialChange = { saved = it },
+                        )
+                    }
+                }
+            }
+
+            onNodeWithText(ZhStrings.detail.pushUsernameSetAction).performClick()
+            onNodeWithText(ZhStrings.pushUsernameUseCommitUser("local-user")).performClick()
+            onNodeWithText(ZhStrings.common.save).performClick()
+            assertEquals(PushCredential(host = "github.com", username = "local-user"), saved)
+        }
+
+    @Test
+    fun doesNotSuggestCommitUsernameContainingSpaces() =
+        runComposeUiTest {
+            setContent {
+                GitJugglerTheme(darkTheme = false) {
+                    CompositionLocalProvider(LocalStrings provides ZhStrings) {
+                        PushAuthSection(
+                            binding = ProjectBinding(repoPath = "/repo"),
+                            suggestedHost = "github.com",
+                            commitUserName = "Real Name",
+                            onPushCredentialChange = {},
+                        )
+                    }
+                }
+            }
+
+            onNodeWithText(ZhStrings.detail.pushUsernameSetAction).performClick()
+            onNodeWithText(ZhStrings.pushUsernameUseCommitUser("Real Name")).assertDoesNotExist()
+        }
+
+    @Test
     fun validatesInvalidHostAndUsername() =
         runComposeUiTest {
             var saved: PushCredential? = PushCredential("unchanged", "unchanged")
