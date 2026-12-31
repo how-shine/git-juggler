@@ -6,19 +6,11 @@ Git Juggler 是一个跨平台桌面工具，用来管理 Git 仓库的提交身
 
 ### 截图
 
-> 截图占位，后续补充到 `docs/screenshots/` 后在下方展示：
-
-| 文件 | 内容 |
-|---|---|
-| `docs/screenshots/main-window.png` | 主窗口：仓库列表与仓库详情 |
-| `docs/screenshots/rule-dialog.png` | 分支规则配置弹窗 |
-| `docs/screenshots/settings.png` | 设置弹窗 |
-
-<!--
 ![主窗口](docs/screenshots/main-window.png)
+
 ![分支规则配置](docs/screenshots/rule-dialog.png)
+
 ![设置](docs/screenshots/settings.png)
--->
 
 ### 下载与安装
 

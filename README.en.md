@@ -6,19 +6,11 @@ Git Juggler is a cross-platform desktop tool for managing Git commit identities 
 
 ### Screenshots
 
-> Screenshot placeholders — add the files under `docs/screenshots/` and uncomment the images below:
-
-| File | Content |
-|---|---|
-| `docs/screenshots/main-window.png` | Main window: repository list and repository details |
-| `docs/screenshots/rule-dialog.png` | Branch rule dialog |
-| `docs/screenshots/settings.png` | Settings dialog |
-
-<!--
 ![Main window](docs/screenshots/main-window.png)
+
 ![Branch rule dialog](docs/screenshots/rule-dialog.png)
+
 ![Settings](docs/screenshots/settings.png)
--->
 
 ### Download & Install
 
