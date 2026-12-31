@@ -20,56 +20,15 @@ Git Juggler is a cross-platform desktop tool for managing Git commit identities 
 ![Settings](docs/screenshots/settings.png)
 -->
 
-### Requirements
+### Download & Install
 
-- JDK 21 (`JAVA_HOME` configured, or select a JDK 21 in your IDE)
-- Windows, macOS, or Linux desktop environment
+Download the package for your platform from [GitHub Releases](https://github.com/how-shine/git-juggler/releases/latest):
 
-### Build & Run
+- Windows: `Git Juggler-<version>.msi`
+- macOS: `Git Juggler-<version>.dmg` (Apple Silicon / arm64 only)
+- Linux: `git-juggler_<version>_amd64.deb`
 
-The project ships with the Gradle Wrapper, so no separate Gradle installation is needed:
-
-```powershell
-# Windows
-.\gradlew.bat :desktopApp:run
-
-# macOS / Linux
-./gradlew :desktopApp:run
-```
-
-Common tasks:
-
-```powershell
-# Run tests (including Compose UI smoke tests)
-.\gradlew.bat :shared:jvmTest
-
-# Lint / format
-.\gradlew.bat ktlintCheck
-.\gradlew.bat ktlintFormat
-
-# Local debug package (no ProGuard shrinking)
-.\gradlew.bat :desktopApp:packageDistributionForCurrentOS
-
-# Release package (ProGuard-shrunk, recommended for distribution; version comes from appVersion in gradle.properties)
-.\gradlew.bat :desktopApp:packageReleaseDistributionForCurrentOS
-```
-
-> Running UI tests on headless Linux requires `xvfb-run -a`; CI handles this per platform.
-> Debug packages go to `desktopApp/build/compose/binaries/main`; release packages go to `desktopApp/build/compose/binaries/main-release`.
-
-### Release process
-
-1. Update `appVersion` in `gradle.properties` (for example `1.0.1`) and commit the change.
-2. Create and push a matching tag:
-   ```powershell
-   git tag v1.0.1
-   git push origin v1.0.1
-   ```
-3. The GitHub Actions `Release` workflow verifies that the tag matches `appVersion`, runs `packageReleaseMsi` / `packageReleaseDmg` / `packageReleaseDeb` on Windows / macOS / Linux respectively, uploads MSI / DMG / DEB, and creates the GitHub Release.
-4. Manually triggering `workflow_dispatch` only builds and uploads Actions artifacts; it does not create a Release.
-
-> Windows MSI uses a fixed `upgradeUuid` so newer versions can replace older installations; do not change it after release.
-> This version is not code-signed or notarized, so the OS may show a security warning on first launch. macOS builds are provided for Apple Silicon (arm64) only; no Intel Mac build is offered. If signing/notarization is added later, configure the corresponding certificates and GitHub Secrets.
+This version is **not code-signed or notarized**, and no Intel Mac build is offered.
 
 #### Unsigned installer notes
 
@@ -81,18 +40,17 @@ Download installers only from GitHub Releases.
   xattr -dr com.apple.quarantine "/Applications/Git Juggler.app"
   ```
   Alternatively, right-click the app on first launch and choose "Open".
-- **Linux**: install the `.deb` with `dpkg` or your package manager.
+- **Linux**: install the `.deb` with `sudo apt install ./git-juggler_<version>_amd64.deb` or `dpkg`.
 
-Pre-release checklist:
+### Quick Start
 
-- [ ] `ktlintCheck` and `:shared:jvmTest` pass
-- [ ] The app has been run and the `docs/screenshots/` images have been added
-- [ ] `appVersion` matches the release tag
-- [ ] The Release workflow has been trial-run via `workflow_dispatch` on all three platforms
-- [x] Intel Mac is not built; macOS is Apple Silicon (arm64) only
-- [x] This release is unsigned/not notarized, and the README includes unsigned installer notes
+1. Click `+` on the left to add a Git repository; you can also enter a repository subdirectory and the app locates the repository root automatically.
+2. Click "Identities" at the bottom left to create commit identities (display name, `user.name`, `user.email`).
+3. Add branch rules in the repository details to bind branches to identities; optionally set a repository default identity for unlisted branches.
+4. Choose the push guard mode (block / warn only / off), and configure a Git push username if needed.
+5. Use "Preview push" on the status card to inspect commits the guard would block; once everything looks right, the app does not need to stay running.
 
-### Commit identity and push guard (core features)
+### Commit identity and push guard
 
 Each repository can bind different commit identities to different branches and choose a push guard mode.
 
@@ -115,16 +73,6 @@ Guard rules:
 
 Why no `pre-commit`: Git reads `user.name` / `user.email` at process startup, so changing the config inside `pre-commit` / `pre-merge-commit` only affects the **next** commit and cannot fix the current one (verified with Git 2.51). Git Juggler never installs these two hooks and never modifies existing hooks with the same name.
 
-Install / uninstall rules:
-
-- Only hooks marked with `git-juggler:managed` are recognized; user hooks are never deleted accidentally;
-- If a hook with the same name exists, it is backed up as `<hook>.git-juggler-backup` and chained by the managed hook;
-- Pre-install repository-level `user.name` / `user.email` are stored in `git-juggler.original.*` and restored when no rule matches;
-- Uninstall removes managed hooks, restores backups, and restores the pre-install repository-level identity;
-- When a repository has multiple worktrees, `extensions.worktreeConfig` is enabled automatically so identities are written to each worktree's own config without overwriting each other;
-- Installation is refused when `core.hooksPath` points outside the repository: a shared hooks directory would make repositories overwrite each other's rules;
-- `post-checkout` only acts on branch switches (file-level `git checkout -- <file>` does not rewrite the identity).
-
 ### Identity switching
 
 Git hooks are used uniformly:
@@ -136,59 +84,118 @@ Git hooks are used uniformly:
 - On detached HEAD, no branch rule or repository default identity is applied, and the identity is not switched automatically;
 - Installing hooks or changing rules/identities applies the identity to the current branch immediately.
 
+Install / uninstall rules:
+
+- Only hooks marked with `git-juggler:managed` are recognized; user hooks are never deleted accidentally;
+- If a hook with the same name exists, it is backed up as `<hook>.git-juggler-backup` and chained by the managed hook;
+- Pre-install repository-level `user.name` / `user.email` are stored in `git-juggler.original.*` and restored when no rule matches;
+- Uninstall removes managed hooks, restores backups, and restores the pre-install repository-level identity;
+- When a repository has multiple worktrees, `extensions.worktreeConfig` is enabled automatically so identities are written to each worktree's own config without overwriting each other;
+- Installation is refused when `core.hooksPath` points outside the repository: a shared hooks directory would make repositories overwrite each other's rules;
+- `post-checkout` only acts on branch switches (file-level `git checkout -- <file>` does not rewrite the identity).
+
+### Git push username
+
+Each repository can optionally set a username for HTTP(S) push authentication, separate from commit identity (`user.name` / `user.email`).
+
+Where: repository details → "Git push username" → Set.
+
+- Supports `HTTPS` and `HTTP`; defaults to the current branch remote scheme
+- Host defaults to the current branch remote host and can be edited, e.g. `github.com`, `gitlab.com`, `git.example.com`, `10.10.0.85`
+- Writes the repository-local config:
+  ```text
+  credential.https://github.com.username
+  credential.https://gitlab.com.username
+  credential.http://10.10.0.85.username
+  ```
+- Format: `credential.<scheme>://<host>.username`
+- Only affects the account selected by credential helpers for HTTP(S) pushes; does not modify global config, commit identity, or SSH pushes
+- Opening the dialog pre-fills any existing push username for that scheme and host, and offers the current commit username as a one-click suggestion (names containing spaces are not suggested)
+- Clearing it, changing the scheme/host, or removing the repository restores the original value
+
+> Whether it takes effect depends on the credential helper (e.g. GCM) supporting the scheme. HTTP authentication may be sent in plain text; use it only on trusted internal networks.
+
 ### UI
 
-Single window: the left side is the repository list (current branch, identity, remote host, status indicator); the right side shows the selected repository (status card, branch rules, push guard). Identity management and settings are separate dialogs.
-The repository list supports searching by path, branch, or identity. Settings includes "Sync all repositories now".
-Settings lets you switch the language (follow system / Simplified Chinese / English), taking effect after saving; non-Chinese/English systems fall back to English.
-Git hook terminal output is always English.
-"Preview push" on the status card lists commits that the guard would block without pushing (defaults to the same-named remote, target branch selectable; the dialog shows the actual comparison baseline such as `origin/main`, and the fix command can be copied with one click; results are based on local remote-tracking refs, so `git fetch` is recommended).
-Settings lets you open the config directory and log (you can back up `settings.json` manually).
-Window size, position, and maximized state are saved to `settings.json` on close and restored on the next launch; if the saved position is not on any available screen, the window is centered on the primary screen.
-The status card opens a diagnostics dialog where you can preview and copy the information (including hooks directory, Git version, settings path, log path, and full identity scopes).
-The status card shows where the expected identity comes from (branch rule / repository default identity), whether the actual identity matches, and the effective configuration (global / repository local / worktree), managed state, config file path, and auto-update hint.
-Each repository can optionally set a Git push scheme, host, and username (such as `github.com`, `gitlab.com`, or a self-hosted Git host, supporting HTTPS / HTTP), written to the repository-local `credential.<scheme>://<host>.username` for HTTP(S) push authentication (whether it takes effect depends on the credential helper supporting that scheme); the scheme follows the current branch remote by default; opening the dialog pre-fills any existing push username for that scheme and host and offers the current commit username as a one-click suggestion (names containing spaces are not suggested); clearing it, changing the scheme/host, or removing the repository restores the original value.
-Identity management shows which repositories, branch rules, or repository default identities use each identity; delete/disable confirm dialogs also list the affected scope.
-If the repository-level identity was not written by Git Juggler, the UI warns that it may be overwritten.
-The window refreshes on focus gain, and can also be refreshed manually.
-Repositories support changing paths; deleting rules and uninstalling hooks require confirmation. The rule dialog lets you create a new identity at any time. Repository list items have a right-click context menu for editing the path, opening the folder, uninstalling hooks, and removing the repository.
-Adding a repository uses a built-in directory picker with a path field, up navigation, home / drive shortcuts, click-to-select / double-click-to-open, arrow-key selection / Enter to open / Backspace to go up / Space to confirm, hidden-folder toggle, and Git repository markers; entering a repository subdirectory automatically locates the nearest Git repository root and asks for confirmation.
+Single window: the left side is the repository list (current branch, identity, remote host, status indicator); the right side shows the selected repository (status card, branch rules, push guard, Git push username). Identity management and settings are separate dialogs.
+
+- The repository list supports searching by path, branch, or identity; right-click a repository for edit path, open folder, uninstall hooks, and remove repository
+- The status card shows:
+  - Expected identity and where it comes from (branch rule / repository default identity)
+  - Actual identity and whether it matches (matches / name mismatch / email mismatch)
+  - Effective configuration (global / repository local / worktree), managed state, config file path, and auto-update hint
+  - Remote name, scheme, and host, e.g. `stzx · http://10.10.0.85`
+  - Hook status
+- "Preview push" on the status card lists commits that the guard would block without pushing (defaults to the same-named remote, target branch selectable; the dialog shows the actual comparison baseline such as `origin/main`, and the fix command can be copied with one click; results are based on local remote-tracking refs, so `git fetch` is recommended)
+- The status card opens a diagnostics dialog where you can preview and copy the information (including hooks directory, Git version, settings path, log path, and full identity scopes)
+- Identity management shows which repositories, branch rules, or repository default identities use each identity; delete/disable confirm dialogs also list the affected scope
+- Adding a repository uses a built-in directory picker with a path field, up navigation, home / drive shortcuts, click-to-select / double-click-to-open, arrow-key selection / Enter to open / Backspace to go up / Space to confirm, hidden-folder toggle, and Git repository markers; entering a repository subdirectory automatically locates the nearest Git repository root and asks for confirmation
+- Settings lets you switch the language (follow system / Simplified Chinese / English), taking effect after saving; non-Chinese/English systems fall back to English
+- Settings includes "Sync all repositories now", open config folder, and open log (you can back up `settings.json` manually)
+- Window size, position, and maximized state are saved to `settings.json` on close and restored on the next launch; if the saved position is not on any available screen, the window is centered on the primary screen
+- If the repository-level identity was not written by Git Juggler, the UI warns that it may be overwritten
+- The window refreshes on focus gain, and can also be refreshed manually
+- Repositories support changing paths; deleting rules and uninstalling hooks require confirmation; the rule dialog lets you create a new identity at any time
+- Git hook terminal output is always English
 
 Status indicators:
 
 | Color | Meaning |
 |---|---|
 | Green | Hooks present, current branch has a rule, actual identity matches |
-| Gray | Current branch has no rule; uses the repository's existing local or global identity |
-| Yellow | Hooks missing or outdated, or a rule references a deleted / disabled identity |
+| Gray | Current branch has no rule (uses the repository's existing local or global identity), or detached HEAD (identity not switched automatically) |
+| Yellow | Hooks missing or outdated, or a rule / repository default identity references a deleted or disabled identity |
 | Red | Actual identity does not match the rule (email is authoritative), or the path does not exist |
 
 The app **does not need to stay running**: runtime behavior relies entirely on repository hooks; the app only manages configuration, status display, and one-click repair.
-On startup it automatically reinstalls hooks and applies identities.
+On startup it automatically reinstalls hooks and syncs identities and push usernames.
 
 Failures (saving settings, installing/removing hooks, refreshing status, etc.) are shown as a Snackbar in the UI and written to `~/.git-juggler/logs/app.log` (rotated to `app.log.1` above 1 MB).
 
-### App icon
+### FAQ
 
-The single source file is `desktopApp/icons/app_icon_source.svg`; a script renders it into icons for each platform:
+**Why does the source show "Repo local · managed by Git Juggler"?**
 
-```powershell
-python tools/generate_icons.py
-```
+When switching branches, Git Juggler writes the selected identity into the repository's `.git/config`, so the effective value comes from repository-local config; "managed" means the value was written by Git Juggler. The config file path is shown right there.
 
-The script first rasterizes the SVG to `app_icon_source.png` (automatically using cairosvg, rsvg-convert, Inkscape, or headless Chrome/Edge), then outputs `app_icon.ico` (Windows), `app_icon.icns` (macOS), `app_icon.png` (Linux), and `desktopApp/src/main/resources/app_icon.png` (window/taskbar icon).
-You can also pass another source file: `python tools/generate_icons.py path/to/icon.svg`.
+**Why do hooks show "Not enabled" for repositories without rules?**
+
+When a repository has no branch rules and no repository default identity, the app removes managed hooks to avoid needlessly rewriting repository config. Adding a rule or default identity installs and syncs them automatically.
+
+**Why is `git commit` not blocked?**
+
+Git Juggler only installs `post-checkout` and `pre-push`; commit identity is written on branch switch/sync and the push guard checks before pushing. Invalid rules/default identities warn on branch switch and block pushes in block mode.
+
+**What should I do if the push guard blocks my push?**
+
+Check the commits listed by "Preview push" and the expected identity. Fix history with `git commit --amend --reset-author` or rebase, or use `git push --no-verify` if you have confirmed the commits are safe.
+
+**How do I fix a broken branch rule or repository default identity?**
+
+Edit the rule or select a valid repository default identity in repository details → Branch rules. While broken, hooks do not silently use another identity and the UI keeps a yellow warning.
+
+**Why does the remote show `10.10.0.85` instead of `github.com`?**
+
+Remotes are resolved for the current branch: `branch.<branch>.remote` → same-name remote → `branch.<branch>.pushRemote` → `remote.pushDefault` → `origin` → first remote. The remote name and scheme are shown together, e.g. `stzx · http://10.10.0.85`.
+
+**How do I completely remove Git Juggler's changes?**
+
+Use "Remove repository" or "Uninstall hooks". The app removes managed hooks, restores backups, restores the pre-install repository-level identity, and restores managed push username config. `settings.json` and logs live in `~/.git-juggler/`.
 
 ### Known limitations
 
 - `git config user.name/user.email` controls both author and committer, so **author and committer of a commit are always the same person**;
 - `git rebase` / `git cherry-pick` / `git merge` do not switch identity; they use the identity already applied to the current branch (`rebase` preserves the original author and updates the committer, as Git defines);
-- Identity switching does not rely on commit hooks, so `git commit --no-verify` does not affect identity switching;
+- Identity switching relies on `post-checkout`, not commit hooks; `git commit --no-verify` does not affect applied identity, while `git push --no-verify` bypasses the push guard;
 - The push guard only works when pushing with native git; an IDE that uses its own Git implementation may not trigger hooks;
 - After rewriting history, pushing old commits may be blocked by the guard; fix with `--amend` / `rebase` as suggested, or confirm and use `--no-verify`;
-- Detached HEAD (`git checkout <commit>`) has no branch, so hooks skip identity switching;
-- Running `git config --local user.name` manually overrides the managed identity until the next branch switch or rule re-apply;
+- Detached HEAD (`git checkout <commit>`) has no branch, so hooks skip identity switching and do not apply the default identity;
+- Running `git config --local user.name` manually overrides the managed identity until the next branch switch or rule re-apply; the UI shows a name/email mismatch;
 - Windows title bars are still drawn by the OS and may stay light in dark mode.
+
+### Development & Release
+
+See [docs/DEVELOPMENT.en.md](docs/DEVELOPMENT.en.md) for build, test, packaging, release workflow, and app icon generation.
 
 ### License
 
