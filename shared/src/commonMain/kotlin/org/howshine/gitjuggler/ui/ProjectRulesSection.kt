@@ -72,17 +72,12 @@ internal fun RulesSection(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        strings.detail.fallbackIdentity,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        fallbackLabel,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
+                Text(
+                    strings.detail.fallbackIdentity,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Box {
                     OutlinedButton(
                         onClick = { fallbackMenu = true },

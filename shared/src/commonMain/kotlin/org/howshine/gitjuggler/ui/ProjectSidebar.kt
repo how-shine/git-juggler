@@ -240,7 +240,11 @@ private fun SidebarItem(
             ?.actualName
             ?.takeIf { it.isNotBlank() }
             ?.takeIf { expected == null || !status.nameMatches || !status.emailMatches }
-    val host = status?.remoteHost ?: strings.sidebar.noRemote
+    val remoteHost = status?.remoteHost
+    val host =
+        remoteHost?.let { value ->
+            status.remoteName?.takeIf { it.isNotBlank() }?.let { name -> "$name · $value" } ?: value
+        } ?: strings.sidebar.noRemote
 
     Box {
         Row(
@@ -299,7 +303,7 @@ private fun SidebarItem(
                 )
                 val details =
                     if (actualDetail != null) {
-                        "${strings.sidebar.actualIdentity}: $actualDetail · $host"
+                        "${strings.sidebar.actualIdentity}: $actualDetail · ${remoteHost ?: strings.sidebar.noRemote}"
                     } else {
                         host
                     }

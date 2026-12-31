@@ -112,9 +112,10 @@ internal fun SettingsDialog(
                 HorizontalDivider()
                 Text(strings.settings.maintenance, style = MaterialTheme.typography.labelMedium)
 
-                TextButton(
+                OutlinedButton(
                     onClick = { runMaintenance("sync") { onSyncAll() } },
                     enabled = !locked,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (busyAction == "sync") {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -123,18 +124,24 @@ internal fun SettingsDialog(
                     Text(if (busyAction == "sync") strings.settings.syncing else strings.settings.syncAll)
                 }
 
-                TextButton(
-                    onClick = { onOpenConfigDir()?.let { maintenanceMessage = it } },
-                    enabled = !saving,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(strings.settings.openConfigDir)
-                }
-
-                TextButton(
-                    onClick = { onOpenLog()?.let { maintenanceMessage = it } },
-                    enabled = !saving,
-                ) {
-                    Text(strings.settings.openLog)
+                    OutlinedButton(
+                        onClick = { onOpenConfigDir()?.let { maintenanceMessage = it } },
+                        enabled = !saving,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(strings.settings.openConfigDir)
+                    }
+                    OutlinedButton(
+                        onClick = { onOpenLog()?.let { maintenanceMessage = it } },
+                        enabled = !saving,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(strings.settings.openLog)
+                    }
                 }
 
                 HorizontalDivider()
